@@ -16,6 +16,7 @@
     </div>
     <nav id="quick-blocks" class="quick-blocks" aria-label="Focus on a block"></nav>
     <div class="header-actions">
+      <button id="find-place" class="quiet" aria-label="Find a place" aria-haspopup="dialog" title="Find a place (/)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Find a place</span><kbd>/</kbd></button>
       <button id="sources-button" class="quiet" title="Sources"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 11v5m0-9v.3"/></svg>Sources</button>
       <button id="capture-button" class="quiet" type="button" aria-haspopup="dialog" title="Screenshot"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 0-8 0 4 4 0 1 0 8 0"/></svg>Screenshot</button>
       <button id="drawer-button" class="quiet" aria-expanded="false" aria-controls="scene-panel" title="Scene"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 6h5m4 0h11M2 17h12m4 0h4M7 4h4v4H7zM14 15h4v4h-4z"/></svg>Scene</button>
@@ -37,7 +38,7 @@
         <div class="navigation-controls">
           <button class="square" data-camera="in" aria-label="Zoom in">+</button>
           <button class="square" data-camera="out" aria-label="Zoom out">−</button>
-          <button class="square home-icon" data-camera="reset" aria-label="Reset view"><span aria-hidden="true">⌂</span></button>
+          <button class="square home-icon" data-camera="reset" aria-label="Reset view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10 12 3l8 7v10h-6v-6h-4v6H4Z"/></svg></button>
         </div>
         <div id="walk-controls" class="walk-controls" aria-label="Walking controls" hidden>
           <div id="walk-stick" role="group" aria-label="Walking joystick. Hold fully forward to lock sprint. Touch again to release." title="Hold fully forward to lock sprint"><span id="stick-state">Hold ↑ to sprint</span><i></i></div>
@@ -65,6 +66,7 @@
       <nav class="tabs" aria-label="Scene tools">
         <button class="active" data-tab="explore" aria-controls="explore" aria-pressed="true">Explore</button>
         <button data-tab="edit" aria-controls="edit" aria-pressed="false">Edit scene</button>
+        <button id="close-panel" aria-label="Close scene panel">×</button>
       </nav>
       <section id="explore" class="inspector-content">
         <div id="properties" class="properties"></div>
@@ -133,6 +135,11 @@
         <div class="button-row"><button id="capture-export" class="primary" type="button">Export ZIP</button><button id="capture-copy" class="outline" type="button">Copy report</button></div>
       </section>
     </div>
+  </dialog>
+  <dialog id="places" aria-label="Find a place">
+    <header><input type="search" aria-label="Search walking views" placeholder="Search places, streets or blocks" autocomplete="off"><button class="quiet" aria-label="Close search">×</button></header>
+    <output aria-live="polite"></output>
+    <div class="results"></div>
   </dialog>
   <noscript>Enable JavaScript to use the 3D model.</noscript>
   <script defer src="app.js"></script>
