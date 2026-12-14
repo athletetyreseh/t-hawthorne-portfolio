@@ -10,6 +10,6 @@ export async function onRequest(context) {
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'no-store');
-  headers.set('X-Cityscape-Build', 'cityscape-facades-20261213-r18');
+  headers.set('X-Cityscape-Build', 'cityscape-landscape-20261213-r19');
   return new Response(response.body, { status: response.status, headers });
 }
