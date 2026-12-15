@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Explore the public exteriors of Phoenix Blocks 77, 22 and 23 at native metric scale.">
   <meta name="theme-color" content="#141c22">
-  <meta name="cityscape-build" content="cityscape-landscape-20261213-r19">
+  <meta name="cityscape-build" content="cityscape-shops-20261215-r20">
   <title>Downtown Phoenix 3D</title>
   <link rel="stylesheet" href="site.css">
 </head>
@@ -41,6 +41,7 @@
           <button class="square home-icon" data-camera="reset" aria-label="Reset view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10 12 3l8 7v10h-6v-6h-4v6H4Z"/></svg></button>
         </div>
         <div id="walk-controls" class="walk-controls" aria-label="Walking controls" hidden>
+          <button id="lift77" type="button" class="primary" hidden style="position:absolute;pointer-events:auto;left:50%;transform:translateX(-50%);top:26%;white-space:nowrap"></button>
           <div id="walk-stick" role="group" aria-label="Walking joystick. Hold fully forward to lock sprint. Touch again to release." title="Hold fully forward to lock sprint"><span id="stick-state">Hold ↑ to sprint</span><i></i></div>
           <div class="vertical-controls">
             <button id="walk-jump" type="button" aria-label="Jump. Double tap to fly" title="Jump. Double tap to fly"><i aria-hidden="true"></i></button>
