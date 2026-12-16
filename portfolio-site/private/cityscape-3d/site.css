@@ -292,3 +292,28 @@ input[type=search]{background:#0d151e;border:1px solid #859db94a;border-radius:9
  @keyframes reveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
  button{transition:background-color .14s,color .14s}
 }
+
+#fix-open,#fix-render{color:#f5c08d;gap:3px;padding:0 7px}
+#fix-render[aria-pressed=true],.fixPanel .accent{background:#f6b57b;color:#18212a}
+.fixPanel,.fixNote{position:fixed;z-index:110;color:#e7eef6;background:#15202c;border:1px solid #415060;border-radius:15px;padding:16px;box-shadow:0 10px 40px #0005;font:14px/1.45 system-ui;user-select:text}
+.fixPanel{right:12px;top:85px;bottom:16px;width:min(390px,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.fixNote{bottom:95px;left:50%;transform:translateX(-50%);cursor:pointer;width:max-content;max-width:90vw;z-index:111}
+.fixPanel strong{font-size:20px;margin-right:auto}
+.fixPanel small{color:#b8c8d8;display:block;overflow-wrap:anywhere;flex:1;min-width:80px}
+.fixPanel h4{margin:15px 0 6px;border-top:1px solid #344253;padding-top:12px}
+.fixPanel label{display:block;margin:8px 0;font-size:12px;color:#b8c8d8}
+.fixPanel button,.fixPanel input,.fixPanel select,.fixPanel textarea{border:1px solid #425365;background:#202f3f;color:white;border-radius:7px;padding:8px;font:inherit;min-height:36px}
+.fixPanel input,.fixPanel select,.fixPanel textarea{display:block;width:100%;background:#0e1924;font-size:14px;margin:4px 0}
+.fixPanel textarea{height:98px;resize:vertical}
+.fixRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0}
+.fixRow label{width:73px;margin:0}
+.jobList{max-height:165px;overflow:auto}
+.jobList button:first-child{text-align:left;flex:1;overflow-wrap:anywhere}
+.fixPanel button:hover,.fixPanel .chosen{border-color:#f6b57b}
+.fixPanel summary{cursor:pointer;overflow-wrap:anywhere;margin:8px 0}
+.fixPanel img{width:60px;height:42px;object-fit:cover;vertical-align:middle;margin-left:6px}
+.fixPanel details[open] img{display:block;width:100%;height:auto;margin:6px 0}
+@media(max-width:1350px){#fix-open span{display:none}.header-actions #sources-button,.header-actions #capture-button{font-size:0;gap:0}}
+@media(max-width:1070px){.masthead{grid-template-columns:1fr auto}.masthead .quick-blocks{display:none}}
+@media(max-width:530px){.brand h1,.brand svg{display:none}.masthead .header-actions{gap:0}.masthead .header-actions button{min-width:36px;font-size:12px;padding:0 5px}.masthead #drawer-button{font-size:0;gap:0}.fixPanel{top:66px}}
+.fixPanel .fixHead{position:sticky;top:-16px;background:#15202c;padding:10px 0;z-index:1;margin-top:-10px}
