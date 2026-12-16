@@ -419,3 +419,9 @@ input[type=search],.fixPanel :is(input,select,textarea,button){background:#09090
 .view-toolbar button:not(.active),.stage-footer #measure-button{width:44px;height:44px;padding:0;display:grid;place-items:center}
 .view-toolbar button.active{height:44px;padding-inline:13px}
 @media(max-width:350px){.view-toolbar button.active{padding-inline:8px}}
+#film {border-block:1px solid var(--line);padding:8px 0}
+#film summary {cursor:pointer;font-size:15px;font-weight:600;padding:9px 0}
+#film-controls label {display:grid;grid-template-columns:78px minmax(0,1fr) 28px;gap:8px}
+#film-controls input {width:100%;min-width:0;margin:0;accent-color:var(--crimson);cursor:pointer}
+#film-controls output {font-variant-numeric:tabular-nums;text-align:right;font-size:13px}
+#film-reset {width:100%;margin:8px 0}
