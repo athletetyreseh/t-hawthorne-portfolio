@@ -367,3 +367,7 @@ input[type=search]{background:#0d151e;border:1px solid #859db94a;border-radius:9
 #opacity-row{display:block;padding-top:6px;color:#bec9d0}
 #opacity-row output{float:right}
 #cloud-opacity{width:100%;margin:6px 0;height:26px}
+
+#places{background:#17212b;backdrop-filter:none;animation:none}
+#places .results{contain:layout paint;display:block}
+#places .results button{width:100%;margin-bottom:3px;content-visibility:auto;contain-intrinsic-size:auto 46px}
