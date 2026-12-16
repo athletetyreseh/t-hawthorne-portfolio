@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Explore the public exteriors of Phoenix Blocks 77, 22 and 23 at native metric scale.">
   <meta name="theme-color" content="#141c22">
-  <meta name="cityscape-build" content="cityscape-studio-20261215-r30">
+  <meta name="cityscape-build" content="cityscape-studio-20261215-r31">
   <title>Downtown Phoenix 3D</title>
   <link rel="stylesheet" href="site.css">
 </head>
@@ -84,6 +84,9 @@
           <h2>Display</h2>
           <div class="setting"><label for="light">Light</label><select id="light"><option value="day">Daylight</option><option value="sunset">Late afternoon</option><option value="dusk">Dusk</option></select></div>
           <div class="setting"><label for="quality">Graphics</label><select id="quality"><option value="auto">Auto</option><option value="high">High detail</option><option value="eco">Performance</option></select></div>
+          <label class="setting">LiDAR point cloud <input type="checkbox" id="lidar" aria-describedby="scan-status"></label>
+          <div class="muted compact" id="scan-status" role="status"></div>
+          <button type="button" class="outline" id="scan-fit" hidden>View full survey</button>
           <label class="setting">Downtown backdrop in Walk <input type="checkbox" id="backdrop" checked></label>
           <label class="setting">Street activity <input type="checkbox" id="activity" checked></label>
           <label class="setting">Block labels <input type="checkbox" id="labels"></label>
