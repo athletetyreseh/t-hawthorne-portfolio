@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Explore the public exteriors of Phoenix Blocks 77, 22 and 23 at native metric scale.">
   <meta name="theme-color" content="#141c22">
-  <meta name="cityscape-build" content="cityscape-studio-20261215-r31">
+  <meta name="cityscape-build" content="cityscape-studio-20261215-r32">
   <title>Downtown Phoenix 3D</title>
   <link rel="stylesheet" href="site.css">
 </head>
@@ -16,12 +16,15 @@
     </div>
     <nav id="quick-blocks" class="quick-blocks" aria-label="Focus on a block"></nav>
     <div class="header-actions">
+      <button id="find-place" class="quiet" aria-label="Find a place" aria-haspopup="dialog" title="Find a place (/)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Find a place</span><kbd>/</kbd></button>
+      <button id="drawer-button" class="quiet" aria-expanded="false" aria-controls="scene-panel" title="Scene"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 6h5m4 0h11M2 17h12m4 0h4M7 4h4v4H7zM14 15h4v4h-4z"/></svg>Scene</button>
+      <button id="more-tools" aria-label="More tools" aria-expanded="false" aria-controls="tools-list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div id="tools-list" hidden>
       <button id="fix-open" title="Fix Queue" aria-label="Fix Queue">Fix<span> Queue</span></button>
       <button id="fix-render" aria-label="Render Mode" title="Render Mode" aria-pressed="false">Render</button>
-      <button id="find-place" class="quiet" aria-label="Find a place" aria-haspopup="dialog" title="Find a place (/)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Find a place</span><kbd>/</kbd></button>
-      <button id="sources-button" class="quiet" title="Sources"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 11v5m0-9v.3"/></svg>Sources</button>
       <button id="capture-button" class="quiet" type="button" aria-haspopup="dialog" title="Screenshot"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 0-8 0 4 4 0 1 0 8 0"/></svg>Screenshot</button>
-      <button id="drawer-button" class="quiet" aria-expanded="false" aria-controls="scene-panel" title="Scene"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 6h5m4 0h11M2 17h12m4 0h4M7 4h4v4H7zM14 15h4v4h-4z"/></svg>Scene</button>
+      <button id="sources-button" class="quiet" title="Sources"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 11v5m0-9v.3"/></svg>Sources</button>
+      </div>
     </div>
   </header>
   <main class="workspace">
@@ -33,6 +36,7 @@
           <button type="button" data-mode="walk" aria-pressed="false" title="Walk"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 1 0 14 5M5 12l2-4 5-1 4 5h4m-8-5-2 7 5 3 1 5m-6-8-4 7"/></svg>Walk</button>
           <button type="button" data-mode="parking" aria-pressed="false" title="Parking"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 2h16v20H4zM9 17V7h4a3 3 0 0 1 0 6H9"/></svg>Parking</button>
         </div>
+        <div id="cloud-mode" role="radiogroup" aria-label="Map display"><label><input type="radio" name="cloud" id="hybrid" checked><span>3D + LiDAR</span></label><label><input type="radio" name="cloud" id="lidar"><span>Full LiDAR</span></label></div>
         <div class="compass" id="compass" aria-label="North indicator"><span>N</span><i></i></div>
         <div id="markers" class="markers"></div>
         <div id="view-notice" class="view-notice" hidden></div>
@@ -84,10 +88,10 @@
           <h2>Display</h2>
           <div class="setting"><label for="light">Light</label><select id="light"><option value="day">Daylight</option><option value="sunset">Late afternoon</option><option value="dusk">Dusk</option></select></div>
           <div class="setting"><label for="quality">Graphics</label><select id="quality"><option value="auto">Auto</option><option value="high">High detail</option><option value="eco">Performance</option></select></div>
-          <label class="setting">LiDAR point cloud <input type="checkbox" id="lidar" aria-describedby="scan-status"></label>
+
           <div class="muted compact" id="scan-status" role="status"></div>
-          <button type="button" class="outline" id="scan-fit" hidden>View full survey</button>
-          <label class="setting">Downtown backdrop in Walk <input type="checkbox" id="backdrop" checked></label>
+          <button type="button" class="outline" id="scan-fit">View full survey</button>
+          <label class="setting">Solid skyline in Walk <input type="checkbox" id="backdrop"></label>
           <label class="setting">Street activity <input type="checkbox" id="activity" checked></label>
           <label class="setting">Block labels <input type="checkbox" id="labels"></label>
         </section>
