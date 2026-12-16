@@ -413,3 +413,9 @@ input[type=search],.fixPanel :is(input,select,textarea,button){background:#09090
 .cloud-settings{background:var(--inset)}
 #cloud-mode input{accent-color:var(--accent)}
 @media(min-width:721px){.inspector{right:14px}}
+
+.view-toolbar button svg{display:block;width:20px;height:20px}
+.view-toolbar button:not(.active) span{display:none}
+.view-toolbar button:not(.active),.stage-footer #measure-button{width:44px;height:44px;padding:0;display:grid;place-items:center}
+.view-toolbar button.active{height:44px;padding-inline:13px}
+@media(max-width:350px){.view-toolbar button.active{padding-inline:8px}}

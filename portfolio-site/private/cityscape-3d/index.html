@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Explore the public exteriors of Phoenix Blocks 77, 22 and 23 at native metric scale.">
   <meta name="theme-color" content="#050505">
-  <meta name="cityscape-build" content="cityscape-studio-20261216-r49">
+  <meta name="cityscape-build" content="cityscape-studio-20261216-r50">
   <title>Downtown Phoenix 3D</title>
-  <link rel="stylesheet" href="site.css?v=49">
+  <link rel="stylesheet" href="site.css?v=50">
 </head>
 <body>
   <header class="masthead">
@@ -29,9 +29,9 @@
       <div id="viewport">
         <div id="canvas-wrap"></div>
         <div class="view-toolbar" aria-label="View mode">
-          <button class="active" type="button" data-mode="exterior" aria-pressed="true" title="Exterior"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 7l10-5 10 5-10 5zM2 7v10l10 5 10-5V7M12 12v10"/></svg>Exterior</button>
-          <button type="button" data-mode="walk" aria-pressed="false" title="Walk"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 1 0 14 5M5 12l2-4 5-1 4 5h4m-8-5-2 7 5 3 1 5m-6-8-4 7"/></svg>Walk</button>
-          <button type="button" data-mode="parking" aria-pressed="false" title="Parking"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 2h16v20H4zM9 17V7h4a3 3 0 0 1 0 6H9"/></svg>Parking</button>
+          <button class="active" type="button" data-mode="exterior" aria-pressed="true" aria-label="Exterior" title="Exterior"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M2 7l10-5 10 5-10 5zM2 7v10l10 5 10-5V7M12 12v10"/></svg><span>Exterior</span></button>
+          <button type="button" data-mode="walk" aria-pressed="false" aria-label="Walk" title="Walk"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 1 0 14 5M5 12l2-4 5-1 4 5h4m-8-5-2 7 5 3 1 5m-6-8-4 7"/></svg><span>Walk</span></button>
+          <button type="button" data-mode="parking" aria-pressed="false" aria-label="Parking" title="Parking"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 2h16v20H4zM9 17V7h4a3 3 0 0 1 0 6H9"/></svg><span>Parking</span></button>
         </div>
         <div class="compass" id="compass" aria-label="North indicator"><span>N</span><i></i></div>
         <div id="markers" class="markers"></div>
@@ -54,8 +54,8 @@
       <div class="stage-footer">
         <span class="native-scale"><i></i>1 : 1 metric geometry</span>
         <span id="view-instructions">Drag to orbit · Scroll or pinch to zoom</span>
-        <button type="button" id="measure-button" class="quiet" aria-pressed="false">
-          <span class="ruler" aria-hidden="true"></span> Measure
+        <button type="button" id="measure-button" aria-label="Measure" title="Measure" class="quiet" aria-pressed="false">
+          <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m2 16 14-14 6 6-14 14zM5 13l2 2m1-5 3 3m0-6 2 2m1-5 3 3"/></svg>
         </button>
       </div>
     </section>
