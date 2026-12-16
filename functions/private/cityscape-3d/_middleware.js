@@ -11,7 +11,7 @@ export async function onRequest(context) {
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'no-store');
-  headers.set('X-Cityscape-Build', 'cityscape-studio-20261215-r47');
+  headers.set('X-Cityscape-Build', 'cityscape-studio-20261215-r48');
   return new Response(response.body, { status: response.status, headers });
 }
 
