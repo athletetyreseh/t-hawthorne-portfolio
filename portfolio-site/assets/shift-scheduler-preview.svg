@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title">
+  <title id="title">Private Shift Scheduler</title>
+  <rect width="1280" height="800" fill="#1a2130"/>
+  <rect x="476" y="206" width="328" height="272" rx="36" fill="#253549" stroke="#82a5c0" stroke-width="8"/>
+  <path d="M476 283h328m-244-107v62m160-62v62" stroke="#82a5c0" stroke-width="12" stroke-linecap="round"/>
+  <rect x="605" y="357" width="70" height="55" rx="10" fill="#d9e8ef"/>
+  <path d="M618 356v-13a22 22 0 0 1 44 0v13" stroke="#d9e8ef" stroke-width="10" fill="none"/>
+  <text x="640" y="590" fill="#d9e8ef" text-anchor="middle" font-family="system-ui,sans-serif" font-size="56" font-weight="650">Shift Scheduler</text>
+  <text x="640" y="655" fill="#abc0d0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34">Sign-in required</text>
+</svg>
