@@ -31,3 +31,5 @@ html.contrast small,html.contrast label,html.contrast #sync{color:#eee}
  #prefs aside button{width:auto;gap:6px;padding:9px 6px;white-space:nowrap}
  #prefs section{padding:10px 14px}
 }
+#gear svg{width:18px;height:18px;fill:#bcbcbc;stroke:none;opacity:.7}
+#gear{margin-inline-start:16px}
