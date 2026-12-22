@@ -33,6 +33,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
 let token='',data,tab='Activity'
+const boardTabs=['Activity','Pass-down','Team','Visitors']
 if(['#training','#training-app'].includes(location.hash))tab='Training'
 if(location.hash==='#training-app')document.body.classList.add('training-app')
 const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations']
@@ -50,7 +51,7 @@ async function api(payload={},background=false){
  if(pending){if(!background)$('#error').textContent='Sync in progress. Please retry in a moment.';return}
  pending=true
  const sidebar=tab
- const safe=()=>!$('#prefs').open&&!editing&&!main.querySelector('details[open],input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
+ const safe=()=>!$('#prefs').open&&!editing&&!(tab!=='Team'&&main.querySelector('details[open]'))&&!main.querySelector('input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
  if(background&&!safe()){pending=false;return}
  if(!background)$('#sync').textContent='Connecting…'
 
@@ -375,13 +376,46 @@ function draw(){
  if(can('analytics'))tabs.push('Analytics')
  tabs.push('Schedule','Training')
  if(data.credentials)tabs.push('Certifications')
- if(data.tools.passdowns)tabs.push('Pass-down')
+
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
- if(data.profile)tabs.push('Equipment','Visitors','Restricted persons','Profile')
+ if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
  if(data.staff)tabs.push('Access')
- if(!tabs.includes(tab))tab='Activity'
- for(let t of tabs)button(nav,t,()=>{tab=t;editing=false;draw()}).className=t===tab?'active':''
- button(nav,'Refresh',()=>api());el(main,'h2',tab)
+ if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Activity'
+ const board=boardTabs.includes(tab)
+ function change(t){
+   if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
+   if(t!==tab){tab=t;editing=false;draw()}
+ }
+ for(let t of tabs)button(nav,t==='Activity'?'Message board':t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
+ button(nav,'Refresh',()=>api());el(main,'h2',board?'Message board':tab)
+ if(board){
+   const bar=el(main,'div');bar.className='row'
+   for(const t of boardTabs){
+     const b=button(bar,t==='Activity'?'Live activity':t,()=>change(t))
+     b.setAttribute('aria-pressed',t===tab)
+     if(t===tab)b.className='primary'
+   }
+   if(tab==='Activity'){
+     const who=el(main,'article'),on=data.lastClock?.value.startsWith('Clocked in')
+     who.className='row'
+     el(who,'strong',data.lastClock?.value||'Off shift')
+     button(who,on?'Clock out':'Clock in',()=>{
+       if(confirm((on?'Clock out of ':'Clock in at ')+data.site+' now?'))api({op:'clock',in:!on,id:crypto.randomUUID(),previous:data.lastClock?.id||''})
+     })
+     for(const pin of data.shortcuts?.pins||[]){
+       const t=pin==='Post orders'?'Operations':pin==='Reports'&&!can('reports')?'My reports':pin
+       button(who,pin,()=>{change(t);if(pin==='Post orders')Array.from(main.querySelectorAll('details')).find(x=>x.querySelector('summary')?.textContent.startsWith('Orders'))?.setAttribute('open','')})
+     }
+     el(main,'h3','On duty · '+(data.duty||[]).length)
+     const people=el(main,'div');people.className='row'
+     for(const u of data.duty||[]){
+       const person=el(people,'div');person.className='row'
+       if(u.photo){const img=el(person,'img');img.src=u.photo;img.alt='';img.style.cssText='width:32px;height:32px;object-fit:cover;border-radius:50%'}
+       el(person,'span',u.name+' · '+new Date(u.stamp).toLocaleDateString()+' · '+u.time)
+     }
+     el(main,'h3','Live site activity')
+   }
+ }
  if(tab==='Training')trainingView()
  if(data.profile)registers()
  if(tab==='Certifications'){
@@ -490,15 +524,18 @@ function draw(){
  r.onchange=()=>grants.forEach(x=>x.checked=r.value!=='Guard')
  button(a,'Save access',()=>api({op:'access',id:u.id,role:r.value,rights:rights.filter((k,i)=>grants[i].checked),enabled:enabled.checked}))
  }}
- if(tab==='Operations'){
- let types={schedule:['skills'],operations:['orders','notices','exceptions','vehicles','locations','contacts','rules'],patrol:['checkpoints']}
+ if(tab==='Operations'||tab==='Team'){
+ let types=tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules'],patrol:['checkpoints']}
  for(let [right,names] of Object.entries(types))for(let k of names){
  if(!can(right)&&!data.tools[k])continue
  let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)
+ if(k==='notices')a.open=true
  if(can(right)&&k!=='checkpoints'){let name=input(a,'Reference'),assigned=input(a,'Assigned to'),details=input(a,'Details')
  button(a,'Save',()=>api({op:'save',kind:k,item:{id:name.value,name:name.value,assigned:assigned.value,details:details.value,state:'Active'}}))}
- for(let t of data.tools[k]||[]){
+ for(let t of [...(data.tools[k]||[])].reverse()){
+   if(k==='notices')el(a,'small',t.owner)
    el(a,'p',[t.name||t.id,t.assigned,t.details].join('   ·   '))
+   if(t.acknowledgedBy)el(a,'small',t.acknowledgedBy.length?'Acknowledged by '+t.acknowledgedBy.join(', '):'No acknowledgments yet')
    if((k==='orders'||k==='notices')&&!t.seen)button(a,'Acknowledge',()=>api({op:'advance',kind:k,id:t.id,previous:t.state||'Active'}))
    if(k==='notices' && 'likeCount' in t){
      const like=button(a,(t.liked?'Unlike':'Like')+' · '+t.likeCount,()=>api({op:'likeNotice',id:t.id,liked:!t.liked}))

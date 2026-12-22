@@ -115,6 +115,19 @@ export async function workspace(db,token,q,control={}){
   }else if(['trainingStart','trainingInitial','trainingUndo','trainingSubmit'].includes(op)){
     check(uuid(id))
     put('training',id,trainingChange({q,staff,user,manager,old:get('training',id)?.body,check,need,fail}))
+  }else if(op==='clock'){
+    check(typeof q.in==='boolean'&&uuid(id))
+    const previous=Array.from(records.values()).reverse().filter(x=>x.kind==='activity'&&x.owner===uid&&x.body[3]==='hours'&&/^Clocked (in|out) · ([01]\d|2[0-3]):[0-5]\d$/.test(x.body[4])&&x.body[1]<Date.now()+300000).sort((a,b)=>b.body[1]-a.body[1])[0]
+    if(get('activity',id)||(previous?.id||'')!==q.previous||Boolean(previous?.body[4].startsWith('Clocked in'))===q.in)fail(409)
+    const stamp=Date.now()
+    if(previous&&previous.body[1]>stamp)fail(409)
+    const time=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Phoenix',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(stamp)
+    put('activity',id,[id,stamp,name,'hours','Clocked '+(q.in?'in':'out')+' · '+time])
+  }else if(op==='shortcuts'){
+    const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports']
+    check(Array.isArray(q.pins)&&q.pins.length<=3&&new Set(q.pins).size===q.pins.length&&q.pins.every(x=>choices.includes(x)))
+    if((get('shortcuts',uid)?.body.revision||'')!==q.previous)fail(409)
+    put('shortcuts',uid,{pins:q.pins,revision:crypto.randomUUID()})
   }else if(op==='visitorIn'){
     check(uuid(id)&&valid(q.name,120))
     if(!get('visitors',id))put('visitors',id,{id,name:q.name.trim(),arrived:Date.now(),by:name})
@@ -232,7 +245,7 @@ export async function workspace(db,token,q,control={}){
     const old=get(kind,x.id)
     if(old&&['routes','requests'].includes(kind))fail(409)
     const item={...x,owner:name}
-    delete item.acks;delete item.likes
+    delete item.acks;delete item.likes;delete item.acknowledgedBy
     if(kind==='requests'){
       check(x.assigned!==name&&staff.some(s=>s.enabled&&s.name===x.assigned))
       item.state='Pending'
@@ -263,6 +276,9 @@ export async function workspace(db,token,q,control={}){
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
     profile:get('profile',uid)?.body||{},directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
+  result.shortcuts=get('shortcuts',uid)?.body||{pins:['Equipment'],revision:''}
+  result.duty=[]
+  const duty=new Map()
   result.training={topics,packets:[]}
   if(manager){result.staff=staff;result.routing=get('routing','site')?.body||{}}
   const counts=new Map()
@@ -274,14 +290,30 @@ export async function workspace(db,token,q,control={}){
     }else if(kind==='report'){
       if(owner===uid||can('reports'))result.reports.push(body)
       if(body.state!=='Archived')counts.set(body.template,(counts.get(body.template)||0)+1)
-    }else if(kind==='activity')result.activity.push(body)
+    }else if(kind==='activity'){
+      result.activity.push(body)
+      if(body[3]==='hours'&&/^Clocked (in|out) · ([01]\d|2[0-3]):[0-5]\d$/.test(body[4])&&body[1]<Date.now()+300000){
+        if(!duty.has(owner)||body[1]>=duty.get(owner)[1])duty.set(owner,body)
+      }
+    }
     else if(kind==='passdowns'||shared.has(kind)||can(permissions[kind])||kind==='shifts'&&body.assigned===name||kind==='requests'&&[body.assigned,body.owner].includes(name)){
       const {likes=[],acks=[],...entry}=body
       if(kind==='passdowns')entry.mine=owner===uid
-      if(['notices','orders'].includes(kind))entry.seen=acks.includes(uid)
+      if(['notices','orders'].includes(kind)){
+        entry.seen=acks.includes(uid)
+        if(manager||can('operations'))entry.acknowledgedBy=staff.filter(person=>acks.includes(person.id)).map(person=>person.name)
+      }
       if(['notices','passdowns'].includes(kind)){entry.likeCount=likes.length;entry.liked=likes.includes(uid)}
       ;(result.tools[kind]??=[]).push(entry)
     }
+  }
+  for(const person of staff){
+    const event=duty.get(person.id)
+    if(!person.enabled||!event)continue
+    if(person.id===uid)result.lastClock={id:event[0],stamp:event[1],value:event[4]}
+    if(event[4].startsWith('Clocked in'))result.duty.push({
+      name:person.name,stamp:event[1],time:event[4].slice(-5),photo:get('profile',person.id)?.body.photo||''
+    })
   }
   result.activity=result.activity.sort((a,b)=>b[1]-a[1]).slice(0,500)
   result.tools.passdowns=result.tools.passdowns.slice(-500)

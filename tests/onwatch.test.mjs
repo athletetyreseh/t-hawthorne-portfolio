@@ -109,3 +109,35 @@ test('Equipment custody, visitors, private profiles, restrictions and unchanged 
  assert.deepEqual((await call(boss)).profile,{})
  assert.equal((await call(guard,{op:'sync',since:user.revision})).unchanged,true)
 })
+
+test('board duty, personal pins, activity retries, and scoped acknowledgments',async()=>{
+ const db=localDB()
+ const {key}=await bootstrap(db,'Block 23','Manager')
+ const guard=(await workspace(db,key,{op:'invite',role:'Guard',name:'Officer'})).key
+ const other=(await bootstrap(db,'CityScape','Other')).key
+ const pins={op:'shortcuts',pins:['Reports','Training'],previous:''}
+ await workspace(db,guard,pins)
+ await assert.rejects(workspace(db,guard,pins),{status:409})
+ await assert.rejects(workspace(db,key,{...pins,pins:['Access']}),{status:400})
+ assert.deepEqual((await workspace(db,key,{})).shortcuts.pins,['Equipment'])
+ assert.deepEqual((await workspace(db,guard,{})).shortcuts.pins,pins.pins)
+ const event={id:crypto.randomUUID(),kind:'hours',text:'Clocked in · 08:15',time:Date.now()-10000}
+ const punch={op:'sync',activity:[event]}
+ await workspace(db,guard,punch)
+ await workspace(db,guard,punch)
+ const page=await workspace(db,key,{})
+ assert.equal(page.duty[0].name,'Officer')
+ assert.equal(page.activity.length,1)
+ assert.equal(page.lastClock,undefined)
+ assert.deepEqual((await workspace(db,other,{})).duty,[])
+ const end={op:'clock',in:false,id:crypto.randomUUID(),previous:event.id}
+ await workspace(db,guard,end)
+ await assert.rejects(workspace(db,guard,end),{status:409})
+ await workspace(db,guard,{op:'sync',activity:[{...event,id:crypto.randomUUID(),time:event.time-1000}]})
+ assert.equal((await workspace(db,key,{})).duty.length,0)
+ const item={id:'Policy',name:'Policy',details:'Test'}
+ await workspace(db,key,{op:'save',kind:'notices',item})
+ const state=await workspace(db,guard,{op:'advance',kind:'notices',id:item.id})
+ assert.equal(state.tools.notices[0].acknowledgedBy,undefined)
+ assert.deepEqual((await workspace(db,key,{})).tools.notices[0].acknowledgedBy,['Officer'])
+})

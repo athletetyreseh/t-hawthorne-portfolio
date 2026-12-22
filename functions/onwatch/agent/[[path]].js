@@ -3,6 +3,8 @@ import {workspace,reply} from '../../_shared/onwatch.js'
 // Operations are forwarded to the same validators, permission gates and atomic D1 batch as the apps.
 const fields={
   sync:'reports? [{id:uuid,site,form:0..10 or 12,template,state:"New",schema? for custom forms,...fields}], activity? [{id:uuid,time:epochMs,kind:hours|scans,text}]',
+  clock:'id:uuid in:boolean previous:lastClock.id or empty string. Confirm the user requested this personal punch.',
+  shortcuts:'pins: up to 3 unique names from Equipment, Certifications, Training, Restricted persons, Post orders, Profile, Reports. previous:shortcuts.revision',
   visitorIn:'id:uuid name',visitorOut:'id:uuid',
   inventory:'type:0 keys|1 radios|2 manual cards|3 cameras, label, holder (empty for add or return), previous:revision or empty string',
   profile:'name email phone photo?:JPEG-data-url previous:revision-or-empty',

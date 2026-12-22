@@ -43,6 +43,19 @@ function settings(){
      const account=group('PERSONAL')
      account(data.profile?.name||data.name,data.role+' · '+data.site,'Edit profile',()=>go('Profile'))
      account('Certifications','CPR and Guard Card','View',()=>go('Certifications'))
+     if(data.shortcuts){
+       const shortcuts=group('HOME SHORTCUTS · UP TO THREE')
+       const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports']
+       const selected=choices.map(name=>{
+         const check=el(shortcuts(name),'input');check.type='checkbox';check.checked=data.shortcuts.pins.includes(name);check.setAttribute('aria-label',name)
+         check.onchange=()=>{if(selected.filter(x=>x.checked).length>3){check.checked=false;alert('Remove another shortcut first.')}}
+         return check
+       })
+       button(content,'Save shortcuts',()=>{
+         if(editing&&!confirm('Saving shortcuts will discard edits on the current page. Continue?'))return
+         prefs.close();api({op:'shortcuts',previous:data.shortcuts.revision,pins:choices.filter((_,i)=>selected[i].checked)})
+       })
+     }
      const exit=button(content,'Sign out',()=>{if(!editing||confirm('Sign out and discard unsaved changes?'))location.reload()})
      exit.className='exit'
    }
