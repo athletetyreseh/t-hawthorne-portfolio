@@ -1,0 +1,398 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>OnWatch · Workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px;max-width:1120px;background:#050505;color:#fafafa;font:15px/1.55 system-ui;color-scheme:dark}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #252525;margin-bottom:22px}
+h1{font-size:25px;letter-spacing:-.04em}h2{font-size:19px;margin-top:28px}nav{gap:6px}
+button,input,select,textarea{font:inherit;padding:10px 14px;background:#181818;border:1px solid #333;border-radius:10px;color:inherit;max-width:100%}
+[hidden]{display:none!important}th{text-align:left;font-weight:500;padding:10px}td,th{border-bottom:1px solid #222}button{cursor:pointer;border-color:transparent;font-weight:550}button:hover{background:#282828}button.primary:hover{background:#ddd;color:#111}button.active,.primary{background:#fafafa;color:#111}
+summary{cursor:pointer;font-weight:550}details,article{padding:18px 0;border-bottom:1px solid #262626;overflow-wrap:anywhere}
+small,label{color:#b6b6ba}label{display:inline-grid;gap:4px;margin:6px 12px 6px 0}#error{color:#ffc676}
+p{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:#91e6bd}
+form{display:flex;flex-wrap:wrap;align-items:end;gap:6px;margin-bottom:18px}#key{width:360px}select{max-width:100%}
+
+body{max-width:1280px;padding:clamp(16px,4vw,52px);background:#050505}
+header{padding-bottom:18px}header h1{margin:0}header small{margin-right:auto}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #98c1ef;outline-offset:3px}
+#entry{margin:clamp(32px,10vh,130px) auto;max-width:420px}
+#entry h2{font-size:30px;margin:18px 0 6px;letter-spacing:-1px}
+#entry p,#entry a{color:#ababaf;font-size:14px}
+#login{display:grid;gap:12px}#login label,#key{margin:0;width:100%;box-sizing:border-box}
+#login input,#login button{padding:14px;border-radius:12px}#entry a{display:inline-block;margin-top:12px}
+#sync{font-size:13px;color:#aaa}nav{padding-bottom:12px;border-bottom:1px solid #242424}
+nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-sizing:border-box;width:100%;min-height:98px}
+@media(min-width:960px){body.ready{display:grid;grid-template-columns:195px minmax(0,1fr);gap:0 36px}header,#error{grid-column:1/-1}nav{position:sticky;top:20px;align-self:start;display:grid;border:0}nav button{text-align:left;background:transparent;color:#bbb}nav button.active{color:white;background:#202020}nav button:hover{color:white;background:#141414}main h2{margin-top:0;font-size:24px}}
+</style>
+<header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="exit" hidden>Sign out</button></header>
+<section id="entry"><h2>Team sign-in</h2><p>Use the same personal key as the OnWatch Android app.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a></section>
+<p id="error" role="alert"></p><nav></nav><main></main>
+<script>
+const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
+let token='',data,tab='Activity'
+const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations']
+function el(p,t,s=''){let x=document.createElement(t);x.textContent=s;p.append(x);return x}
+function button(p,s,f){let x=el(p,'button',s);x.type='button';x.onclick=f;return x}
+function input(p,s,choices,value=''){let l=el(p,'label',s),x=el(l,choices?'select':'input')
+if(choices)for(let v of choices)el(x,'option',v)
+if(value)x.value=value
+return x}
+let pending=false,editing=false
+main.addEventListener('input',()=>{editing=true})
+main.addEventListener('change',()=>{editing=true})
+async function api(payload={},background=false){
+ if(!token||pending)return
+ pending=true
+ const sidebar=tab
+ const safe=()=>!editing&&!main.querySelector('details[open],input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
+ if(background&&!safe()){pending=false;return}
+ if(!background)$('#sync').textContent='Connecting…'
+
+ let active=token
+ try{
+ let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:'Bearer '+active,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ if(active!==token)return
+ if(r.status===403&&data&&(!payload.op||payload.op==='sync')){location.reload();return}
+ if(r.status===409)throw Error('Another change was saved. Refresh and check the latest version.')
+ if(!r.ok)throw Error(r.status===403?'Access denied or record changed. Refresh and check permissions.':'Check the submitted fields.')
+ let result=await r.json()
+ if(active!==token)return
+ $('#error').textContent=''
+ if(result.key){let k=result.key;pending=false;await api();let out=el(main,'output','Save this personal key privately now. It appears only once. '+k);main.prepend(out);return}
+ $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
+ if(background&&(!safe()||tab!==sidebar||data?.revision===result.revision))return
+ editing=false;document.body.classList.add('ready');$('#entry').hidden=true
+ data=result;$('#login').hidden=true;$('#login').style.display='none';$('#exit').hidden=false
+ $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
+ draw()
+ }catch(e){$('#sync').textContent=background?'Offline · retrying':'Not synced';$('#error').textContent=e.message}
+ finally{pending=false}
+}
+setInterval(()=>{if(data&&!document.hidden)api({},true)},10000)
+document.addEventListener('visibilitychange',()=>{if(data&&!document.hidden)api({},true)})
+$('#login').onsubmit=e=>{e.preventDefault();token=$('#key').value.trim();$('#key').value='';api()}
+$('#exit').onclick=()=>location.reload()
+function pivot(){
+ const dims=['Category','Incident location','Level','Report template','Account','Date','Month','Year','Weekday','Hour','AM / PM','Unix time','Month-year','Reporter']
+ const styles=['Table','Table barchart','Heatmap','Row heatmap','Column heatmap','Line','Bar','Pie','Counters','Stacked bar','Area','Treemap']
+ const calc=['Count','List unique values','Sum','Integer sum','Average','Sum over sum','80% upper bound','80% lower bound','Sum / total','Sum / row','Sum / column','Count / total','Count / row','Count / column']
+ const config=el(main,'div'),names=['Category','Month-year','Table','Count']
+ const rows=input(config,'Group by',dims),cols=input(config,'Compare with',['None',...dims],names[1]),style=input(config,'Display',styles),measure=input(config,'Calculation',calc)
+ const numeric=['Entries','Level','Year','Month','Hour','Unix time','Key count']
+ let num=input(config,'Value',[...numeric,...dims.filter(k=>!numeric.includes(k))]),den=input(config,'Denominator',numeric)
+ let from=input(config,'From'),to=input(config,'Through'),flags=input(config,'Incident flags only')
+ flags.type='checkbox';flags.checked=true;from.type=to.type='date'
+ const options=el(main,'details');el(options,'summary','Filter values')
+ const facet=input(options,'Field',dims),filter=input(options,'Find'),items=el(options,'div')
+ let selected=new Set(),all=[]
+ const out=el(main,'div')
+ let values=[]
+ for(let r of data.reports){
+  if(r.state==='Archived')continue
+  const submittedAt=new Date(r.submitted||r.updated||Date.now())
+  const localStamp=new Date(submittedAt.getTime()-submittedAt.getTimezoneOffset()*60000).toISOString().slice(0,16).replace('T',' ')
+  const stamp=[9,11].includes(+r.form)?localStamp:[2,3,4,6,8].includes(+r.form)&&r.Date&&r.Time?r.Date+' '+r.Time:r['Date & time']||localStamp
+  const dt=new Date(stamp.replace(' ','T'));if(isNaN(dt))continue
+  const date=stamp.slice(0,10)
+  values.push({'Category':r['Incident type']||'[N/A]','Incident location':r.Location||r['Where found']||'No location',Level:r.severity||(r['Incident type']?5:0),'Report template':r.template,Account:data.site,Date:date,Month:date.slice(5,7),Year:date.slice(0,4),Weekday:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dt.getDay()],Hour:stamp.slice(11,13),'AM / PM':dt.getHours()<12?'AM':'PM','Unix time':Math.floor(dt.getTime()/1000),'Month-year':date.slice(0,7),Reporter:r.owner,Entries:1,'Key count':Number(r['Key count']||0),source:r})
+ }
+ function facets(){
+  items.replaceChildren()
+  for(let k of all.filter(v=>v.toLowerCase().includes(filter.value.toLowerCase()))){
+   let c=input(items,k+' ('+values.filter(x=>String(x[facet.value])===k).length+')');c.type='checkbox';c.checked=selected.has(k)
+   c.onchange=()=>{if(c.checked)selected.add(k);else selected.delete(k);render()}
+  }
+ }
+ function reset(){all=[...new Set(values.map(x=>String(x[facet.value])))].sort();selected=new Set(all);facets();render()}
+ filter.oninput=facets;facet.onchange=reset
+ button(options,'All',reset);button(options,'None',()=>{selected.clear();facets();render()})
+ const controls=[rows,cols,style,measure,num,den,from,to]
+ const localKey='ow.chart.'+data.id
+ button(config,'Save view',()=>localStorage.setItem(localKey,JSON.stringify([controls.map(x=>x.value),flags.checked])))
+ button(config,'Load view',()=>{let saved=JSON.parse(localStorage.getItem(localKey)||'null');if(!saved)return;controls.forEach((x,i)=>x.value=saved[0][i]);flags.checked=saved[1];reset()})
+ button(config,'Print',()=>window.print())
+ for(let x of [...controls,flags])x.onchange=render
+ function render(){
+  out.replaceChildren()
+  let mode=measure.selectedIndex
+  num.parentNode.hidden=![1,2,3,4,5,6,7,8,9,10].includes(mode)
+  den.parentNode.hidden=![5,6,7].includes(mode)
+  if(mode>1&&mode<11&&!numeric.includes(num.value)){el(out,'p','Select a numeric value.');return}
+  const source=values.filter(x=>(!from.value||x.Date>=from.value)&&(!to.value||x.Date<=to.value)&&(!flags.checked||x.Category!=='[N/A]')&&selected.has(String(x[facet.value])))
+  const group=x=>String(x[rows.value]),column=x=>cols.value==='None'?'Count':String(x[cols.value])
+  const rs=[...new Set(source.map(group))].sort(),cs=[...new Set(source.map(column))].sort()
+  el(out,'h2',source.length+' entries · '+data.site)
+  if(!source.length)return
+  const find=(r,c)=>source.filter(x=>(r==null||group(x)===r)&&(c==null||column(x)===c))
+  const sum=(list,k)=>list.reduce((a,x)=>a+Number(x[k]),0)
+  function metric(r,c){
+   let v=find(r,c),a=sum(v,num.value),b=sum(v,den.value)
+   if(mode===0)return v.length
+   if(mode===1)return [...new Set(v.map(x=>x[num.value]))].join(', ')
+   if(mode===2)return a
+   if(mode===3)return Math.round(a)
+   if(mode===4)return v.length?a/v.length:null
+   if(mode===5)return b?a/b:null
+   if(mode===6||mode===7){
+    if(b<=0||a<0||a>b)return null
+    let z=1.2815515655,p=a/b
+    return (p+z*z/(2*b)+(mode===6?1:-1)*z*Math.sqrt((p*(1-p)+z*z/(4*b))/b))/(1+z*z/b)
+   }
+   let axis=(mode-8)%3,q=axis===0?source:axis===1?find(r,null):find(null,c)
+   let d=mode>=11?q.length:sum(q,num.value)
+   return d?(mode>=11?v.length:a)/d:null
+  }
+  const fmt=v=>v===null?'—':typeof v==='string'?v:mode>=6?(v*100).toFixed(1)+'%':v.toLocaleString(undefined,{maximumFractionDigits:3})
+  const matrix=rs.map(r=>cs.map(c=>metric(r,c)))
+  const peak=Math.max(.001,...matrix.flat().filter(Number.isFinite))
+  if(style.selectedIndex>4&&mode!==1){
+   let canvas=el(out,'canvas');canvas.width=1200;canvas.height=390;canvas.style.width='100%';let ctx=canvas.getContext('2d')
+   let y=rs.map(r=>Number(metric(r,null))||0),sum=y.reduce((a,b)=>a+b,0),max=Math.max(.001,...y)
+   let step=1170/rs.length,h=i=>y[i]*300/max,color=i=>'hsl('+(200+i*37)%360+' 50% 70%)'
+   ctx.font='16px system-ui';ctx.lineWidth=3
+   if(style.value==='Counters'){canvas.remove();let grid=el(out,'div');grid.className='row';rs.forEach((r,i)=>el(grid,'article',r+' · '+fmt(y[i])))}
+   else if(style.value==='Pie'||style.value==='Treemap'){
+    let pos=0
+    rs.forEach((r,i)=>{let portion=sum?y[i]/sum:0;ctx.fillStyle=color(i)
+     if(style.value==='Pie'){ctx.beginPath();ctx.moveTo(200,190);ctx.arc(200,190,173,pos*2*Math.PI,(pos+portion)*2*Math.PI);ctx.fill();if(i<14)ctx.fillText(r+'   '+fmt(y[i]),425,30+i*25)}
+     else {ctx.fillRect(pos*1200,25,portion*1200-2,320);if(portion>.055){ctx.fillStyle='#111';ctx.fillText(String(i+1),pos*1200+8,59)}}
+     pos+=portion})
+   }else if(['Line','Area'].includes(style.value)){
+    ctx.beginPath();ctx.strokeStyle='#8fc2ed';rs.forEach((r,i)=>{ctx.lineTo(15+(i+.5)*step,330-h(i))});ctx.stroke()
+    if(style.value==='Area'){ctx.lineTo(15+(rs.length-.5)*step,330);ctx.lineTo(15+step/2,330);ctx.fillStyle='#8fc2ed44';ctx.fill()}
+   }else rs.forEach((r,i)=>{let base=330;let series=style.value==='Stacked bar'?matrix[i]:[y[i]]
+    let scale=Math.max(.001,series.reduce((a,b)=>a+Number(b),0))
+    series.forEach((v,k)=>{let height=h(i)*v/scale;ctx.fillStyle=color(k);ctx.fillRect(15+i*step,base-height,step*.85,height);base-=height})})
+   ctx.fillStyle='#ddd';if(!['Pie','Treemap'].includes(style.value))rs.forEach((r,i)=>{if(step>25)ctx.fillText((i+1)+'. '+r.slice(0,Math.max(0,Math.floor(step/10)-3)),15+i*step,365)})
+  }
+  const wrap=el(out,'div');wrap.style.overflow='auto'
+  const table=el(wrap,'table');table.style.width='100%';let t=el(table,'tr')
+  for(let head of [rows.value,...cs,'Total'])el(t,'th',head)
+  let detail=el(out,'div')
+  for(let i=0;i<=rs.length;i++){
+   let r=rs[i],row=el(table,'tr');el(row,'th',r==null?'Total':(i+1)+'. '+r)
+   for(let j=0;j<=cs.length;j++){
+    let c=cs[j],v=metric(r,c),td=el(row,'td',fmt(v));td.style.cssText='text-align:right;padding:10px;cursor:pointer'
+    if(i<rs.length&&j<cs.length&&Number.isFinite(v)){
+     let bound=style.selectedIndex===3?Math.max(.001,...matrix[i]):style.selectedIndex===4?Math.max(.001,...matrix.map(x=>x[j])):peak
+     if(style.selectedIndex===1)td.style.background='linear-gradient(to right,#21405b '+100*v/peak+'%,transparent 0)'
+     if([2,3,4].includes(style.selectedIndex))td.style.background='rgba(75,145,200,'+(.06+.6*v/bound)+')'
+    }
+    td.tabIndex=0;td.onclick=()=>{detail.replaceChildren();el(detail,'h2','Matching reports');for(let x of find(r,c))el(detail,'article',x.Date+' · '+x.Reporter+' · '+x.source.template+' · OW-'+x.source.id.slice(0,8).toUpperCase());detail.scrollIntoView()}
+    td.onkeydown=e=>{if(e.key==='Enter')td.click()}
+   }
+  }
+ }
+ reset()
+}
+
+function builder(){
+ const form=el(main,'div'),name=input(form,'Template name'),fields=el(main,'div')
+ let types=['Text','Number','Notes','Yes or no','Photo','Signature','Incident type','Location','Drawing','Date','Time']
+ const add=(spec={})=>{
+  let row=el(fields,'article'),type=input(row,'Type',types,spec.type),label=input(row,'Label',null,spec.label)
+  let required=input(row,'Required');required.type='checkbox';required.checked=!!spec.required
+  let ifYes=input(row,'Only after Yes');ifYes.type='checkbox';ifYes.checked=!!spec.ifYes
+  row.read=()=>({type:type.value,label:label.value.trim()||type.value,required:required.checked,ifYes:ifYes.checked})
+  button(row,'Remove',()=>row.remove())
+ }
+ add({type:'Incident type',required:true});add({type:'Notes',label:'Description',required:true})
+ button(form,'Add field',()=>add())
+ button(form,'Publish to site',()=>{let specs=[...fields.children].map(row=>row.read())
+ if(!name.value.trim()||!specs.length||specs.some((s,i)=>s.ifYes&&(!i||specs[i-1].type!=='Yes or no'))){$('#error').textContent='Enter a name and at least one field. Conditional fields must follow a Yes or no question.';return}
+ api({op:'save',kind:'forms',item:{id:name.value.trim(),fields:specs}})})
+ el(main,'h2','Site templates')
+ for(let item of data.tools.forms||[]){
+  let row=el(main,'details');el(row,'summary',item.id+(item.archived?' · Archived':''))
+  for(let f of item.fields)el(row,'p',f.label+' · '+f.type+(f.required?' · Required':'')+(f.ifYes?' · Only after Yes':''))
+  button(row,'Edit',()=>{fields.replaceChildren();item.fields.forEach(add);name.value=item.id;name.focus()})
+  button(row,item.archived?'Restore':'Archive',()=>api({op:'save',kind:'forms',item:{...item,archived:!item.archived}}))
+ }
+}
+
+let workDay=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Phoenix'})
+function weekPlanner(){
+ if(['Block 23','CityScape'].includes(data.site)){
+   const web=el(main,'article')
+   button(web,'Manage in TH Operations ↗',()=>window.open('https://t-hawthorne.com/tools/th-operations-scheduler/','_blank','noopener,noreferrer')).className='primary'
+   el(web,'p','Use TH Operations to update the published roster that officers see when they open Schedule.')
+ }
+ const dates=el(main,'div');dates.className='row'
+ const shiftDate=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10)
+ const jump=n=>{workDay=shiftDate(workDay,n);draw()}
+ button(dates,'Previous week',()=>jump(-7))
+ const date=input(dates,'Date');date.type='date';date.value=workDay
+ date.onchange=()=>{if(date.value){workDay=date.value;draw()}}
+ button(dates,'Next week',()=>jump(7))
+ el(main,'p','OnWatch team · Phoenix time · Separate from TH Operations')
+ const monday=shiftDate(workDay,-((new Date(workDay).getUTCDay()+6)%7))
+ const frame=el(main,'div');frame.style.overflowX='auto'
+ const table=el(frame,'table'),head=el(table,'tr')
+ el(head,'th','Officer')
+ const days=Array.from({length:7},(_,i)=>shiftDate(monday,i))
+ for(let d of days)el(head,'th',new Date(d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}))
+ const editor=el(main,'article')
+ for(let person of data.directory||[]){
+   const row=el(table,'tr');el(row,'th',person)
+   for(let day of days){
+     let old=(data.tools.shifts||[]).find(x=>x.assigned===person&&x.id.slice(0,10)===day)
+     let cell=button(el(row,'td'),old?.details||'+',()=>{
+       editor.replaceChildren();el(editor,'h3',person+' · '+day)
+       let controls=el(editor,'div');controls.className='row'
+       let a=input(controls,'Start'),b=input(controls,'End');a.type=b.type='time'
+       let times=(old?.details||'').split(/[-–]/);a.value=times[0]||'';b.value=times[1]||''
+       function save(details){api({op:'save',kind:'shifts',item:{id:old?.id||day+' · '+person,assigned:person,details}})}
+       let feedback=el(editor,'p')
+       function check(){feedback.textContent=a.value&&b.value&&a.value>b.value?'Ends the following day':''}
+       a.oninput=b.oninput=check;check()
+       button(controls,'Save shift',()=>{
+         if(!a.value||!b.value||a.value===b.value){feedback.textContent='Select different start and end times.';return}
+         save(a.value+'–'+b.value)
+       }).className='primary'
+       if(old?.details)button(controls,'Remove shift',e=>{
+         e.currentTarget.disabled=true;button(controls,'Confirm removal',()=>save(''))
+       })
+       button(controls,'Cancel',()=>editor.replaceChildren())
+       editor.scrollIntoView({block:'nearest'});a.focus()
+     })
+     cell.setAttribute('aria-label',person+' '+day+' '+(old?.details||'Add shift'))
+     cell.style.whiteSpace='nowrap';if(day===workDay)cell.className='active'
+   }
+ }
+}
+function draw(){
+ main.replaceChildren();nav.replaceChildren()
+ let can=r=>data.rights.includes(r)
+ let tabs=['Activity',can('reports')?'Reports':'My reports']
+ if(can('analytics'))tabs.push('Analytics')
+ tabs.push('Schedule')
+ if(data.credentials)tabs.push('Certifications')
+ if(data.tools.passdowns)tabs.push('Pass-down')
+ tabs.push('Operations');if(can('operations'))tabs.push('Templates')
+ if(data.staff)tabs.push('Access')
+ if(!tabs.includes(tab))tab='Activity'
+ for(let t of tabs)button(nav,t,()=>{tab=t;editing=false;draw()}).className=t===tab?'active':''
+ button(nav,'Refresh',()=>api());el(main,'h2',tab)
+ if(tab==='Certifications'){
+    const people=data.staff?data.staff.filter(p=>p.enabled):[data]
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Phoenix'}).format(new Date())
+    const kinds=['CPR','Guard Card']
+    const days=(p,k)=>{let value=data.credentials[p.id]?.[k];return value?(Date.parse(value)-Date.parse(today))/86400000:Infinity}
+    const rank=p=>Math.min(...kinds.map(k=>days(p,k)))
+    people.sort((a,b)=>rank(a)-rank(b))
+    el(main,'small','Renewals due within 30 days are flagged.')
+    for(const p of people){
+      let panel=el(main,'article')
+      el(panel,'strong',p.name)
+      for(const kind of kinds){
+        let date=data.credentials[p.id]?.[kind]||'',n=days(p,kind)
+        let row=el(panel,'div');row.className='row'
+        let state=!date?'No date recorded':n<0?'Expired':n===0?'Expires today':n<=30?'Due in '+n+' days':'Expires'
+        const label=el(row,'span',kind+' · '+state+(date?' · '+date:''))
+        if(n<=30)label.style.color=n<0?'#ff9090':'#eac280'
+        if(data.staff){
+          let field=input(row,'Expiration',null,date);field.type='date'
+          button(row,'Save',()=>{if(field.value!==date&&(field.value||confirm('Clear this expiration date?')))api({op:'credential',kind,person:p.id,previous:date,expiry:field.value})})
+        }
+      }
+    }
+ }
+ if(tab==='Pass-down'){
+    const compose=el(main,'textarea');compose.placeholder='Add a shift note';compose.setAttribute('aria-label','New pass-down');compose.maxLength=500
+    const id=crypto.randomUUID()
+    button(main,'Post to site team',()=>{if(compose.value.trim())api({op:'postNote',id,text:compose.value.trim()})}).className='primary'
+    for(const post of [...data.tools.passdowns].reverse()){
+       const panel=el(main,'article')
+       el(panel,'strong',post.owner+' · '+new Date(post.stamp).toLocaleString())
+       if(post.excerpt)el(panel,'blockquote',post.author+' · '+post.excerpt)
+       let text=el(panel,'p');text.style.whiteSpace='pre-wrap'
+       let spans=JSON.parse(post.bold),at=0
+       for(let i=0;i<spans.length;i+=2){
+          text.append(post.text.slice(at,spans[i]))
+          el(text,'strong',post.text.slice(spans[i],spans[i+1]));at=spans[i+1]
+       }
+       text.append(post.text.slice(at))
+       button(panel,(post.liked?'Unlike':'Like')+' · '+post.likeCount,()=>api({op:'likeNote',id:post.id,liked:!post.liked}))
+    }
+ }
+ if(tab==='Schedule'){
+    if(can('schedule'))weekPlanner()
+    else{
+      el(main,'h3','My OnWatch shifts')
+      for(const shift of (data.tools.shifts||[]).filter(x=>x.details).sort((a,b)=>a.id.localeCompare(b.id)))el(main,'article',shift.id+' · '+shift.details)
+      if(!data.tools.shifts?.length)el(main,'small','No OnWatch shifts assigned.')
+    }
+    if(['Block 23','CityScape'].includes(data.site)){
+      const roster=el(main,'a','Published TH officer schedule ↗')
+      roster.href='/officer-schedule/';roster.style.color='white'
+    }
+ }
+ if(tab==='Templates')builder()
+ if(tab==='Activity'){
+ if(!data.activity.length)el(main,'small','No shared activity yet.')
+ for(let [id,time,name,kind,text] of data.activity){let a=el(main,'article');el(a,'small',name+' · '+new Date(time).toLocaleString());el(a,'div',text)}
+ }
+ if(tab.endsWith('reports')||tab==='Reports'){
+ const levels=['Routine','Important','Urgent']
+ if(data.role==='Site manager'){
+   const panel=el(main,'details');el(panel,'summary','Email recipients')
+   el(panel,'small','Recipients by priority for '+data.site+'. Email delivery is off.')
+   const boxes=levels.map(level=>input(panel,level,null,data.routing?.[level]||''))
+   for(let box of boxes){box.type='email';box.multiple=true;box.placeholder='Separate addresses with commas'}
+   button(panel,'Save recipients',()=>{
+     if(boxes.every(box=>box.reportValidity()))api({op:'routing',routing:Object.fromEntries(levels.map((level,i)=>[level,boxes[i].value]))})
+   })
+ }
+ let q=input(main,'Find a report'),list=el(main,'div')
+ function show(){list.replaceChildren()
+ for(let r of data.reports){
+ if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
+ let a=el(list,'details');el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
+ el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
+ for(let [k,v] of Object.entries(r)){
+ if(['id','updated','owner','state','form','authorId','site','submitted','template','priority'].includes(k)||!v)continue
+ el(a,'small',k);el(a,'p',/^(Draw |Signature|Initials)/.test(k)?'Recorded on device':v)}
+ if(data.role==='Site manager'){
+    const level=input(a,'Priority',levels,r.priority||'Routine')
+    const recipients=el(a,'p')
+    const preview=()=>recipients.textContent=(data.routing?.[level.value]||'No recipients configured')+' · Email off'
+    level.onchange=preview;preview()
+    button(a,'Save priority',()=>api({op:'priority',id:r.id,priority:level.value,previous:r.priority||'Routine'}))
+ }
+ if(can('review')){let s=input(a,'Review status',['New','Verification','Job pending','Approved','Archived'],r.state);button(a,'Save',()=>api({op:'review',id:r.id,state:s.value,previous:r.state}))}
+ }}
+ q.oninput=show;show()
+ }
+ if(tab==='Analytics'&&can('reports'))pivot()
+ else if(tab==='Analytics'){
+ for(let [k,v] of data.counts){let x=el(main,'article');el(x,'div',k+' · '+v);let b=el(x,'progress');b.max=Math.max(...data.counts.map(x=>x[1]));b.value=v}
+ if(!data.counts.length)el(main,'small','No submitted reports.')
+ }
+ if(tab==='Access'){
+ let box=el(main,'div'),name=input(box,'Team member'),role=input(box,'Access level',roles)
+ button(box,'Create account',()=>api({op:'invite',name:name.value,role:role.value}))
+ for(let u of data.staff){
+ let a=el(main,'details');el(a,'summary',u.name+'   ·   '+u.role+(u.enabled?'':' · Inactive'))
+ if(u.id===data.id)continue
+ let r=input(a,'Role',roles,u.role),enabled=input(a,'Active site access');enabled.type='checkbox';enabled.checked=u.enabled
+ let grants=rights.map(k=>{let x=input(a,k);x.type='checkbox';x.checked=u.rights.includes(k);return x})
+ r.onchange=()=>grants.forEach(x=>x.checked=r.value!=='Guard')
+ button(a,'Save access',()=>api({op:'access',id:u.id,role:r.value,rights:rights.filter((k,i)=>grants[i].checked),enabled:enabled.checked}))
+ }}
+ if(tab==='Operations'){
+ let types={schedule:['skills'],operations:['orders','notices','exceptions','vehicles','locations','contacts','rules'],patrol:['checkpoints']}
+ for(let [right,names] of Object.entries(types))for(let k of names){
+ if(!can(right)&&!data.tools[k])continue
+ let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)
+ if(can(right)&&k!=='checkpoints'){let name=input(a,'Reference'),assigned=input(a,'Assigned to'),details=input(a,'Details')
+ button(a,'Save',()=>api({op:'save',kind:k,item:{id:name.value,name:name.value,assigned:assigned.value,details:details.value,state:'Active'}}))}
+ for(let t of data.tools[k]||[]){
+   el(a,'p',[t.name||t.id,t.assigned,t.details].join('   ·   '))
+   if((k==='orders'||k==='notices')&&!t.seen)button(a,'Acknowledge',()=>api({op:'advance',kind:k,id:t.id,previous:t.state||'Active'}))
+   if(k==='notices' && 'likeCount' in t){
+     const like=button(a,(t.liked?'Unlike':'Like')+' · '+t.likeCount,()=>api({op:'likeNotice',id:t.id,liked:!t.liked}))
+     like.setAttribute('aria-pressed',String(t.liked))
+     like.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="16" height="16" viewBox="0 0 32 32" style="vertical-align:middle;margin-right:6px" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" fill="'+(t.liked?'currentColor':'none')+'"><rect x="4" y="14" width="5" height="13" rx="1.5"/><path d="M12 14L16 8L17 4C21 4 22 7 20 13H25C27 13 28 15 27.5 17L25.5 25Q25 27 22 27H12Z"/></svg>')
+   }
+ }
+ }}
+}
+</script></html>

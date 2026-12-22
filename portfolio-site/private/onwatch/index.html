@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OnWatch · Site setup</title>
+<style>body{background:#050505;color:white;font:16px/1.5 system-ui;margin:10vh auto;padding:24px;max-width:480px;color-scheme:dark}label,input,select,button{display:block;width:100%;box-sizing:border-box}input,select,button{background:#191919;color:white;padding:14px;font:inherit;border:1px solid #333;border-radius:12px;margin:6px 0 20px}button{background:white;color:black;font-weight:600;cursor:pointer}p,a{color:#bbb}output{overflow-wrap:anywhere;white-space:pre-wrap;user-select:all}</style>
+<a href="/onwatch/">← OnWatch</a><h1>Set up a site</h1><p>Create the first manager account for a property. For an existing site, sign in and use Access.</p>
+<form><label>Site<select><option>Block 23</option><option>CityScape</option><option>Market Hall</option><option>North Garage</option></select></label>
+<label>Manager name<input required maxlength="60" autocomplete="off"></label><button>Create manager key</button></form><p role="status"></p><output></output>
+<script>
+const $=s=>document.querySelector(s)
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ $('button').disabled=true
+ try{
+   const res=await fetch('/private/api/onwatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:$('select').value,name:$('input').value})})
+   if(!res.ok)throw Error(res.status===409?'This site already has a manager.':'Check your owner sign-in and try again.')
+   const {key}=await res.json()
+   $('form').remove()
+   $('p[role]').textContent='Save this key privately now. It appears once. Use it on the website and in Team sign-in on Android.'
+   $('output').textContent=key
+ }catch(e){$('p[role]').textContent=e.message;$('button').disabled=false}
+}
+</script></html>

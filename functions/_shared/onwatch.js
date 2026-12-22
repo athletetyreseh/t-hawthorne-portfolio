@@ -1,0 +1,238 @@
+const grants = ['analytics','reports','review','patrol','schedule','operations']
+const roles = ['Guard','Supervisor','Site manager']
+const priorities = ['Routine','Important','Urgent']
+const permissions = {
+  forms:'operations', requests:'schedule', shifts:'schedule', routes:'patrol', checkpoints:'patrol',
+  notices:'operations', orders:'operations', exceptions:'operations', vehicles:'operations',
+  contacts:'operations', locations:'operations', rules:'operations', skills:'schedule'
+}
+const shared = new Set(['forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
+const schema = [
+  'CREATE TABLE IF NOT EXISTS ow_members (id TEXT PRIMARY KEY, site TEXT NOT NULL, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, role TEXT NOT NULL, rights TEXT NOT NULL, enabled INTEGER NOT NULL, UNIQUE(site,name))',
+  'CREATE TABLE IF NOT EXISTS ow_records (site TEXT, kind TEXT, id TEXT, owner TEXT, stamp INTEGER, body TEXT, PRIMARY KEY(site,kind,id))',
+  'CREATE TABLE IF NOT EXISTS ow_versions (site TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version>=0))',
+  'CREATE TABLE IF NOT EXISTS ow_audit (site TEXT, actor TEXT, stamp INTEGER, action TEXT, target TEXT)'
+]
+const fail = status => { throw Object.assign(new Error('Workspace request failed'),{status}) }
+const need = allowed => {if(!allowed) fail(403)}
+const check = ok => {if(!ok) fail(400)}
+const valid = (x,max=250) => typeof x==='string' && x.trim().length>0 && x.length<=max
+const uuid = id => typeof id==='string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
+const encode = JSON.stringify
+const hash = async token => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),n=>n.toString(16).padStart(2,'0')).join('')
+const secret = () => crypto.randomUUID()+crypto.randomUUID()
+const setup = db => db.batch(schema.map(sql=>db.prepare(sql)))
+export function reply(body,status=200){
+  return Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}})
+}
+export async function bootstrap(db,site,name){
+  check(['Block 23','CityScape','Market Hall','North Garage'].includes(site)&&valid(name,60))
+  await setup(db)
+  const key=secret(),id=crypto.randomUUID()
+  const result=await db.batch([
+    db.prepare('INSERT INTO ow_versions VALUES (?,0) ON CONFLICT DO NOTHING').bind(site),
+    db.prepare('INSERT INTO ow_members SELECT ?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM ow_members WHERE site=?)').bind(id,site,name.trim(),await hash(key),'Site manager',encode(grants),site)
+  ])
+  if(!result[1].meta.changes)fail(409)
+  return {key}
+}
+function shiftSpan(x){
+  if(!x.details)return null
+  const day=Date.parse(x.id.slice(0,10)+'T00:00:00Z')
+  const times=x.details.split(/[-–]/).map(t=>{
+    check(/^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim()))
+    const [h,m]=t.trim().split(':').map(Number)
+    return day+(h*60+m)*60000
+  })
+  check(Number.isFinite(day)&&times.length===2&&times[0]!==times[1])
+  if(times[1]<times[0])times[1]+=86400000
+  return times
+}
+export async function workspace(db,token,q){
+  need(valid(token,256)&&token.length>=24)
+  check(q&&typeof q==='object'&&!Array.isArray(q))
+  const digest=await hash(token)
+  const sql=(query,...args)=>db.prepare(query).bind(...args)
+  let member
+  try{member=await sql('SELECT site FROM ow_members WHERE digest=? AND enabled=1',digest).first()}
+  catch(err){
+    if(!String(err).includes('no such table'))throw err
+    await setup(db);fail(403)
+  }
+  need(member)
+  const {site}=member
+  const [version,members,rows]=await db.batch([
+    sql('SELECT version FROM ow_versions WHERE site=?',site),
+    sql('SELECT id,name,role,rights,enabled,digest=? AS self FROM ow_members WHERE site=?',digest,site),
+    sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site)
+  ])
+  const rev=version.results[0].version
+  const staff=members.results.map(x=>({...x,rights:JSON.parse(x.rights),enabled:!!x.enabled}))
+  const user=staff.find(x=>x.self&&x.enabled)
+  need(user)
+  const {id:uid,name,role,rights}=user,manager=role==='Site manager'
+  const can=r=>rights.includes(r)
+  const op=q.op||'sync'
+  const records=new Map()
+  const key=(kind,id)=>encode([kind,id])
+  for(const row of rows.results)records.set(key(row.kind,row.id),{...row,body:JSON.parse(row.body)})
+  const get=(kind,id)=>records.get(key(kind,id))
+  const writes=[],accepted=[]
+  const put=(kind,id,body)=>{
+    const old=get(kind,id),owner=old?.owner||uid,stamp=old?.stamp||Date.now()
+    check(valid(id,512)&&encode(body).length<450000)
+    writes.push(sql('INSERT OR REPLACE INTO ow_records VALUES(?,?,?,?,?,?)',site,kind,id,owner,stamp,encode(body)))
+    records.set(key(kind,id),{kind,id,owner,stamp,body})
+  }
+  let issued
+  const id=q.id
+  if(op==='sync'){
+    const activity=q.activity||[],reports=q.reports||[]
+    check(Array.isArray(activity)&&Array.isArray(reports)&&activity.length+reports.length<=80)
+    for(const event of activity){
+      check(uuid(event.id)&&['hours','scans'].includes(event.kind)&&valid(event.text,250)&&Number.isSafeInteger(event.time))
+      if(!get('activity',event.id))put('activity',event.id,[event.id,event.time,name,event.kind,event.text])
+    }
+    for(const report of reports){
+      need(report.site===site)
+      const form=Number(report.form)
+      check(uuid(report.id)&&report.state==='New'&&Number.isInteger(form)&&form>=0&&form<=12&&form!==11&&valid(report.template))
+      if(form===12)check(Array.isArray(report.schema)&&encode(get('forms',report.template)?.body.fields)===encode(report.schema))
+      check(!encode(report).includes('content://'))
+      const previous=get('report',report.id)
+      if(previous)need(previous.owner===uid)
+      else{
+        const priority=manager?(report.priority||'Routine'):'Routine'
+        check(priorities.includes(priority))
+        put('report',report.id,{...report,priority,site,owner:name,authorId:uid})
+        put('activity','report/'+report.id,[report.id,Date.now(),name,'reports','Report submitted'])
+      }
+      accepted.push(report.id)
+    }
+  }else if(op==='invite'){
+    need(manager)
+    check(valid(q.name,60)&&roles.includes(q.role))
+    if(staff.some(x=>x.name===q.name.trim()))fail(409)
+    issued=secret()
+    writes.push(sql('INSERT INTO ow_members VALUES(?,?,?,?,?,?,1)',crypto.randomUUID(),site,q.name.trim(),await hash(issued),q.role,encode(q.role==='Guard'?[]:grants)))
+  }else if(op==='access'){
+    const target=staff.find(x=>x.id===id)
+    need(manager&&target&&id!==uid)
+    check(roles.includes(q.role)&&Array.isArray(q.rights)&&q.rights.every(r=>grants.includes(r))&&typeof q.enabled==='boolean')
+    const perms=q.role==='Site manager'?grants:q.rights
+    check(!perms.includes('review')||perms.includes('reports'))
+    Object.assign(target,{role:q.role,rights:perms,enabled:q.enabled})
+    writes.push(sql('UPDATE ow_members SET role=?,rights=?,enabled=? WHERE site=? AND id=?',q.role,encode(perms),+q.enabled,site,id))
+  }else if(op==='routing'){
+    need(manager)
+    const routing={}
+    for(const p of priorities){
+      const value=q.routing?.[p]
+      check(typeof value==='string'&&value.length<=4000)
+      const emails=[...new Set(value.split(/[,;]/).map(x=>x.trim()).filter(Boolean))]
+      check(emails.every(x=>/^[^@,;<>\s]+@[^@,;<>\s]+\.[a-zA-Z]{2,}$/.test(x)))
+      routing[p]=emails.join(', ')
+    }
+    put('routing','site',routing)
+  }else if(op==='review'||op==='priority'){
+    const record=get('report',id)
+    need(record&&(op==='review'?can('reports')&&can('review'):manager))
+    const field=op==='review'?'state':'priority'
+    check((field==='state'?['New','Verification','Job pending','Approved','Archived']:priorities).includes(q[field]))
+    if(record.body[field]!==q.previous)fail(409)
+    put('report',id,{...record.body,[field]:q[field]})
+  }else if(op==='credential'){
+    need(manager&&staff.some(x=>x.id===q.person&&x.enabled))
+    check(['Guard Card','CPR'].includes(q.kind))
+    check(q.expiry===''||(/^\d{4}-\d\d-\d\d$/.test(q.expiry)&&Number.isFinite(Date.parse(q.expiry))&&new Date(q.expiry).toISOString().slice(0,10)===q.expiry))
+    const record=get('credentials',q.person)?.body||{}
+    if((record[q.kind]||'')!==q.previous)fail(409)
+    put('credentials',q.person,{...record,[q.kind]:q.expiry})
+  }else if(op==='postNote'){
+    check(uuid(id)&&valid(q.text,500))
+    const ranges=JSON.parse(q.bold||'[]')
+    check(Array.isArray(ranges)&&ranges.length<=1000&&ranges.length%2===0&&ranges.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=q.text.length&&(!i||x>=ranges[i-1])))
+    const old=get('passdowns',id)
+    if(old)need(old.owner===uid)
+    else put('passdowns',id,{id,text:q.text,bold:encode(ranges),owner:name,stamp:Date.now(),author:String(q.author||'').slice(0,120),excerpt:String(q.excerpt||'').slice(0,200)})
+  }else if(op==='removeNote'){
+    need(get('passdowns',id)?.owner===uid)
+    writes.push(sql("DELETE FROM ow_records WHERE site=? AND kind='passdowns' AND id=?",site,id))
+    records.delete(key('passdowns',id))
+  }else if(op==='likeNote'||op==='likeNotice'||op==='advance'){
+    const kind=op==='advance'?q.kind:op==='likeNote'?'passdowns':'notices'
+    const old=get(kind,id)
+    need(old)
+    const body=old.body
+    if(op!=='advance'){
+      check(typeof q.liked==='boolean')
+      body.likes=(body.likes||[]).filter(x=>x!==uid)
+      if(q.liked)body.likes.push(uid)
+    }else if(['notices','orders'].includes(kind)){
+      body.acks=[...new Set([...(body.acks||[]),uid])]
+    }else{
+      need(kind==='requests'&&can('schedule'))
+      check(body.state==='Pending'&&['Approved','Declined'].includes(q.decision))
+      body.state=q.decision
+    }
+    put(kind,id,body)
+  }else if(op==='save'){
+    const kind=q.kind,x=q.item
+    need(Object.hasOwn(permissions,kind)&&(kind==='requests'||can(permissions[kind])))
+    check(x&&valid(x.id)&&encode(x).length<=20000)
+    const old=get(kind,x.id)
+    if(old&&['routes','requests'].includes(kind))fail(409)
+    const item={...x,owner:name}
+    delete item.acks;delete item.likes
+    if(kind==='requests'){
+      check(x.assigned!==name&&staff.some(s=>s.enabled&&s.name===x.assigned))
+      item.state='Pending'
+    }
+    if(kind==='forms')check(Array.isArray(x.fields)&&x.fields.length>0&&x.fields.length<=75&&x.fields.every(f=>valid(f.label,80)&&typeof f.required==='boolean'&&['Text','Number','Notes','Yes or no','Photo','Signature','Incident type','Location','Drawing','Date','Time'].includes(f.type)))
+    if(kind==='routes')check(x.version&&Array.isArray(x.points)&&x.points.length>0&&x.points.length<=150&&x.points.every(p=>valid(p.tag)&&valid(p.name))&&new Set(x.points.map(p=>p.tag)).size===x.points.length)
+    if(kind==='checkpoints')check(valid(x.tag)&&valid(x.name))
+    if(kind==='notices'){item.revision=crypto.randomUUID();item.likes=old?.body.likes||[]}
+    if(kind==='shifts'){
+      check(staff.some(s=>s.enabled&&s.name===x.assigned))
+      const span=shiftSpan(item)
+      if(span)for(const other of records.values()){
+        if(other.kind!=='shifts'||other.id===x.id||other.body.assigned!==x.assigned)continue
+        const b=shiftSpan(other.body)
+        if(b&&span[0]<b[1]&&b[0]<span[1])fail(409)
+      }
+    }
+    put(kind,x.id,item)
+  }else fail(400)
+
+  if(writes.length){
+    // D1 batches are atomic. A stale revision violates the check and rolls back every write.
+    const guard=sql('UPDATE ow_versions SET version=CASE WHEN version=? THEN version+1 ELSE -1 END WHERE site=?',rev,site)
+    try{await db.batch([guard,...writes,sql('INSERT INTO ow_audit VALUES(?,?,?,?,?)',site,uid,Date.now(),op,String(id||q.item?.id||q.person||'').slice(0,250))])}
+    catch(error){if(/constraint/i.test(String(error)))fail(409);throw error}
+  }
+  if(issued)return {key:issued}
+  const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
+    directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[]},reports:[]}
+  if(manager){result.staff=staff;result.routing=get('routing','site')?.body||{}}
+  const counts=new Map()
+  for(const {kind,id,owner,body} of records.values()){
+    if(kind==='credentials'){
+      if(manager||id===uid)result.credentials[id]=body
+    }else if(kind==='report'){
+      if(owner===uid||can('reports'))result.reports.push(body)
+      if(body.state!=='Archived')counts.set(body.template,(counts.get(body.template)||0)+1)
+    }else if(kind==='activity')result.activity.push(body)
+    else if(kind==='passdowns'||shared.has(kind)||can(permissions[kind])||kind==='shifts'&&body.assigned===name||kind==='requests'&&[body.assigned,body.owner].includes(name)){
+      const {likes=[],acks=[],...entry}=body
+      if(kind==='passdowns')entry.mine=owner===uid
+      if(['notices','orders'].includes(kind))entry.seen=acks.includes(uid)
+      if(['notices','passdowns'].includes(kind)){entry.likeCount=likes.length;entry.liked=likes.includes(uid)}
+      ;(result.tools[kind]??=[]).push(entry)
+    }
+  }
+  result.activity=result.activity.sort((a,b)=>b[1]-a[1]).slice(0,500)
+  result.tools.passdowns=result.tools.passdowns.slice(-500)
+  result.reports.reverse()
+  if(can('analytics'))result.counts=[...counts]
+  return result
+}
