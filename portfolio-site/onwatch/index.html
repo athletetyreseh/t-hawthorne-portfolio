@@ -39,7 +39,8 @@ let pending=false,editing=false
 main.addEventListener('input',()=>{editing=true})
 main.addEventListener('change',()=>{editing=true})
 async function api(payload={},background=false){
- if(!token||pending)return
+ if(!token)return
+ if(pending){if(!background)$('#error').textContent='Sync in progress. Please retry in a moment.';return}
  pending=true
  const sidebar=tab
  const safe=()=>!editing&&!main.querySelector('details[open],input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
@@ -48,7 +49,7 @@ async function api(payload={},background=false){
 
  let active=token
  try{
- let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:'Bearer '+active,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:'Bearer '+active,'Content-Type':'application/json'},body:JSON.stringify(background?{op:'sync',since:data.revision}:payload)})
  if(active!==token)return
  if(r.status===403&&data&&(!payload.op||payload.op==='sync')){location.reload();return}
  if(r.status===409)throw Error('Another change was saved. Refresh and check the latest version.')
@@ -58,6 +59,7 @@ async function api(payload={},background=false){
  $('#error').textContent=''
  if(result.key){let k=result.key;pending=false;await api();let out=el(main,'output','Save this personal key privately now. It appears only once. '+k);main.prepend(out);return}
  $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
+ if(result.unchanged)return
  if(background&&(!safe()||tab!==sidebar||data?.revision===result.revision))return
  editing=false;document.body.classList.add('ready');$('#entry').hidden=true
  data=result;$('#login').hidden=true;$('#login').style.display='none';$('#exit').hidden=false
@@ -258,6 +260,104 @@ function weekPlanner(){
    }
  }
 }
+function photoEditor(parent,record,editable){
+ const image=el(parent,'img')
+ image.alt='Profile photo';image.style='width:96px;height:96px;object-fit:cover;border-radius:50%;display:block'
+ let photo=record.photo||''
+ const update=()=>{image.hidden=!photo;if(photo)image.src=photo}
+ update()
+ if(editable){
+   const file=input(parent,'Choose photo');file.type='file';file.accept='image/*'
+   file.onchange=async()=>{
+     const source=file.files[0];if(!source)return
+     try{
+       const bitmap=await createImageBitmap(source)
+       const canvas=document.createElement('canvas')
+       const scale=Math.min(1,480/Math.max(bitmap.width,bitmap.height))
+       canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+       canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close()
+       for(let quality=.85;quality>.1;quality-=.15){
+         const encoded=canvas.toDataURL('image/jpeg',quality)
+         if(encoded.length<=125000){photo=encoded;update();return}
+       }
+       throw Error()
+     }catch{$('#error').textContent='Choose a smaller, readable image.'}
+   }
+   button(parent,'Remove photo',()=>{photo='';file.value='';editing=true;update()})
+ }
+ return ()=>photo
+}
+function registers(){
+ const tools=data.tools
+ const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
+ const kinds=['Keys','Radios','Access cards','Body cameras']
+ if(tab==='Profile'){
+   const p=data.profile
+   const getPhoto=photoEditor(main,p,true)
+   const box=el(main,'article')
+   const name=input(box,'Display name',null,p.name||data.name),phone=input(box,'Phone',null,p.phone),email=input(box,'Email',null,p.email)
+   email.type='email';phone.type='tel'
+   button(main,'Save profile',()=>{
+     if(email.reportValidity())api({op:'profile',name:name.value,phone:phone.value,email:email.value,photo:getPhoto(),previous:p.revision||''})
+   }).className='primary'
+ }
+ if(tab==='Visitors'){
+   const field=input(main,'Visitor name or badge')
+   button(main,'Check in',()=>{if(field.value.trim())api({op:'visitorIn',id:crypto.randomUUID(),name:field.value})}).className='primary'
+   for(const out of [false,true]){
+     el(main,'h3',out?'Recent departures':'On site')
+     const list=tools.visitors.filter(x=>!!x.departed===out).sort((a,b)=>(b.departed||b.arrived)-(a.departed||a.arrived))
+     if(!list.length)el(main,'small',out?'No departures':'No visitors on site')
+     for(const x of list){
+       const row=el(main,'article');row.className='row'
+       el(row,'strong',x.name);el(row,'small',stamp(x.departed||x.arrived)+' · '+(x.outBy||x.by))
+       if(!out)button(row,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
+     }
+   }
+ }
+ if(tab==='Equipment'){
+   const type=input(main,'Category',kinds),id=input(main,'Equipment ID')
+   button(main,'Add item',()=>api({op:'inventory',type:type.selectedIndex,label:id.value,previous:''})).className='primary'
+   for(const [i,kind] of kinds.entries()){
+     const panel=el(main,'details'),list=tools.equipment.filter(x=>x.type===i)
+     el(panel,'summary',kind+' · '+list.filter(x=>!x.holder).length+' available / '+list.length)
+     for(const item of list){
+       const row=el(panel,'article');row.className='row'
+       el(row,'strong',item.label)
+       const update=holder=>api({op:'inventory',previous:item.revision,label:item.label,type:i,holder})
+       if(item.holder){el(row,'span','Issued to '+item.holder);button(row,'Return',()=>{if(confirm('Return '+item.label+'?'))update('')})}
+       else{const recipient=input(row,'Officer name or ID');button(row,'Issue',()=>{if(recipient.value.trim())update(recipient.value)})}
+     }
+   }
+   const history=el(main,'details');el(history,'summary','Equipment history')
+   for(const e of [...tools.equipmentHistory].reverse())el(history,'p',[kinds[e.type],e.label,e.event,e.by,stamp(e.stamp)].join(' · '))
+ }
+ if(tab==='Restricted persons'){
+   const edit=data.rights.includes('operations')
+   function record(x){
+     const panel=el(main,'details')
+     const head=el(panel,'summary',x.name||'Add to site register')
+     if(x.photo){
+       const img=document.createElement('img');img.src=x.photo;img.alt=''
+       img.style='width:42px;height:42px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:12px'
+       head.prepend(img)
+     }
+     const getPhoto=photoEditor(panel,x,edit)
+     if(edit){
+       const name=input(panel,'Name',null,x.name)
+       const notes=el(panel,'textarea');notes.setAttribute('aria-label','Notes');notes.value=x.notes||'';notes.placeholder='Notes and site instructions'
+       button(panel,'Save to site',()=>api({op:'restriction',id:x.id||crypto.randomUUID(),previous:x.revision||'',name:name.value,notes:notes.value,photo:getPhoto()}))
+       if(x.id)button(panel,'Remove from site',()=>{if(confirm('Remove this entry for everyone at the site?'))api({op:'removeRestriction',id:x.id,previous:x.revision})})
+     }else el(panel,'p',x.notes)
+     return panel
+   }
+   const search=input(main,'Search by name or notes')
+   if(edit)record({})
+   const panels=tools.restricted.map(x=>[record(x),(x.name+' '+x.notes).toLowerCase()])
+   search.oninput=()=>{for(const [panel,text] of panels)panel.hidden=!text.includes(search.value.toLowerCase())}
+   if(!panels.length)el(main,'small','No shared entries yet.')
+ }
+}
 function draw(){
  main.replaceChildren();nav.replaceChildren()
  let can=r=>data.rights.includes(r)
@@ -267,10 +367,12 @@ function draw(){
  if(data.credentials)tabs.push('Certifications')
  if(data.tools.passdowns)tabs.push('Pass-down')
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
+ if(data.profile)tabs.push('Equipment','Visitors','Restricted persons','Profile')
  if(data.staff)tabs.push('Access')
  if(!tabs.includes(tab))tab='Activity'
  for(let t of tabs)button(nav,t,()=>{tab=t;editing=false;draw()}).className=t===tab?'active':''
  button(nav,'Refresh',()=>api());el(main,'h2',tab)
+ if(data.profile)registers()
  if(tab==='Certifications'){
     const people=data.staff?data.staff.filter(p=>p.enabled):[data]
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Phoenix'}).format(new Date())

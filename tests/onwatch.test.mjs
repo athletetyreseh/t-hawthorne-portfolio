@@ -81,3 +81,31 @@ test('Phone and desktop share one workspace, role boundaries, retry and concurre
  await call(manager,{op:'access',id:me.id,rights:[],role:'Guard',enabled:false})
  await assert.rejects(call(guard),{status:403})
 })
+test('Equipment custody, visitors, private profiles, restrictions and unchanged polls',async()=>{
+ const db=localDB(),call=(key,q={})=>workspace(db,key,q)
+ const {key:boss}=await bootstrap(db,'Block 23','Manager')
+ const {key:other}=await bootstrap(db,'CityScape','Manager')
+ const {key:guard}=await call(boss,{op:'invite',name:'Guard A',role:'Guard'})
+ const request={op:'inventory',type:0,label:'A1',previous:''}
+ const item=(await call(guard,request)).tools.equipment[0]
+ await assert.rejects(call(boss,request),{status:409})
+ await call(boss,{...request,previous:item.revision,holder:'Guard A'})
+ assert.equal((await call(guard)).tools.equipment[0].holder,'Guard A')
+ assert.equal((await call(other)).tools.equipment.length,0)
+ const id=crypto.randomUUID()
+ await call(guard,{op:'visitorIn',id,name:'Test'})
+ await call(boss,{op:'visitorOut',id})
+ assert.ok((await call(guard)).tools.visitors[0].departed)
+ const restricted={op:'restriction',id,name:'Test',notes:'Test only',previous:''}
+ await assert.rejects(call(guard,restricted),{status:403})
+ await call(boss,restricted)
+ const entry=(await call(guard)).tools.restricted[0]
+ assert.equal(entry.notes,'Test only')
+ assert.equal((await call(other)).tools.restricted.length,0)
+ await call(boss,{op:'removeRestriction',id,previous:entry.revision})
+ assert.equal((await call(guard)).tools.restricted.length,0)
+ const user=await call(guard,{op:'profile',name:'A',phone:'123',email:'',previous:''})
+ assert.equal(user.profile.phone,'123')
+ assert.deepEqual((await call(boss)).profile,{})
+ assert.equal((await call(guard,{op:'sync',since:user.revision})).unchanged,true)
+})

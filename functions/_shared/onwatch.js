@@ -6,7 +6,7 @@ const permissions = {
   notices:'operations', orders:'operations', exceptions:'operations', vehicles:'operations',
   contacts:'operations', locations:'operations', rules:'operations', skills:'schedule'
 }
-const shared = new Set(['forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
+const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
   'CREATE TABLE IF NOT EXISTS ow_members (id TEXT PRIMARY KEY, site TEXT NOT NULL, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, role TEXT NOT NULL, rights TEXT NOT NULL, enabled INTEGER NOT NULL, UNIQUE(site,name))',
   'CREATE TABLE IF NOT EXISTS ow_records (site TEXT, kind TEXT, id TEXT, owner TEXT, stamp INTEGER, body TEXT, PRIMARY KEY(site,kind,id))',
@@ -54,12 +54,13 @@ export async function workspace(db,token,q){
   const digest=await hash(token)
   const sql=(query,...args)=>db.prepare(query).bind(...args)
   let member
-  try{member=await sql('SELECT site FROM ow_members WHERE digest=? AND enabled=1',digest).first()}
+  try{member=await sql('SELECT m.site,v.version FROM ow_members m JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1',digest).first()}
   catch(err){
     if(!String(err).includes('no such table'))throw err
     await setup(db);fail(403)
   }
   need(member)
+  if(q.op==='sync'&&q.since===member.version&&!q.activity?.length&&!q.reports?.length)return {unchanged:true,revision:member.version}
   const {site}=member
   const [version,members,rows]=await db.batch([
     sql('SELECT version FROM ow_versions WHERE site=?',site),
@@ -108,6 +109,49 @@ export async function workspace(db,token,q){
         put('activity','report/'+report.id,[report.id,Date.now(),name,'reports','Report submitted'])
       }
       accepted.push(report.id)
+    }
+  }else if(op==='visitorIn'){
+    check(uuid(id)&&valid(q.name,120))
+    if(!get('visitors',id))put('visitors',id,{id,name:q.name.trim(),arrived:Date.now(),by:name})
+  }else if(op==='visitorOut'){
+    const old=get('visitors',id)?.body
+    if(!old||old.departed)fail(409)
+    put('visitors',id,{...old,departed:Date.now(),outBy:name})
+  }else if(op==='inventory'){
+    const type=q.type
+    check(Number.isInteger(type)&&type>=0&&type<4&&valid(q.label,80))
+    const label=q.label.trim(),itemId=type+'/'+label.toLowerCase()
+    const old=get('equipment',itemId)?.body
+    if((old?.revision||'')!==q.previous)fail(409)
+    const holder=String(q.holder||'').trim()
+    check(holder.length<=100&&(old?Boolean(old.holder)!==Boolean(holder):!holder))
+    const item={id:itemId,label:old?.label||label,type,holder,by:name,stamp:Date.now(),revision:crypto.randomUUID()}
+    put('equipment',itemId,item)
+    put('equipmentHistory',item.revision,{...item,event:!old?'Added':holder?'Issued to '+holder:'Returned by '+old.holder})
+  }else if(op==='profile'||op==='restriction'||op==='removeRestriction'){
+    const personal=op==='profile'
+    need(personal||can('operations'))
+    const kind=personal?'profile':'restricted',target=personal?uid:id
+    check(uuid(target))
+    const old=get(kind,target)?.body
+    if((old?.revision||'')!==q.previous)fail(409)
+    if(op==='removeRestriction'){
+      need(old)
+      writes.push(sql("DELETE FROM ow_records WHERE site=? AND kind='restricted' AND id=?",site,target))
+      records.delete(key(kind,target))
+    }else{
+      check(valid(q.name,120))
+      const photo=q.photo||''
+      check(typeof photo==='string'&&photo.length<=125000&&(!photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)))
+      const item={id:target,name:q.name.trim(),revision:crypto.randomUUID(),photo}
+      if(personal){
+        check(typeof q.email==='string'&&q.email.length<=254&&typeof q.phone==='string'&&q.phone.length<=50)
+        Object.assign(item,{email:q.email,phone:q.phone})
+      }else{
+        check(typeof q.notes==='string'&&q.notes.length<=8000)
+        Object.assign(item,{notes:q.notes,by:name,stamp:Date.now()})
+      }
+      put(kind,target,item)
     }
   }else if(op==='invite'){
     need(manager)
@@ -212,7 +256,7 @@ export async function workspace(db,token,q){
   }
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
-    directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[]},reports:[]}
+    profile:get('profile',uid)?.body||{},directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
   if(manager){result.staff=staff;result.routing=get('routing','site')?.body||{}}
   const counts=new Map()
   for(const {kind,id,owner,body} of records.values()){
@@ -232,6 +276,8 @@ export async function workspace(db,token,q){
   }
   result.activity=result.activity.sort((a,b)=>b[1]-a[1]).slice(0,500)
   result.tools.passdowns=result.tools.passdowns.slice(-500)
+  result.tools.equipmentHistory=result.tools.equipmentHistory.slice(-500)
+  result.tools.visitors=[...result.tools.visitors.filter(x=>x.departed).slice(-100),...result.tools.visitors.filter(x=>!x.departed)]
   result.reports.reverse()
   if(can('analytics'))result.counts=[...counts]
   return result
