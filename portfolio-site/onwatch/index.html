@@ -22,10 +22,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-sizing:border-box;width:100%;min-height:98px}
 @media(min-width:960px){body.ready{display:grid;grid-template-columns:195px minmax(0,1fr);gap:0 36px}header,#error{grid-column:1/-1}nav{position:sticky;top:20px;align-self:start;display:grid;border:0}nav button{text-align:left;background:transparent;color:#bbb}nav button.active{color:white;background:#202020}nav button:hover{color:white;background:#141414}main h2{margin-top:0;font-size:24px}}
 </style>
-<header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="exit" hidden>Sign out</button></header>
-<section id="entry"><h2>Team sign-in</h2><p>Use the same personal key as the OnWatch Android app.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a></section>
+<header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.8 2 .9 2.6-1.4 2 3.5-2 2.1v4.2l2 2.1-2 3.5-2.6-1.4-2 .9L14 22h-4l-.7-2.8-2-.9-2.6 1.4-2-3.5 2-2.1V9.9l-2-2.1 2-3.5 2.6 1.4 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg></button></header>
+<section id="entry"><h2>Team sign-in</h2><p>Use your personal key from Settings → Access key on a connected device, or ask your site manager.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a></section>
 <p id="error" role="alert"></p><nav></nav><main></main>
 <link rel="stylesheet" href="/onwatch/training.css">
+<link rel="stylesheet" href="/onwatch/settings.css">
+<dialog id="prefs" aria-label="Settings"></dialog>
+<script defer src="/onwatch/settings.js"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -47,7 +50,7 @@ async function api(payload={},background=false){
  if(pending){if(!background)$('#error').textContent='Sync in progress. Please retry in a moment.';return}
  pending=true
  const sidebar=tab
- const safe=()=>!editing&&!main.querySelector('details[open],input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
+ const safe=()=>!$('#prefs').open&&!editing&&!main.querySelector('details[open],input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
  if(background&&!safe()){pending=false;return}
  if(!background)$('#sync').textContent='Connecting…'
 
@@ -66,7 +69,7 @@ async function api(payload={},background=false){
  if(result.unchanged)return
  if(background&&(!safe()||tab!==sidebar||data?.revision===result.revision))return
  editing=false;document.body.classList.add('ready');$('#entry').hidden=true
- data=result;$('#login').hidden=true;$('#login').style.display='none';$('#exit').hidden=false
+ data=result;$('#login').hidden=true;$('#login').style.display='none';$('#gear').hidden=false
  $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
  draw()
  }catch(e){$('#sync').textContent=background?'Offline · retrying':'Not synced';$('#error').textContent=e.message}
@@ -75,7 +78,7 @@ async function api(payload={},background=false){
 setInterval(()=>{if(data&&!document.hidden)api({},true)},10000)
 document.addEventListener('visibilitychange',()=>{if(data&&!document.hidden)api({},true)})
 $('#login').onsubmit=e=>{e.preventDefault();token=$('#key').value.trim();$('#key').value='';api()}
-$('#exit').onclick=()=>location.reload()
+
 function pivot(){
  const dims=['Category','Incident location','Level','Report template','Account','Date','Month','Year','Weekday','Hour','AM / PM','Unix time','Month-year','Reporter']
  const styles=['Table','Table barchart','Heatmap','Row heatmap','Column heatmap','Line','Bar','Pie','Counters','Stacked bar','Area','Treemap']
