@@ -1,0 +1,14 @@
+.hire{max-width:690px}.hire .row{gap:8px;margin:16px 0}.hire small,.hire details label{display:block}.hire details label>*{display:block;width:100%}.hire progress{display:block;margin:18px 0 6px;height:7px}.hire details button{display:block;text-align:left;margin:6px 0;width:100%}.hire h3{font-weight:550;line-height:1.55}.hire .sign{margin-top:14px;width:100%}.hire button:disabled{opacity:.4}.paper{display:none}
+body.training-app{display:block;padding:16px}body.training-app.ready>header,body.training-app nav{display:none}
+@page{size:letter portrait;margin:.42in}
+@media print{
+ body:has(.paper){display:block!important;background:white!important;color:black!important;padding:0;margin:0;max-width:none;color-scheme:light}
+ body:has(.paper)>:not(.paper){display:none!important}
+ .paper{display:block;font:10pt/1.22 Arial,sans-serif}
+ .paper section+section{break-before:page}
+ .paper h2,.paper caption{font:bold 13pt Arial;text-align:center;margin:0 0 6pt}
+ .paper table{display:table;table-layout:fixed;border-collapse:collapse;width:100%;margin:6pt 0;font:8.2pt/1.10 Arial;white-space:normal;min-width:0}
+ .paper th,.paper td{border:1px solid black;padding:2pt;color:black;white-space:normal;text-align:center;background:white}
+ .paper th:first-child,.paper td:first-child{width:68%;text-align:left}
+ .paper tr{break-inside:avoid}.paper small{color:black}
+}

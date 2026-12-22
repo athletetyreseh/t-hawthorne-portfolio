@@ -25,9 +25,13 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="exit" hidden>Sign out</button></header>
 <section id="entry"><h2>Team sign-in</h2><p>Use the same personal key as the OnWatch Android app.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a></section>
 <p id="error" role="alert"></p><nav></nav><main></main>
+<link rel="stylesheet" href="/onwatch/training.css">
+<script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
 let token='',data,tab='Activity'
+if(['#training','#training-app'].includes(location.hash))tab='Training'
+if(location.hash==='#training-app')document.body.classList.add('training-app')
 const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations']
 function el(p,t,s=''){let x=document.createElement(t);x.textContent=s;p.append(x);return x}
 function button(p,s,f){let x=el(p,'button',s);x.type='button';x.onclick=f;return x}
@@ -361,11 +365,12 @@ function registers(){
  }
 }
 function draw(){
+ document.querySelector('.paper')?.remove()
  main.replaceChildren();nav.replaceChildren()
  let can=r=>data.rights.includes(r)
  let tabs=['Activity',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
- tabs.push('Schedule')
+ tabs.push('Schedule','Training')
  if(data.credentials)tabs.push('Certifications')
  if(data.tools.passdowns)tabs.push('Pass-down')
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
@@ -374,6 +379,7 @@ function draw(){
  if(!tabs.includes(tab))tab='Activity'
  for(let t of tabs)button(nav,t,()=>{tab=t;editing=false;draw()}).className=t===tab?'active':''
  button(nav,'Refresh',()=>api());el(main,'h2',tab)
+ if(tab==='Training')trainingView()
  if(data.profile)registers()
  if(tab==='Certifications'){
     const people=data.staff?data.staff.filter(p=>p.enabled):[data]

@@ -1,3 +1,4 @@
+import { topics, trainingChange } from './training.js'
 const grants = ['analytics','reports','review','patrol','schedule','operations']
 const roles = ['Guard','Supervisor','Site manager']
 const priorities = ['Routine','Important','Urgent']
@@ -48,7 +49,7 @@ function shiftSpan(x){
   if(times[1]<times[0])times[1]+=86400000
   return times
 }
-export async function workspace(db,token,q){
+export async function workspace(db,token,q,control={}){
   need(valid(token,256)&&token.length>=24)
   check(q&&typeof q==='object'&&!Array.isArray(q))
   const digest=await hash(token)
@@ -68,6 +69,7 @@ export async function workspace(db,token,q){
     sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site)
   ])
   const rev=version.results[0].version
+  if(control.expected!==undefined && control.expected!==rev)fail(409)
   const staff=members.results.map(x=>({...x,rights:JSON.parse(x.rights),enabled:!!x.enabled}))
   const user=staff.find(x=>x.self&&x.enabled)
   need(user)
@@ -110,6 +112,9 @@ export async function workspace(db,token,q){
       }
       accepted.push(report.id)
     }
+  }else if(['trainingStart','trainingInitial','trainingUndo','trainingSubmit'].includes(op)){
+    check(uuid(id))
+    put('training',id,trainingChange({q,staff,user,manager,old:get('training',id)?.body,check,need,fail}))
   }else if(op==='visitorIn'){
     check(uuid(id)&&valid(q.name,120))
     if(!get('visitors',id))put('visitors',id,{id,name:q.name.trim(),arrived:Date.now(),by:name})
@@ -248,19 +253,23 @@ export async function workspace(db,token,q){
     put(kind,x.id,item)
   }else fail(400)
 
+  if(control.preview)return {valid:true,revision:rev,op,writes:writes.length,target:id||q.item?.id||q.person||null}
   if(writes.length){
     // D1 batches are atomic. A stale revision violates the check and rolls back every write.
     const guard=sql('UPDATE ow_versions SET version=CASE WHEN version=? THEN version+1 ELSE -1 END WHERE site=?',rev,site)
-    try{await db.batch([guard,...writes,sql('INSERT INTO ow_audit VALUES(?,?,?,?,?)',site,uid,Date.now(),op,String(id||q.item?.id||q.person||'').slice(0,250))])}
+    try{await db.batch([guard,...writes,sql('INSERT INTO ow_audit VALUES(?,?,?,?,?)',site,uid,Date.now(),control.agent?'agent/'+op:op,String(id||q.item?.id||q.person||'').slice(0,250))])}
     catch(error){if(/constraint/i.test(String(error)))fail(409);throw error}
   }
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
     profile:get('profile',uid)?.body||{},directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
+  result.training={topics,packets:[]}
   if(manager){result.staff=staff;result.routing=get('routing','site')?.body||{}}
   const counts=new Map()
   for(const {kind,id,owner,body} of records.values()){
-    if(kind==='credentials'){
+    if(kind==='training'){
+      if(manager||body.traineeId===uid||body.trainerId===uid)result.training.packets.unshift(body)
+    }else if(kind==='credentials'){
       if(manager||id===uid)result.credentials[id]=body
     }else if(kind==='report'){
       if(owner===uid||can('reports'))result.reports.push(body)
