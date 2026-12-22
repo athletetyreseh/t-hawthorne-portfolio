@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Access cards · OnWatch</title>
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;background:black;color:#fafafa;font:15px/1.45 system-ui;margin:auto;max-width:920px;padding:16px}
+header,.row,button,a{display:flex;align-items:center;gap:10px}header,.between{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:19px}
+small,label,footer,a{color:#aaa;font-size:13px}button,input,a{font:inherit;color:inherit;background:#191919;border:0;border-radius:12px;padding:12px;min-height:46px;min-width:0;text-decoration:none}button,a{cursor:pointer;justify-content:center;font-weight:550}button:disabled{opacity:.55;cursor:default}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#counts,#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+#counts button{align-items:start;flex-direction:column;gap:2px;font-size:13px;color:#bbb}strong{font-size:23px;color:white}
+#counts [aria-pressed=true]{box-shadow:inset 0 0 0 1px #aaa;background:#242424}
+.primary{color:black;background:#fafafa}#search{background:#191919;border-radius:28px;padding:0 16px;flex:1;min-width:0;color:#bbb}
+input{width:100%;margin:5px 0 14px;color:white}#search input{padding:0;margin:0;background:none}
+#cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:0 22px}
+#cards button{justify-content:flex-start;text-align:left;background:none;border-radius:0;border-bottom:1px solid #222;padding:16px 0}
+#cards small{display:block;font-weight:400}#cards em{margin-left:auto;font:500 13px system-ui;white-space:nowrap}
+.available{color:#76d9b1}.issued{color:#efbf83}#note{color:#ccc;margin-top:12px;font-size:13px}
+footer{display:flex;flex-wrap:wrap;gap:12px}footer a{background:none;padding:0 6px}
+dialog{width:min(440px,94vw);max-height:94dvh;border:none;border-radius:18px;background:#101010;padding:20px;color:white}
+dialog::backdrop{background:#000c}dialog .primary{width:100%}dialog p{margin:16px 0}
+[type=checkbox]{width:22px;min-height:22px;margin:0;flex:none;accent-color:white}
+#problem{color:#ffafaf}video{width:100%;max-height:55vh}button:hover{filter:brightness(1.18)}#cards button:hover{background:#111}
+</style>
+<header><div><h1>Access cards</h1><small>Shared visitor desk</small></div><button id="reload" aria-label="Refresh inventory"><svg viewBox="0 0 24 24"><path d="M20 10a8.2 8.2 0 1 0 0 5M20 4v6h-6"/></svg></button></header>
+<div id="counts"></div>
+<div class="row"><label id="search" class="row"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Search card number or vendor" placeholder="Card or vendor"></label>
+<button id="scan" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M4 12h16"/></svg>Scan QR</button></div>
+<p id="note" role="status">Loading inventory…</p>
+<div id="cards"></div>
+<footer><a href="/badges/history">Owner history & assignments ↗</a><a href="/badges/sheets">Print QR labels ↗</a></footer>
+<dialog aria-labelledby="title"><header><h2 id="title"></h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></header>
+<div id="body"></div><p id="problem" role="alert"></p></dialog>
+<template id="issue"><form autocomplete="off">
+<div class="row"><label>First name<input name="first_name" required maxlength="80"></label><label>Last name<input name="last_name" required maxlength="80"></label></div>
+<label>Phone number<input type="tel" name="phone" maxlength="32" required></label>
+<label>Photo ID · optional, deleted after 3 days<input type="file" accept="image/*"></label>
+<label class="row"><input type="checkbox" name="id_collateral" value="yes" required>I took possession of the ID as collateral.</label>
+<p></p><button class="primary">Check out card</button></form></template>
+<script type="module" src="./desk.js"></script>
+</html>

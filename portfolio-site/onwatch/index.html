@@ -290,7 +290,7 @@ function photoEditor(parent,record,editable){
 function registers(){
  const tools=data.tools
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
- const kinds=['Keys','Radios','Access cards','Body cameras']
+ const kinds=['Keys','Radios','Other access cards','Body cameras']
  if(tab==='Profile'){
    const p=data.profile
    const getPhoto=photoEditor(main,p,true)
@@ -316,6 +316,8 @@ function registers(){
    }
  }
  if(tab==='Equipment'){
+   button(main,'Access cards  ·  QR inventory ↗',()=>window.open('/onwatch/cards/','_blank','noopener')).className='primary'
+   el(main,'h2','Manual equipment')
    const type=input(main,'Category',kinds),id=input(main,'Equipment ID')
    button(main,'Add item',()=>api({op:'inventory',type:type.selectedIndex,label:id.value,previous:''})).className='primary'
    for(const [i,kind] of kinds.entries()){
