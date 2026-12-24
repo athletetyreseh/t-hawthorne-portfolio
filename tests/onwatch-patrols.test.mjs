@@ -44,3 +44,17 @@ test('legacy routes retain their checkpoint guides after conversion and reorderi
  assert.equal(after.patrols.length,6)
  assert.deepEqual(after.patrols.at(-1).points[1],{...points[0],floor:'P1',photo:'photo'})
 })
+
+test('patrol import is atomic, scoped and protects saved patrols',async()=>{
+ const db=localDB(),{key}=await bootstrap(db,'Block 23','Lead')
+ const guard=(await workspace(db,key,{op:'invite',role:'Guard',name:'Officer'})).key
+ const row={slot:0,name:'Alpha',points:[{name:'Gate',tag:'001'}]}
+ const q={op:'importPatrols',site:'Block 23',routes:[row,{...row,slot:1,name:'Beta'}]}
+ await assert.rejects(workspace(db,guard,q),{status:403})
+ await assert.rejects(workspace(db,key,{...q,site:'CityScape'}),{status:403})
+ await assert.rejects(workspace(db,key,{...q,routes:[row,{...row,slot:1,points:[]}]}),{status:400})
+ assert.equal((await workspace(db,key,{})).patrols[0].version,'')
+ await workspace(db,key,q)
+ assert.deepEqual((await workspace(db,guard,{})).patrols.map(r=>r.name),['Alpha','Beta'])
+ await assert.rejects(workspace(db,key,q),{status:409})
+})

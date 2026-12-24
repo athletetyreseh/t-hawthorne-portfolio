@@ -250,6 +250,16 @@ export async function workspace(db,token,q,control={}){
       body.state=q.decision
     }
     put(kind,id,body)
+  }else if(op==='importPatrols'){
+    need(can('patrol')&&q.site===site)
+    check(Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=20)
+    for(const route of q.routes){
+      check(route&&Number.isInteger(route.slot)&&route.slot>=-1)
+      const id=route.slot<0?crypto.randomUUID():'base-'+route.slot
+      if(route.slot>=0&&(get('patrolBase',id)||[...records.values()].some(r=>r.kind==='checkpoints'&&r.id.startsWith('point-'))))fail(409)
+      if(route.slot>=0&&patrols(site,get,records).find(r=>r.slot===route.slot)?.points.some(p=>p.photo||p.floor||!p.tag.startsWith('ONWATCH-')))fail(409)
+      savePatrol({q:{item:{...route,id},previous:''},site,records,get,put,check,fail,valid,uuid})
+    }
   }else if(op==='patrol'){
     need(can('patrol'))
     savePatrol({q,site,records,get,put,check,fail,valid,uuid})
