@@ -21,6 +21,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #sync{font-size:13px;color:#aaa}nav{padding-bottom:12px;border-bottom:1px solid #242424}
 nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-sizing:border-box;width:100%;min-height:98px}
 @media(min-width:960px){body.ready{display:grid;grid-template-columns:195px minmax(0,1fr);gap:0 36px}header,#error{grid-column:1/-1}nav{position:sticky;top:20px;align-self:start;display:grid;border:0}nav button{text-align:left;background:transparent;color:#bbb}nav button.active{color:white;background:#202020}nav button:hover{color:white;background:#141414}main h2{margin-top:0;font-size:24px}}
+.patrols{max-width:800px}.patrols .row>div,.patrols .row>strong{flex:1 1 190px}.patrols small{display:block;color:#aaa}.patrols label{display:grid;gap:6px;margin:14px 0}.patrols button+button{margin-left:4px}.patrols button:disabled{opacity:.25;cursor:default}.patrols [role=alert]{color:#ffa69d}
 </style>
 <header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.3a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 1 1 0-17.4M12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 1 1 0-7.4"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(0 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(45 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(90 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(135 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(180 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(225 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(270 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(315 12 12)"/></svg></button></header>
 <section id="entry"><h2>Team sign-in</h2><p>Use your personal key from Settings → Access key on a connected device, or ask your site manager.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a></section>
@@ -79,6 +80,87 @@ async function api(payload={},background=false){
 setInterval(()=>{if(data&&!document.hidden)api({},true)},10000)
 document.addEventListener('visibilitychange',()=>{if(data&&!document.hidden)api({},true)})
 $('#login').onsubmit=e=>{e.preventDefault();token=$('#key').value.trim();$('#key').value='';api()}
+
+function patrolWorkspace(){
+ const library=data.patrols||[]
+ const area=el(main,'section')
+ area.className='patrols'
+ const fresh=()=>({id:crypto.randomUUID(),name:'',slot:-1,version:'',points:[]})
+ function list(){
+  area.replaceChildren()
+  button(area,'＋ New patrol',()=>edit(fresh())).className='primary'
+  for(const route of library){
+   const line=el(area,'article');line.className='row'
+   const info=el(line,'div')
+   el(info,'strong',route.name)
+   el(info,'small',route.points.length===1?'1 checkpoint':route.points.length+' checkpoints')
+   button(line,'Edit patrol',()=>edit(structuredClone(route))).ariaLabel='Edit '+route.name
+  }
+ }
+ function edit(route){
+  editing=true
+  area.replaceChildren()
+  const name=input(area,'Patrol name',null,route.name)
+  name.maxLength=70;name.oninput=()=>route.name=name.value
+  const bar=el(area,'article');bar.className='row'
+  el(bar,'strong','Checkpoints · '+route.points.length)
+  button(bar,'＋ Add checkpoint',()=>point(route,route.points.length))
+  route.points.forEach((p,i)=>{
+   const row=el(area,'article');row.className='row'
+   const info=el(row,'div')
+   el(info,'strong',(i+1)+'   '+p.name)
+   el(info,'small',[p.floor,p.radius?p.radius+' m radius':'Scan only'].filter(Boolean).join(' · '))
+   button(row,'Edit',()=>point(route,i)).ariaLabel='Edit checkpoint '+p.name
+   for(const delta of [-1,1]){
+    const j=i+delta
+    const move=button(row,delta<0?'↑':'↓',()=>{
+     route.points.splice(i,1);route.points.splice(j,0,p);edit(route)
+    })
+    move.disabled=j<0||j>=route.points.length
+    move.ariaLabel='Move '+p.name+(delta<0?' up':' down')
+   }
+   button(row,'Remove',()=>{if(confirm('Remove '+p.name+' from this patrol?')){route.points.splice(i,1);edit(route)}})
+  })
+  el(area,'p','Changes apply to this patrol only. Saving restarts progress on this route and preserves scan history.')
+  const error=el(area,'p');error.role='alert'
+  button(area,'Save patrol',()=>{
+   route.name=name.value.trim()
+   if(!route.name||!route.points.length||route.points.length>150){error.textContent='Enter a patrol name and add 1–150 checkpoints.';return}
+   if(library.some(r=>r.id!==route.id&&r.name.toLowerCase()===route.name.toLowerCase())){error.textContent='That patrol name is already in use.';return}
+   api({op:'patrol',item:route,previous:route.version})
+  }).className='primary'
+  button(area,'Cancel',()=>{editing=false;list()})
+ }
+ function point(route,i){
+  const old=route.points[i]||{}
+  area.replaceChildren()
+  el(area,'h3',old.name||'New checkpoint')
+  const field=(label,key,max=250)=>{
+   const box=input(area,label,null,String(old[key]??''));box.maxLength=max;return box
+  }
+  const name=field('Checkpoint name','name'),tag=field('QR code or NFC value','tag'),nfc=field('Separate NFC value (optional)','nfc')
+  const floor=field('Floor or level','floor',36),note=field('Inspection instructions','note',1000)
+  const loc=el(area,'details');loc.open=!!old.radius;el(loc,'summary','Location check')
+  el(loc,'p','Optional. The guard needs an accurate position within the radius to complete a scan. Use scan only if indoor GPS is unreliable.')
+  const inputs=['lat','lng','radius'].map((key,k)=>input(loc,['Latitude','Longitude','Radius in meters · 20–1,000'][k],null,String(old[key]??'')))
+  button(loc,'Clear location',()=>inputs.forEach(x=>x.value=''))
+  const error=el(area,'p');error.role='alert'
+  button(area,'Save checkpoint',()=>{
+   const p={...old,name:name.value.trim(),tag:tag.value.trim(),nfc:nfc.value.trim(),floor:floor.value.trim(),note:note.value.trim()}
+   if(!p.name||!p.tag){error.textContent='Enter a checkpoint name and tag.';return}
+   if(route.points.some((other,j)=>i!==j&&[other.tag,other.nfc].some(t=>t&&(t===p.tag||t===p.nfc)))){error.textContent='This tag is already used on this patrol.';return}
+   const coords=inputs.map(x=>x.value.trim())
+   if(coords.some(Boolean)){
+    const [lat,lng,radius]=coords.map(Number)
+    if(!coords.every(Boolean)||!(Math.abs(lat)<=90&&Math.abs(lng)<=180&&radius>=20&&radius<=1000)){error.textContent='Check the coordinates and radius.';return}
+    Object.assign(p,{lat,lng,radius})
+   }else{delete p.lat;delete p.lng;delete p.radius}
+   route.points[i]=p;edit(route)
+  }).className='primary'
+  button(area,'Cancel',()=>edit(route))
+ }
+ list()
+}
 
 function pivot(){
  const dims=['Category','Incident location','Level','Report template','Account','Date','Month','Year','Weekday','Hour','AM / PM','Unix time','Month-year','Reporter']
@@ -377,6 +459,7 @@ function draw(){
  tabs.push('Schedule','Training')
  if(data.credentials)tabs.push('Certifications')
 
+ if(can('patrol'))tabs.push('Patrols')
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
  if(data.staff)tabs.push('Access')
@@ -387,7 +470,7 @@ function draw(){
    if(t!==tab){tab=t;editing=false;draw()}
  }
  for(let t of tabs)button(nav,t==='Activity'?'Message board':t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
- button(nav,'Refresh',()=>api());el(main,'h2',board?'Message board':tab)
+ button(nav,'Refresh',()=>{if(tab!=='Patrols'||!editing||confirm('Discard unsaved patrol changes and refresh?'))api()});el(main,'h2',board?'Message board':tab)
  if(board){
    const bar=el(main,'div');bar.className='row'
    for(const t of boardTabs){
@@ -548,8 +631,9 @@ function draw(){
  r.onchange=()=>grants.forEach(x=>x.checked=r.value!=='Guard')
  button(a,'Save access',()=>api({op:'access',id:u.id,role:r.value,rights:rights.filter((k,i)=>grants[i].checked),enabled:enabled.checked}))
  }}
+ if(tab==='Patrols')patrolWorkspace()
  if(tab==='Operations'||tab==='Team'){
- let types=tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules'],patrol:['checkpoints']}
+ let types=tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
  for(let [right,names] of Object.entries(types))for(let k of names){
  if(!can(right)&&!data.tools[k])continue
  let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)

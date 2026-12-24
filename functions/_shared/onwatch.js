@@ -1,3 +1,4 @@
+import {patrols,savePatrol} from './patrols.js'
 import { topics, trainingChange } from './training.js'
 const grants = ['analytics','reports','review','patrol','schedule','operations']
 const roles = ['Guard','Supervisor','Site manager']
@@ -249,6 +250,9 @@ export async function workspace(db,token,q,control={}){
       body.state=q.decision
     }
     put(kind,id,body)
+  }else if(op==='patrol'){
+    need(can('patrol'))
+    savePatrol({q,site,records,get,put,check,fail,valid,uuid})
   }else if(op==='save'){
     const kind=q.kind,x=q.item
     need(Object.hasOwn(permissions,kind)&&(kind==='requests'||can(permissions[kind])))
@@ -330,6 +334,7 @@ export async function workspace(db,token,q,control={}){
   result.tools.passdowns=result.tools.passdowns.slice(-500)
   result.tools.equipmentHistory=result.tools.equipmentHistory.slice(-500)
   result.tools.visitors=[...result.tools.visitors.filter(x=>x.departed).slice(-100),...result.tools.visitors.filter(x=>!x.departed)]
+  result.patrols=patrols(site,get,records)
   result.reports.reverse()
   if(can('analytics'))result.counts=[...counts]
   return result
