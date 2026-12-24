@@ -20,7 +20,7 @@ const check = ok => {if(!ok) fail(400)}
 const valid = (x,max=250) => typeof x==='string' && x.trim().length>0 && x.length<=max
 const uuid = id => typeof id==='string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
 const encode = JSON.stringify
-const hash = async token => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),n=>n.toString(16).padStart(2,'0')).join('')
+export const hash = async token => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),n=>n.toString(16).padStart(2,'0')).join('')
 const secret = () => crypto.randomUUID()+crypto.randomUUID()
 const setup = db => db.batch(schema.map(sql=>db.prepare(sql)))
 export function reply(body,status=200){
@@ -102,6 +102,16 @@ export async function workspace(db,token,q,control={}){
       check(uuid(report.id)&&report.state==='New'&&Number.isInteger(form)&&form>=0&&form<=12&&form!==11&&valid(report.template))
       if(form===12)check(Array.isArray(report.schema)&&encode(get('forms',report.template)?.body.fields)===encode(report.schema))
       check(!encode(report).includes('content://'))
+      if(report.evidence!==undefined){
+        check(Array.isArray(report.evidence))
+        const ids=new Set()
+        report.evidence=report.evidence.map(({id,name,field})=>{
+          check(uuid(id)&&!ids.has(id)&&valid(field,250)&&report[field]==='ow-file/'+id)
+          ids.add(id)
+          check(valid(name,160)&&!/[\/\\\x00-\x1f]/.test(name))
+          return {id,name,field}
+        })
+      }
       const previous=get('report',report.id)
       if(previous)need(previous.owner===uid)
       else{
@@ -199,6 +209,7 @@ export async function workspace(db,token,q,control={}){
   }else if(op==='review'||op==='priority'){
     const record=get('report',id)
     need(record&&(op==='review'?can('reports')&&can('review'):manager))
+    if(op==='review'&&q.state==='Approved'&&record.body.evidence?.some(f=>!f.size))fail(409)
     const field=op==='review'?'state':'priority'
     check((field==='state'?['New','Verification','Job pending','Approved','Archived']:priorities).includes(q[field]))
     if(record.body[field]!==q.previous)fail(409)

@@ -494,7 +494,30 @@ function draw(){
  if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
  let a=el(list,'details');el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
  el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
+ const evidence=Array.isArray(r.evidence)?r.evidence:[]
+ for(const f of evidence){
+   const row=el(a,'article');el(row,'strong',f.name)
+   if(!f.size){el(row,'p','Waiting for upload from the submitting device.');continue}
+   el(row,'p',f.field+' · '+Math.ceil(f.size/1024)+' KB')
+   const save=button(row,'Download attachment',async()=>{
+     save.disabled=true
+     try{
+       const query=new URLSearchParams({report:r.id,file:f.id})
+       const response=await fetch('/onwatch/evidence?'+query,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'})
+       if(!response.ok)throw Error()
+       const bytes=await response.arrayBuffer()
+       if(bytes.byteLength!==f.size)throw Error()
+       const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+       if(digest!==f.digest)throw Error()
+       const link=document.createElement('a')
+       link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}))
+       link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+     }catch{save.textContent='Download failed · Retry'}
+     finally{save.disabled=false}
+   })
+ }
  for(let [k,v] of Object.entries(r)){
+ if(k==='evidence'||evidence.some(f=>f.field===k))continue
  if(['id','updated','owner','state','form','authorId','site','submitted','template','priority'].includes(k)||!v)continue
  el(a,'small',k);el(a,'p',/^(Draw |Signature|Initials)/.test(k)?'Recorded on device':v)}
  if(data.role==='Site manager'){
@@ -504,7 +527,8 @@ function draw(){
     level.onchange=preview;preview()
     button(a,'Save priority',()=>api({op:'priority',id:r.id,priority:level.value,previous:r.priority||'Routine'}))
  }
- if(can('review')){let s=input(a,'Review status',['New','Verification','Job pending','Approved','Archived'],r.state);button(a,'Save',()=>api({op:'review',id:r.id,state:s.value,previous:r.state}))}
+ if(can('review')&&evidence.some(f=>!f.size))el(a,'p','Approval is available after all attachments arrive. Close this report and refresh to check.')
+ if(can('review')){let s=input(a,'Review status',['New','Verification','Job pending','Approved','Archived'],r.state);if(evidence.some(f=>!f.size))s.querySelectorAll('option').forEach(o=>o.disabled=o.value==='Approved');button(a,'Save',()=>api({op:'review',id:r.id,state:s.value,previous:r.state}))}
  }}
  q.oninput=show;show()
  }
