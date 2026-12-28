@@ -1,1 +1,1 @@
-export {onRequest} from '../../lifeops/api.js'
+export {onRequest} from '../_shared/lifeops.generated.js'
