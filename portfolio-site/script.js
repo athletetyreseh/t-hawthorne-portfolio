@@ -64,7 +64,7 @@ const setCurrentSection = (sectionId) => {
 };
 
 if (story && sections.length) {
-  const directSection = document.querySelector(window.location.hash);
+  const directSection = document.getElementById(window.location.hash.slice(1));
   if (directSection && window.location.hash !== "#home") {
     story.style.scrollBehavior = "auto";
     story.scrollTop = directSection.offsetTop;
