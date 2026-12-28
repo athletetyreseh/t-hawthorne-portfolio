@@ -1,0 +1,44 @@
+{
+  "name": "lifeops-preview-monitor",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "LIFE",
+      "database_name": "lifeops-preview",
+      "database_id": "ad37799c-a3f1-48ab-870f-83dd556a5a4a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "lifeops-preview"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "ALERTS",
+        "queue": "lifeops-preview"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "lifeops-preview",
+        "max_batch_size": 5,
+        "max_retries": 4
+      }
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

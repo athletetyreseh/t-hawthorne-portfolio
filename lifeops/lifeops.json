@@ -1,0 +1,44 @@
+{
+  "name": "lifeops-monitor",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "LIFE",
+      "database_name": "lifeops",
+      "database_id": "029dccc7-9ee8-4491-9b5f-d4f53a678fc9",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "lifeops"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "ALERTS",
+        "queue": "lifeops"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "lifeops",
+        "max_batch_size": 5,
+        "max_retries": 4
+      }
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

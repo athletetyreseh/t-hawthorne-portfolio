@@ -5,7 +5,9 @@
   "vars": {
     "OWNER_EMAIL": "athletetyreseh@gmail.com",
     "CF_ACCESS_TEAM_DOMAIN": "curly-cell-b79d.cloudflareaccess.com",
-    "CF_ACCESS_AUD": "1f9796f47689debf6a880b70d807067624842dba53aa77d07826a955ae942589,998a390133dfb428644d4e1c661daeeac7f18184034d222ea554ca6ad466045d"
+    "CF_ACCESS_AUD": "1f9796f47689debf6a880b70d807067624842dba53aa77d07826a955ae942589,998a390133dfb428644d4e1c661daeeac7f18184034d222ea554ca6ad466045d",
+    "LIFE_AUD": "01099803cfdeefdbd38acbcd4ff4e4e43e366e0bab6edb6ef0be80934778710f",
+    "PUSH_PUBLIC": "BAPVnihHzGWHcHsTDwiLOL9mzRCH0AX4weXFP7nMbhir7JDWWNxITXvoj8YaZQYuizU5PSagFd_AteKZpKn8F4U"
   },
   "d1_databases": [
     {
@@ -18,6 +20,12 @@
       "database_name": "visitor-badge-desk",
       "database_id": "691550c6-37bd-47a3-a975-8c7701a9f3aa",
       "migrations_dir": "badge-desk/drizzle"
+    },
+    {
+      "binding": "LIFE",
+      "database_name": "lifeops",
+      "database_id": "029dccc7-9ee8-4491-9b5f-d4f53a678fc9",
+      "migrations_dir": "lifeops/migrations"
     }
   ],
   "r2_buckets": [
@@ -28,6 +36,10 @@
     {
       "binding": "BUCKET",
       "bucket_name": "visitor-badge-desk-id-photos"
+    },
+    {
+      "binding": "FILES",
+      "bucket_name": "lifeops"
     }
   ],
   "env": {
@@ -35,19 +47,31 @@
       "vars": {
         "OWNER_EMAIL": "athletetyreseh@gmail.com",
         "CF_ACCESS_TEAM_DOMAIN": "curly-cell-b79d.cloudflareaccess.com",
-        "CF_ACCESS_AUD": "1f9796f47689debf6a880b70d807067624842dba53aa77d07826a955ae942589,998a390133dfb428644d4e1c661daeeac7f18184034d222ea554ca6ad466045d"
+        "CF_ACCESS_AUD": "1f9796f47689debf6a880b70d807067624842dba53aa77d07826a955ae942589,998a390133dfb428644d4e1c661daeeac7f18184034d222ea554ca6ad466045d",
+        "LIFE_AUD": "01099803cfdeefdbd38acbcd4ff4e4e43e366e0bab6edb6ef0be80934778710f",
+        "PUSH_PUBLIC": "BAPVnihHzGWHcHsTDwiLOL9mzRCH0AX4weXFP7nMbhir7JDWWNxITXvoj8YaZQYuizU5PSagFd_AteKZpKn8F4U"
       },
       "d1_databases": [
         {
           "binding": "SCHEDULER_DB",
           "database_name": "th-operations-scheduler",
           "database_id": "a368d00e-d277-4e4c-aac3-abbedb3a999b"
+        },
+        {
+          "binding": "LIFE",
+          "database_name": "lifeops-preview",
+          "database_id": "ad37799c-a3f1-48ab-870f-83dd556a5a4a",
+          "migrations_dir": "lifeops/migrations"
         }
       ],
       "r2_buckets": [
         {
           "binding": "LIFE_MANAGER_PHOTOS",
           "bucket_name": "life-manager-photos"
+        },
+        {
+          "binding": "FILES",
+          "bucket_name": "lifeops-preview"
         }
       ]
     }
