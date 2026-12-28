@@ -932,13 +932,13 @@ function Editor({
 }) {
   const { kind, id, data: d } = r;
   const [history, historySet] = useState([]);
-  (useEffect(() => {
+  useEffect(() => {
     if (id)
       api("history?id=" + id)
         .then((x) => historySet(x.items))
         .catch(() => {});
-  }, [id]),
-    (record = ["records", "proposals", "handoffs"].includes(kind)));
+  }, [id]);
+  const record = ["records", "proposals", "handoffs"].includes(kind);
   const [entry, enter] = useState("");
   const [space, select] = useState(r.space),
     [unit, repeat] = useState(d.rule?.unit || "");
