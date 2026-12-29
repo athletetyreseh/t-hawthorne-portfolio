@@ -99,3 +99,6 @@ html {scroll-padding-bottom:175px}
  .dashboard .boards section:last-child {grid-column:auto}
  .dashboard .boards .card-title {top:-3px}
 }
+body.ready header .site-picker {display:flex;align-items:center;gap:9px;min-height:44px;text-align:left}
+.site-picker svg {flex:none;color:#a6a6aa;width:.72em;height:.72em}
+.site-picker:hover svg,.site-picker:focus-visible svg {color:white}
