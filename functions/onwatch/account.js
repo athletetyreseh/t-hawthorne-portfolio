@@ -73,8 +73,9 @@ export async function accounts({env,request},verifiedOwner=''){
       return await session(id,setCookie(redirect('/onwatch/sites/'),'__Host-ow-state','',0))
     }
     const raw=await request.text()
-    check(raw.length<4096,400)
+    check(raw.length<80000,400)
     const q=JSON.parse(raw),op=q.op
+    check(op==='mobileSites'||raw.length<4096,400)
     const digest=await hash(cookieValue(request,cookie))
     if(op==='logout'){
       await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
@@ -101,6 +102,35 @@ export async function accounts({env,request},verifiedOwner=''){
       return await session(id,reply({}))
     }
     const memberships=account=>list(sql('SELECT m.id,m.site,m.name,m.role FROM ow_links l JOIN ow_members m ON m.id=l.member AND m.site=l.site WHERE l.account=? AND m.enabled=1 ORDER BY m.site',account))
+    if(op==='mobileSites'){
+      const bearer=request.headers.get('Authorization')?.match(/^Bearer (\S{24,256})$/)?.[1]
+      check(bearer)
+      const digest=await hash(bearer)
+      const current=await (bearer.startsWith('owm_')
+        ?sql('SELECT m.id,m.site,m.name,m.role FROM ow_mobile t JOIN ow_members m ON m.id=t.member WHERE t.token=? AND t.expires>? AND m.enabled=1',digest,now)
+        :sql('SELECT id,site,name,role FROM ow_members WHERE digest=? AND enabled=1',digest)).first()
+      check(current)
+      const link=await sql('SELECT account FROM ow_links WHERE member=?',current.id).first()
+      if(!link||!bearer.startsWith('owm_'))return reply({sites:[current],linked:false})
+      const sites=await memberships(link.account)
+      const known=Array.isArray(q.known)?q.known.slice(0,200):[]
+      const writes=[]
+      for(const site of sites){
+        // Validate saved mobile credentials before letting the app reuse them.
+        const saved=known.find(x=>x?.id===site.id&&typeof x.key==='string'&&x.key.length<=256)?.key
+        if(saved){
+          const savedDigest=await hash(saved)
+          const valid=await (saved.startsWith('owm_')
+            ?sql('SELECT member FROM ow_mobile WHERE token=? AND member=? AND expires>?',savedDigest,site.id,now)
+            :sql('SELECT id FROM ow_members WHERE digest=? AND id=? AND enabled=1',savedDigest,site.id)).first()
+          if(valid)continue
+        }
+        site.key='owm_'+random()
+        writes.push(sql('INSERT INTO ow_mobile VALUES(?,?,?)',await hash(site.key),site.id,now+30*day))
+      }
+      if(writes.length)await db.batch(writes)
+      return reply({sites,linked:true})
+    }
     if(op==='pair'){
       const token=await hash(q.code||'')
       const pair=await sql('SELECT account,challenge FROM ow_pair WHERE token=? AND expires>?',token,now).first()
