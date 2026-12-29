@@ -52,10 +52,11 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=remember2"></script>
+<script src="/onwatch/home.js"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
-let token='',data,tab='Activity'
+let token='',data,tab='Home'
 const auth=t=>t==='device'?'Device':'Bearer '+t
 async function resume(){
  try{
@@ -572,7 +573,7 @@ function registers(){
  }
 }
 const appArt={
- Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
+ Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
  LifeOps:5, Activity:6, Team:7, Visitors:8, Certifications:9, Training:10,
  'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
  Access:20, Settings:22, 'My sites':18
@@ -639,9 +640,10 @@ function connectSearch(destinations,change){
 }
 function draw(){
  document.querySelector('.paper')?.remove()
+ const previousOffsets=Array.from(main.querySelectorAll('.orbit,.boards section'),node=>[node.scrollLeft,node.scrollTop])
  main.replaceChildren();nav.replaceChildren()
  let can=r=>data.rights.includes(r)
- let tabs=['Activity',can('reports')?'Reports':'My reports']
+ let tabs=['Home','Activity',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
  tabs.push('Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
  if(data.credentials)tabs.push('Certifications')
@@ -650,7 +652,7 @@ function draw(){
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
  if(data.staff)tabs.push('Access')
- if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Activity'
+ if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
    const destination=can('reports')?'Reports':'My reports'
@@ -676,15 +678,17 @@ function draw(){
    if(t!==tab){tab=t;editing=false;draw()}
  }
  connectSearch([...new Set([...tabs,...boardTabs,'Settings','My sites'])],change)
+ homeHeader(change)
+ document.body.classList.toggle('dashboard',tab==='Home')
+ if(tab==='Home'){
+   homeDashboard(tabs,change)
+   main.querySelectorAll('.orbit,.boards section').forEach((node,i)=>{
+     if(previousOffsets[i])node.scroll(...previousOffsets[i])
+   })
+   return
+ }
  for(let t of tabs)appButton(nav,t,t==='Activity'?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
  button(nav,'Refresh',()=>{if(tab!=='Patrols'||!editing||confirm('Discard unsaved patrol changes and refresh?'))api()});el(main,'h2',board?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):tab)
- if(tab==='Activity'){
-   const section=el(main,'section');section.className='home-launch'
-   el(section,'h3','Apps')
-   const grid=el(section,'div');grid.className='launch-grid'
-   for(const t of [...new Set([...tabs.filter(t=>t!=='Activity'),...boardTabs.slice(1),'Settings'])])
-     appButton(grid,t,appNames[t]||t,()=>change(t))
- }
  if(board){
    const bar=el(main,'div');bar.className='row'
    for(const t of boardTabs){
@@ -704,12 +708,7 @@ function draw(){
      }
    }
    if(tab==='Activity'){
-     const who=el(main,'article'),on=data.lastClock?.value.startsWith('Clocked in')
-     who.className='row'
-     el(who,'strong',data.lastClock?.value||'Off shift')
-     button(who,on?'Clock out':'Clock in',()=>{
-       if(confirm((on?'Clock out of ':'Clock in at ')+data.site+' now?'))api({op:'clock',in:!on,id:crypto.randomUUID(),previous:data.lastClock?.id||''})
-     })
+     const who=el(main,'div');who.className='row'
      for(const pin of data.shortcuts?.pins||[]){
        const t=pin==='Post orders'?'Operations':pin==='Reports'&&!can('reports')?'My reports':pin
        button(who,pin,()=>{change(t);if(pin==='Post orders')Array.from(main.querySelectorAll('details')).find(x=>x.querySelector('summary')?.textContent.startsWith('Orders'))?.setAttribute('open','')})

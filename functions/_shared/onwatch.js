@@ -368,6 +368,12 @@ export async function workspace(db,token,q,control={}){
       name:person.name,stamp:event[1],time:event[4].slice(-5),photo:get('profile',person.id)?.body.photo||''
     })
   }
+  const phoenixOffset=7*3600000
+  const midnight=Math.floor((Date.now()-phoenixOffset)/86400000)*86400000+phoenixOffset
+  result.today={scans:0,reports:0,hours:0}
+  for(const [,stamp,,kind] of result.activity){
+    if(stamp>=midnight&&stamp<midnight+86400000&&Object.hasOwn(result.today,kind))result.today[kind]++
+  }
   result.activity=result.activity.sort((a,b)=>b[1]-a[1]).slice(0,500)
   result.tools.passdowns=result.tools.passdowns.slice(-500)
   result.tools.equipmentHistory=result.tools.equipmentHistory.slice(-500)
