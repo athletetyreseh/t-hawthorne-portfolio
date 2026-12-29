@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>My sites · OnWatch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:black;color:white;font:16px/1.45 system-ui;color-scheme:dark}main{margin:auto;max-width:520px;padding:40px 22px}h1{letter-spacing:-1px}h2{font-size:18px}a{color:#ddd;text-decoration:none}p,label,small{color:#bbb}button,input,summary{font:inherit;display:block;padding:14px;border:0;border-radius:16px;background:#191919;color:white;width:100%;margin:10px 0;cursor:pointer}button,summary{font-weight:600}input{background:#252525;cursor:text}button.primary{background:white;color:black}details{border-bottom:1px solid #282828;padding:6px 0}summary{background:none;padding-left:0}summary:after{content:'+';float:right}details[open] summary:after{content:'−'}output{position:sticky;bottom:10px;background:#111;color:#ffcb90;display:block;padding:12px;border-radius:12px}output:empty{display:none}
+</style>
+<main><a href="/onwatch/">← OnWatch</a><h1>My sites</h1><div id="panel">Connecting…</div><output role="status"></output></main>
+<script type="module">
+const root=document.querySelector('#panel'),status=document.querySelector('output')
+if(location.hash.startsWith('#android=')){
+ sessionStorage.setItem('owChallenge',location.hash.slice(9));history.replaceState(null,'',location.pathname)
+}
+const challenge=sessionStorage.getItem('owChallenge')
+async function api(op,fields={}){
+ const r=await fetch('/onwatch/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...fields})})
+ const d=await r.json()
+ if(!r.ok)throw Error(d.error||'Try again.')
+ return d
+}
+function add(parent,tag,text=''){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function run(fn){return async e=>{e?.preventDefault();status.textContent='';try{await fn()}catch(err){status.textContent=err.message}}}
+function button(parent,label,fn,primary=false){const b=add(parent,'button',label);b.onclick=run(fn);if(primary)b.className='primary'}
+function form(label,op,fields){
+ const d=add(root,'details');add(d,'summary',label)
+ const f=add(d,'form')
+ for(const [name,hint] of Object.entries(fields)){
+   const i=add(add(f,'label',hint),'input');i.name=name;i.required=true;i.maxLength=256
+   if(['password','key'].includes(name))i.type='password'
+   i.autocomplete=name==='password'?(op==='signup'?'new-password':'current-password'):name==='login'?'username':'off'
+ }
+ add(f,'button',label).className='primary'
+ f.onsubmit=run(async()=>{await api(op,Object.fromEntries(new FormData(f)));await render()})
+ return d
+}
+async function render(){
+ const a=await api('list')
+ root.replaceChildren()
+ if(!a.name){
+   if(a.google)button(root,'Continue with Google',()=>location.assign('/onwatch/account?google'),true)
+   form('Sign in','login',{login:'Username',password:'Password'}).open=true
+   form('Create account','signup',{name:'Full name',login:'Username · letters, numbers, dots, underscores or hyphens',password:'Password · at least 12 characters'})
+   add(root,'a','Owner sign-in via Cloudflare →').href='/private/onwatch-account'
+   return
+ }
+ add(root,'p','Signed in as '+a.name)
+ if(challenge&&a.sites.length)button(root,'Continue in OnWatch for Android',async()=>{
+   if(!confirm('Only continue if you started sign-in from OnWatch on this phone. This connects all your active sites.'))return
+   const {code}=await api('transfer',{challenge})
+   sessionStorage.removeItem('owChallenge')
+   const link=add(root,'a','Return to Android →');link.href='intent://account/return?code='+code+'#Intent;scheme=onwatch;package=com.hawthorne.onwatch;end';root.prepend(link);link.click()
+ },true)
+ for(const s of a.sites)button(root,s.site+'  ·  '+s.role+'  →',async()=>{await api('open',{id:s.id});location.replace('/onwatch/')})
+ for(const r of a.pending)add(root,'p',r.site+' · '+r.status)
+ if(a.pending.length)button(root,'Check approval status',render)
+ if(a.owner)for(const site of ['Block 23','CityScape'])if(!a.sites.some(s=>s.site===site))button(root,'Add '+site,async()=>{await api('create',{site});await render()})
+ form('Join existing site','join',{code:'Site code from your manager'})
+ form('Set up new site','create',{org:'Organization',site:'Site name'})
+ form('Link existing membership','claim',{key:'Personal access key'})
+ button(root,'Disconnect linked phones',async()=>{if(confirm('Revoke account sign-ins on all phones?')){await api('revoke');status.textContent='Mobile access revoked.'}})
+ button(root,'Sign out',async()=>{await api('logout');await fetch('/onwatch/device?logout=1',{method:'POST'});sessionStorage.removeItem('owChallenge');location.reload()})
+}
+run(render)()
+</script></html>

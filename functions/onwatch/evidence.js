@@ -1,4 +1,4 @@
-import {resolveDevice,watchDb} from '../_shared/onwatch-device.js'
+import {memberDigest,resolveDevice,watchDb} from '../_shared/onwatch-device.js'
 import {reply,hash} from '../_shared/onwatch.js'
 
 const MAX=8*1024*1024, CHUNK=512*1024
@@ -18,7 +18,7 @@ export async function onRequest({request,env}){
     const sql=(s,...args)=>db.prepare(s).bind(...args)
     const row=await sql(`SELECT m.id,m.site,m.rights,r.owner,r.body,v.version FROM ow_members m
       JOIN ow_records r ON r.site=m.site AND r.kind='report' AND r.id=?
-      JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1`,id,device?.digest||await hash(token)).first()
+      JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1`,id,device?.digest||await memberDigest(db,token)).first()
     if(!row||row.owner!==row.id&&(write||!JSON.parse(row.rights).includes('reports')))return failure(403)
     const report=JSON.parse(row.body),meta=report.evidence?.find(f=>f.id===file)
     if(!meta)return failure(404)

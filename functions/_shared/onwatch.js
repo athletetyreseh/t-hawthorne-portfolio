@@ -10,6 +10,9 @@ const permissions = {
 }
 const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
+  'CREATE TABLE IF NOT EXISTS ow_links (account TEXT, site TEXT, member TEXT UNIQUE, PRIMARY KEY(account,site))',
+  'CREATE TABLE IF NOT EXISTS ow_codes (site TEXT PRIMARY KEY, code TEXT UNIQUE)',
+
   'CREATE TABLE IF NOT EXISTS ow_owner_links (member TEXT PRIMARY KEY, email TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ow_members (id TEXT PRIMARY KEY, site TEXT NOT NULL, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, role TEXT NOT NULL, rights TEXT NOT NULL, enabled INTEGER NOT NULL, UNIQUE(site,name))',
   'CREATE TABLE IF NOT EXISTS ow_records (site TEXT, kind TEXT, id TEXT, owner TEXT, stamp INTEGER, body TEXT, PRIMARY KEY(site,kind,id))',
@@ -24,7 +27,7 @@ const uuid = id => typeof id==='string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-
 const encode = JSON.stringify
 export const hash = async token => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),n=>n.toString(16).padStart(2,'0')).join('')
 const secret = () => crypto.randomUUID()+crypto.randomUUID()
-const setup = db => db.batch(schema.map(sql=>db.prepare(sql)))
+export const setup = db => db.batch(schema.map(sql=>db.prepare(sql)))
 export function reply(body,status=200){
   return Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}})
 }
@@ -64,6 +67,7 @@ export async function workspace(db,token,q,control={}){
     await setup(db);fail(403)
   }
   need(member)
+  if(q.op==='joinCode'||q.op==='decideJoin')await setup(db)
   if(q.op==='sync'&&q.since===member.version&&!q.activity?.length&&!q.reports?.length)return {unchanged:true,revision:member.version}
   const {site}=member
   const [version,members,rows]=await db.batch([
@@ -185,6 +189,23 @@ export async function workspace(db,token,q,control={}){
       }
       put(kind,target,item)
     }
+  }else if(op==='joinCode'){
+    need(manager&&!control.agent)
+    const code=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase()
+    writes.push(sql('INSERT OR REPLACE INTO ow_codes VALUES(?,?)',site,code))
+    put('joinCode','active',{code})
+  }else if(op==='decideJoin'){
+    need(manager&&!control.agent)
+    const pending=get('joinRequest',id)?.body
+    if(!pending||pending.status!=='Pending')fail(409)
+    check(typeof q.approve==='boolean')
+    if(q.approve){
+      const memberId=crypto.randomUUID()
+      if(staff.some(x=>x.name===pending.name))fail(409)
+      writes.push(sql("INSERT INTO ow_members VALUES(?,?,?,?,'Guard','[]',1)",memberId,site,pending.name,await hash(secret())),
+        sql('INSERT INTO ow_links VALUES(?,?,?)',pending.account,site,memberId))
+    }
+    put('joinRequest',id,{...pending,status:q.approve?'Approved':'Declined',by:uid})
   }else if(op==='invite'){
     need(manager)
     check(valid(q.name,60)&&roles.includes(q.role))
@@ -308,6 +329,10 @@ export async function workspace(db,token,q,control={}){
   result.duty=[]
   const duty=new Map()
   result.training={topics,packets:[]}
+  if(manager&&!control.agent){
+    result.joinCode=get('joinCode','active')?.body.code||''
+    result.joins=[...records.values()].filter(r=>r.kind==='joinRequest'&&r.body.status==='Pending').map(({id,body})=>({id,name:body.name,login:body.login}))
+  }
   if(manager){result.staff=staff;result.routing=get('routing','site')?.body||{}}
   const counts=new Map()
   for(const {kind,id,owner,body} of records.values()){

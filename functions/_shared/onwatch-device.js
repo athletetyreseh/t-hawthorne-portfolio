@@ -85,3 +85,11 @@ export async function device({ request, env }) {
   if (!m) return reply({ error: "Invalid or inactive OnWatch key" }, 403);
   return remember(request, env, m, reply({ active: true }));
 }
+
+export async function memberDigest(db,key){
+  const digest=await hash(key)
+  if(!key.startsWith('owm_'))return digest
+  const row=await db.prepare('SELECT m.digest FROM ow_mobile t JOIN ow_members m ON m.id=t.member WHERE t.token=? AND t.expires>? AND m.enabled=1').bind(digest,Date.now()).first()
+  if(!row)throw Object.assign(new Error('Sign in again'),{status:403})
+  return row.digest
+}

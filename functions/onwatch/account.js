@@ -1,0 +1,176 @@
+import {setup,hash,reply} from '../_shared/onwatch.js'
+import {watchDb,remember} from '../_shared/onwatch-device.js'
+
+const cookie='__Host-ow-account'
+const random=()=>crypto.randomUUID()+crypto.randomUUID()
+const day=86400000
+const check=(condition,status=403,message='Sign in again or check your credentials.')=>{
+  if(!condition)throw Object.assign(new Error(message),{status})
+}
+const text=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n&&!/[\x00-\x1f]/.test(s)
+const cookieValue=(r,name)=>r.headers.get('cookie')?.split('; ').find(x=>x.startsWith(name+'='))?.slice(name.length+1)||''
+function setCookie(res,name,value,seconds){
+  res.headers.append('Set-Cookie',name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds)
+  return res
+}
+const redirect=url=>new Response(null,{status:303,headers:{Location:url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})
+async function password(value,salt){
+  const enc=new TextEncoder()
+  const key=await crypto.subtle.importKey('raw',enc.encode(value),'PBKDF2',false,['deriveBits'])
+  let bytes=enc.encode(salt)
+  for(let i=0;i<6;i++)bytes=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:100000,salt:bytes},key,256))
+  return btoa(String.fromCharCode(...bytes))
+}
+export function onRequest(context){return accounts(context)}
+export async function accounts({env,request},verifiedOwner=''){
+  const db=watchDb(env),url=new URL(request.url),now=Date.now()
+  const sql=(s,...args)=>db.prepare(s).bind(...args)
+  const list=async stmt=>(await db.batch([stmt]))[0].results
+  const google=!!(env.OW_GOOGLE_ID&&env.OW_GOOGLE_SECRET)
+  const callback=url.origin+'/onwatch/account'
+  const session=async(account,res)=>{
+    const token=random()
+    await db.batch([sql('INSERT INTO ow_sessions VALUES(?,?,?)',await hash(token),account,now+30*day)])
+    return setCookie(res,cookie,token,2592000)
+  }
+  try{
+    const get=request.method==='GET'
+    check(get?(google||verifiedOwner):request.method==='POST'&&request.headers.get('Content-Type')?.startsWith('application/json')&&
+      (request.headers.get('Origin')===url.origin||(!request.headers.has('Origin')&&request.headers.get('X-OnWatch')==='Android')))
+    if(get&&!verifiedOwner&&url.searchParams.has('google')){
+      const state=random()
+      const query=new URLSearchParams({client_id:env.OW_GOOGLE_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,prompt:'select_account'})
+      return setCookie(redirect('https://accounts.google.com/o/oauth2/v2/auth?'+query),'__Host-ow-state',state,600)
+    }
+    await setup(db)
+    await db.batch([
+      sql('CREATE TABLE IF NOT EXISTS ow_accounts(id TEXT PRIMARY KEY,login TEXT UNIQUE,name TEXT,salt TEXT,proof TEXT,email TEXT)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_sessions(token TEXT PRIMARY KEY,account TEXT,expires INTEGER)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_mobile(token TEXT PRIMARY KEY,member TEXT,expires INTEGER)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_pair(token TEXT PRIMARY KEY,account TEXT,expires INTEGER,challenge TEXT)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_limits(k TEXT PRIMARY KEY,n INTEGER,expires INTEGER)'),
+      ...['sessions','mobile','pair','limits'].map(t=>sql('DELETE FROM ow_'+t+' WHERE expires<=?',now))
+    ])
+    if(get){
+      if(verifiedOwner){
+        check(verifiedOwner===env.OWNER_EMAIL?.toLowerCase())
+        const login='owner:'+verifiedOwner
+        await db.batch([sql("INSERT OR IGNORE INTO ow_accounts VALUES(?,?,?,'','',?)",crypto.randomUUID(),login,verifiedOwner.slice(0,60),verifiedOwner)])
+        const {id}=await sql('SELECT id FROM ow_accounts WHERE login=?',login).first()
+        return await session(id,redirect('/onwatch/sites/'))
+      }
+      const state=cookieValue(request,'__Host-ow-state')
+      check(state&&state===url.searchParams.get('state')&&url.searchParams.has('code'))
+      const token=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
+        client_id:env.OW_GOOGLE_ID,client_secret:env.OW_GOOGLE_SECRET,code:url.searchParams.get('code'),redirect_uri:callback,grant_type:'authorization_code'
+      })}).then(r=>r.json())
+      check(token.access_token)
+      const user=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token}}).then(r=>r.json())
+      check(user.sub&&user.email_verified===true&&user.email)
+      const login=user.email.toLowerCase()===env.OWNER_EMAIL?.toLowerCase()?'owner:'+user.email.toLowerCase():'google:'+user.sub
+      await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,'','',?) ON CONFLICT(login) DO UPDATE SET email=excluded.email",crypto.randomUUID(),login,(user.name||user.email).slice(0,60),user.email.toLowerCase())])
+      const {id}=await sql('SELECT id FROM ow_accounts WHERE login=?',login).first()
+      return await session(id,setCookie(redirect('/onwatch/sites/'),'__Host-ow-state','',0))
+    }
+    const raw=await request.text()
+    check(raw.length<4096,400)
+    const q=JSON.parse(raw),op=q.op
+    const digest=await hash(cookieValue(request,cookie))
+    if(op==='logout'){
+      await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
+      return setCookie(reply({}),cookie,'',0)
+    }
+    if(['signup','login','join','pair','claim','create'].includes(op)){
+      const k=await hash((request.headers.get('CF-Connecting-IP')||'test')+op+Math.floor(now/600000))
+      await db.batch([sql('INSERT INTO ow_limits VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1',k,now+600000)])
+      check((await sql('SELECT n FROM ow_limits WHERE k=?',k).first()).n<=25,429,'Try again in ten minutes.')
+    }
+    if(op==='signup'||op==='login'){
+      check(typeof q.login==='string'&&/^[a-z0-9._-]{3,48}$/i.test(q.login)&&typeof q.password==='string'&&q.password.length>=12&&q.password.length<=256,400,'Choose a username and a password of at least 12 characters.')
+      const login=q.login.toLowerCase()
+      const existing=await sql('SELECT * FROM ow_accounts WHERE login=?',login).first()
+      const salt=existing?.salt||random(),proof=await password(q.password,salt)
+      if(op==='login'){
+        check(existing&&await hash(proof)===await hash(existing.proof))
+        return await session(existing.id,reply({}))
+      }
+      check(!existing,409,'Username already taken.')
+      check(text(q.name,60),400,'Enter your full name.')
+      const id=crypto.randomUUID()
+      await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,?,?,'')",id,login,q.name.trim(),salt,proof)])
+      return await session(id,reply({}))
+    }
+    const memberships=account=>list(sql('SELECT m.id,m.site,m.name,m.role FROM ow_links l JOIN ow_members m ON m.id=l.member AND m.site=l.site WHERE l.account=? AND m.enabled=1 ORDER BY m.site',account))
+    if(op==='pair'){
+      const token=await hash(q.code||'')
+      const pair=await sql('SELECT account,challenge FROM ow_pair WHERE token=? AND expires>?',token,now).first()
+      check(pair&&pair.challenge===btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(q.verifier))))).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''))
+      const sites=await memberships(pair.account)
+      check(sites.length)
+      const changes=[sql('DELETE FROM ow_pair WHERE token=?',token)]
+      for(const site of sites){
+        site.key='owm_'+random()
+        changes.push(sql('INSERT INTO ow_mobile VALUES(?,?,?)',await hash(site.key),site.id,now+30*day))
+      }
+      check((await db.batch(changes))[0].meta.changes)
+      return reply({sites})
+    }
+    const a=await sql('SELECT a.* FROM ow_accounts a JOIN ow_sessions s ON a.id=s.account WHERE s.token=? AND s.expires>?',digest,now).first()
+    if(!a&&op==='list')return reply({google})
+    check(a)
+    const owner=a.login.startsWith('owner:')&&!!a.email&&a.email===env.OWNER_EMAIL?.toLowerCase()
+    if(op==='list'){
+      const pending=await list(sql("SELECT site,json_extract(body,'$.status') AS status FROM ow_records WHERE kind='joinRequest' AND owner=? AND json_extract(body,'$.status')!='Approved'",a.id))
+      return reply({name:a.name,sites:await memberships(a.id),pending,owner})
+    }
+    if(op==='transfer'){
+      check(/^[a-zA-Z0-9_-]{43}$/.test(q.challenge))
+      const code=crypto.randomUUID().replaceAll('-','').slice(0,20)
+      await db.batch([sql('DELETE FROM ow_pair WHERE account=?',a.id),sql('INSERT INTO ow_pair VALUES(?,?,?,?)',await hash(code),a.id,now+300000,q.challenge)])
+      return reply({code})
+    }
+    if(op==='revoke'){
+      await db.batch([sql('DELETE FROM ow_mobile WHERE member IN (SELECT member FROM ow_links WHERE account=?)',a.id),sql('DELETE FROM ow_pair WHERE account=?',a.id)])
+      return reply({})
+    }
+    if(op==='open'){
+      const member=await sql('SELECT m.id,m.digest FROM ow_members m JOIN ow_links l ON m.id=l.member WHERE m.enabled=1 AND l.account=? AND m.id=?',a.id,q.id).first()
+      check(member)
+      return await remember(request,env,member,reply({}))
+    }
+    if(op==='claim'){
+      const member=await sql('SELECT m.id,m.site,o.email FROM ow_members m LEFT JOIN ow_owner_links o ON o.member=m.id WHERE m.digest=? AND m.enabled=1',await hash(q.key)).first()
+      if(member?.email)check(owner&&member.email===a.email)
+      check(member)
+      await db.batch([sql('INSERT INTO ow_links VALUES(?,?,?)',a.id,member.site,member.id)])
+    }else if(op==='create'){
+      const legacy=['Block 23','CityScape'].includes(q.site)&&!q.org
+      check(legacy?owner:text(q.org,55)&&text(q.site,55)&&![q.org,q.site].some(s=>s.includes('/')))
+      const site=legacy?q.site:q.org.trim()+' / '+q.site.trim()
+      const m=legacy&&await sql("SELECT m.id FROM ow_members m JOIN ow_owner_links o ON o.member=m.id WHERE m.site=? AND o.email=? AND m.enabled=1 AND m.role='Site manager'",site,a.email).first()
+      const id=m?.id||crypto.randomUUID()
+      await db.batch([...(m?[]:[
+        sql('INSERT INTO ow_versions VALUES(?,0)',site),
+        sql("INSERT INTO ow_members VALUES(?,?,?,?,'Site manager',?,1)",id,site,a.name,await hash(random()),JSON.stringify(['analytics','reports','review','patrol','schedule','operations'])),
+        ...(legacy?[sql('INSERT INTO ow_owner_links VALUES(?,?)',id,a.email)]:[])
+      ]),sql('INSERT INTO ow_links VALUES(?,?,?)',a.id,site,id)])
+    }else if(op==='join'){
+      const code=String(q.code).trim().toUpperCase()
+      const row=await sql('SELECT site FROM ow_codes WHERE code=?',code).first()
+      check(row,400,'Check the site code.')
+      const site=row.site
+      check(!await sql('SELECT member FROM ow_links WHERE account=? AND site=?',a.id,site).first(),409,'Already linked. Contact your manager.')
+      check(!await sql("SELECT id FROM ow_records WHERE kind='joinRequest' AND owner=? AND site=? AND json_extract(body,'$.status')='Pending'",a.id,site).first(),409,'Already pending.')
+      const body=JSON.stringify({account:a.id,name:a.name,login:a.email||'@'+a.login,status:'Pending'})
+      const result=await db.batch([
+        sql("INSERT INTO ow_records SELECT site,'joinRequest',?,?,?,? FROM ow_codes WHERE site=? AND code=? AND NOT EXISTS (SELECT 1 FROM ow_records WHERE site=? AND kind='joinRequest' AND owner=? AND json_extract(body,'$.status')='Pending')",crypto.randomUUID(),a.id,now,body,site,code,site,a.id),
+        sql('UPDATE ow_versions SET version=version+1 WHERE site=?',site)
+      ])
+      check(result[0].meta.changes,409)
+    }else check(false,400)
+    return reply({})
+  }catch(e){
+    if(/constraint/i.test(String(e)))return reply({error:'Already linked or in use. Check your sites.'},409)
+    return reply({error:e.status?e.message:'Account service unavailable.'},e.status||503)
+  }
+}

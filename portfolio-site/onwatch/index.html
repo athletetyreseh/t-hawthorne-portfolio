@@ -40,8 +40,8 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 .patrols .options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:620px){.patrols .row>div,.patrols .row>strong{flex-basis:100%}.patrols .options{grid-template-columns:1fr}.patrols button{padding-inline:10px}}
 </style>
-<header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.3a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 1 1 0-17.4M12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 1 1 0-7.4"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(0 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(45 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(90 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(135 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(180 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(225 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(270 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(315 12 12)"/></svg></button></header>
-<section id="entry"><div id="owner"><a href="/private/onwatch/">Owner sign-in with Cloudflare →</a></div><h2>Team sign-in</h2><p>Enter your OnWatch personal access key once on a trusted device. Access is remembered for up to 30 days.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Sites and Android keys ↗</a> · <a href="/onwatch/lifeops/">LifeOps ↗</a></section>
+<header><h1>OnWatch</h1><a href="/onwatch/sites/">My sites</a><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.3a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 1 1 0-17.4M12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 1 1 0-7.4"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(0 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(45 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(90 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(135 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(180 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(225 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(270 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(315 12 12)"/></svg></button></header>
+<section id="entry"><a href="/onwatch/sites/"><strong>Sign in or create an account →</strong></a><div id="owner"><a href="/private/onwatch/">Owner sign-in with Cloudflare →</a></div><h2>Team sign-in</h2><p>Enter your OnWatch personal access key once on a trusted device. Access is remembered for up to 30 days.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Sites and Android keys ↗</a> · <a href="/onwatch/lifeops/">LifeOps ↗</a></section>
 <p id="error" role="alert"></p><nav></nav><main></main>
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
@@ -74,6 +74,7 @@ async function resume(){
 }
 async function leave(){
  await fetch('/lifeops/api/v1/end',{method:'POST'})
+ await fetch('/onwatch/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'logout'})})
  await fetch('/onwatch/device?logout=1',{method:'POST'})
  location.replace('/cdn-cgi/access/logout')
 }
@@ -593,14 +594,25 @@ function draw(){
    }
    if(t!==tab){tab=t;editing=false;draw()}
  }
- for(let t of tabs)button(nav,t==='Activity'?'Message board':t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
- button(nav,'Refresh',()=>{if(tab!=='Patrols'||!editing||confirm('Discard unsaved patrol changes and refresh?'))api()});el(main,'h2',board?'Message board':tab)
+ for(let t of tabs)button(nav,t==='Activity'?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
+ button(nav,'Refresh',()=>{if(tab!=='Patrols'||!editing||confirm('Discard unsaved patrol changes and refresh?'))api()});el(main,'h2',board?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):tab)
  if(board){
    const bar=el(main,'div');bar.className='row'
    for(const t of boardTabs){
-     const b=button(bar,t==='Activity'?'Live activity':t,()=>change(t))
+     const b=button(bar,t==='Activity'?'Live activity':t==='Team'&&data.joins?.length?'Team  ● '+data.joins.length:t,()=>change(t))
      b.setAttribute('aria-pressed',t===tab)
      if(t===tab)b.className='primary'
+   }
+   if(data.joins&&tab==='Team'){
+     const section=el(main,'article')
+     el(section,'h3','Site access')
+     if(data.joinCode)el(section,'strong','Join code · '+data.joinCode)
+     button(section,data.joinCode?'Replace code':'Create join code',()=>{if(!data.joinCode||confirm('Invalidate the previous code?'))api({op:'joinCode'})})
+     for(const r of data.joins){
+       const row=el(section,'div');row.className='row'
+       el(row,'strong',r.name+' · '+r.login)
+       for(const approve of [true,false])button(row,approve?'Approve guard':'Decline',()=>{if(confirm((approve?'Give guard access to ':'Decline ')+r.name+'?'))api({op:'decideJoin',id:r.id,approve})})
+     }
    }
    if(tab==='Activity'){
      const who=el(main,'article'),on=data.lastClock?.value.startsWith('Clocked in')

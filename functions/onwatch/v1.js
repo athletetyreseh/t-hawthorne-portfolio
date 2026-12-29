@@ -1,4 +1,4 @@
-import {resolveDevice,watchDb} from '../_shared/onwatch-device.js'
+import {memberDigest,resolveDevice,watchDb} from '../_shared/onwatch-device.js'
 import { workspace, reply } from '../_shared/onwatch.js'
 export async function onRequestPost({env,request}){
   const origin=request.headers.get('Origin')
@@ -10,6 +10,6 @@ export async function onRequestPost({env,request}){
   try{
     const body=await request.text()
     if(body.length>4000000)return reply({},413)
-    return reply(await workspace(watchDb(env),device?.digest||bearer.slice(7),JSON.parse(body),{deviceDigest:device?.digest}))
+    return reply(await workspace(watchDb(env),device?.digest||bearer.slice(7),JSON.parse(body),{deviceDigest:device?.digest||await memberDigest(watchDb(env),bearer.slice(7))}))
   }catch(e){return reply({},e.status||((e instanceof SyntaxError||e instanceof TypeError)?400:503))}
 }

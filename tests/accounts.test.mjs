@@ -1,0 +1,68 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {localDB} from './onwatch.test.mjs'
+import {workspace,bootstrap} from '../functions/_shared/onwatch.js'
+import {onRequest} from '../functions/onwatch/account.js'
+import {onRequestPost} from '../functions/onwatch/v1.js'
+import {createHash} from 'node:crypto'
+test('Membership requests, approval isolation, mobile exchange, revocation',async()=>{
+ const db=localDB(),env={SCHEDULER_DB:db},origin='https://test.invalid'
+ let cookie=''
+ async function account(op,data={},status=200){
+   const request=new Request(origin+'/onwatch/account',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({op,...data})})
+   const response=await onRequest({env,request})
+   const result=await response.json()
+   assert.equal(response.status,status,op+JSON.stringify(result))
+   cookie=response.headers.get('set-cookie')?.split(';')[0]||cookie
+   return result
+ }
+ const credentials={name:'Test User',login:'test',password:'example test only'}
+ await account('signup',credentials)
+ await account('logout')
+ await account('login',{...credentials,password:'incorrect pass'},403)
+ await account('login',credentials)
+ await account('create',{site:'Block 23'},403)
+ await account('create',{site:'HQ',org:'Synthetic'})
+ const {key}=await bootstrap(db,'Block 23','Lead')
+ const other=(await bootstrap(db,'CityScape','Other')).key
+ await account('claim',{key:other})
+ const code=(await workspace(db,key,{op:'joinCode'})).joinCode
+ await account('join',{code})
+ await account('join',{code},409)
+ assert.equal((await account('list')).sites.length,2)
+ const {joins}=await workspace(db,key,{})
+ const id=joins[0].id
+ await assert.rejects(workspace(db,other,{op:'decideJoin',id,approve:true}),{status:409})
+ await workspace(db,key,{op:'decideJoin',id,approve:true})
+ await assert.rejects(workspace(db,key,{op:'decideJoin',id,approve:true}),{status:409})
+ const verifier='synthetic',challenge=createHash('sha256').update(verifier).digest('base64url')
+ const pair=await account('transfer',{challenge})
+ await account('pair',{...pair,verifier:'bad'},403)
+ const {sites}=await account('pair',{...pair,verifier})
+ await account('pair',{...pair,verifier},403)
+ assert.equal(sites.length,3)
+ const site=sites.find(s=>s.site==='Block 23')
+ const call=()=>onRequestPost({env,request:new Request(origin+'/onwatch/v1',{method:'POST',headers:{authorization:'Bearer '+site.key},body:'{}'})})
+ const r=await (await call()).json()
+ assert.equal(r.role,'Guard')
+ assert.equal(r.joins,undefined)
+ assert.equal(r.joinCode,undefined)
+ await account('revoke')
+ assert.equal((await call()).status,403)
+})
+test('Verified owner adds both original sites without duplicating the existing manager',async()=>{
+ const {onRequestGet}=await import('../functions/private/onwatch-account.js')
+ const db=localDB(),email='owner@example.org',env={OWNER_EMAIL:email,SCHEDULER_DB:db}
+ const {key}=await bootstrap(db,'Block 23','Original',email)
+ const before=await workspace(db,key,{})
+ const origin='https://test.invalid',request=new Request(origin+'/private/onwatch-account')
+ const login=privateUser=>onRequestGet({request,env,data:{privateUser}})
+ assert.equal((await login({email,isAdmin:false})).status,403)
+ const cookie=(await login({email,isAdmin:true})).headers.get('set-cookie').split(';')[0]
+ const api=async body=>onRequest({env,request:new Request(origin+'/onwatch/account',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)})})
+ for(const site of ['Block 23','CityScape'])assert.equal((await api({op:'create',site})).status,200)
+ const {sites}=await (await api({op:'list'})).json()
+ assert.equal(sites.length,2)
+ assert.equal(sites[0].id,before.id)
+ assert.equal((await api({op:'create',site:'CityScape'})).status,409)
+})

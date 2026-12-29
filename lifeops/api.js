@@ -1,5 +1,5 @@
 import {
-  resolveDevice,
+  memberDigest, resolveDevice,
   remember,
 } from "../functions/_shared/onwatch-device.js";
 import { provision, siteEnv, siteAgent, validSite } from "./sites.js";
@@ -351,7 +351,7 @@ async function handle(c) {
       : await one(
           env.SCHEDULER_DB,
           "SELECT id,digest,site,role,rights,name FROM ow_members WHERE digest=? AND enabled=1",
-          await hash(key),
+          await memberDigest(env.SCHEDULER_DB,key),
         );
     check(
       member &&
