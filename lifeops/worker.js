@@ -117,7 +117,7 @@ export async function tick(env, now = Date.now()) {
   ).run();
   await sql(
     db,
-    "DELETE FROM credentials WHERE kind='session' AND expires<?",
+    "DELETE FROM credentials WHERE kind IN ('session','device') AND expires<?",
     now,
   ).run();
   await backup(env, date);

@@ -1,3 +1,7 @@
+import {
+  resolveDevice,
+  remember,
+} from "../functions/_shared/onwatch-device.js";
 import { provision, siteEnv, siteAgent, validSite } from "./sites.js";
 import { agentRequest } from "../functions/onwatch/agent/[[path]].js";
 import { pinHash } from "../functions/_shared/scheduler-pin.js";
@@ -263,7 +267,9 @@ async function session(db, identity, agent = false, consoleMode = false) {
         ? 14400
         : agent
           ? 3600
-          : 28800;
+          : identity.id.startsWith("member:")
+            ? 2592000
+            : 28800;
   await run(
     db,
     "INSERT INTO credentials(hash,id,name,spaces,scopes,expires,kind) VALUES(?,?,?,?,?,?,?)",
@@ -303,6 +309,34 @@ async function handle(c) {
   const siteId =
     req.headers.get("X-LifeOps-Site") || url.searchParams.get("site") || "";
   let site = null;
+  if (!consoleMode && path === "api/v1/end") {
+    check(
+      req.method === "POST" && req.headers.get("Origin") === url.origin,
+      403,
+    );
+    const res = respond({ ok: true });
+    for (const cookie of (req.headers.get("Cookie") || "").split(";")) {
+      const m = cookie
+        .trim()
+        .match(/^(__Secure-life(?:-([0-9a-f]{32}))?)=(.+)$/);
+      if (!m) continue;
+      res.headers.append(
+        "Set-Cookie",
+        m[1] + "=; Path=/lifeops/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+      );
+      if (
+        m[2] &&
+        !(await one(env.LIFE, "SELECT 1 FROM life_sites WHERE id=?", m[2]))
+      )
+        continue;
+      await run(
+        m[2] ? siteEnv(env, m[2]).LIFE : env.LIFE,
+        "DELETE FROM credentials WHERE hash=? AND kind='session'",
+        await hash(m[3]),
+      );
+    }
+    return res;
+  }
   if (path === "api/v1/site-login" && !consoleMode && !onwatch) {
     check(
       req.method === "POST" &&
@@ -311,12 +345,14 @@ async function handle(c) {
       403,
     );
     const key = req.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
-    check(key && key.length >= 24 && key.length <= 256, 403);
-    const member = await one(
-      env.SCHEDULER_DB,
-      "SELECT id,site,role,rights,name FROM ow_members WHERE digest=? AND enabled=1",
-      await hash(key),
-    );
+    if (key) check(key.length >= 24 && key.length <= 256, 403);
+    const member = !key
+      ? await resolveDevice(req, env)
+      : await one(
+          env.SCHEDULER_DB,
+          "SELECT id,digest,site,role,rights,name FROM ow_members WHERE digest=? AND enabled=1",
+          await hash(key),
+        );
     check(
       member &&
         (member.role === "Site manager" ||
@@ -326,13 +362,14 @@ async function handle(c) {
     );
     const row = await provision(env.LIFE, member.site);
     check(row?.enabled, 403);
-    return session(siteEnv(env, row.id).LIFE, {
+    const result = await session(siteEnv(env, row.id).LIFE, {
       id: "member:" + member.id,
       name: member.name,
       spaces: '["professional"]',
       scopes: JSON.stringify(["read", "write", "resolve", "propose", "files"]),
-      expires: now() + 28800000,
+      expires: now() + 2592000000,
     });
+    return key ? remember(req, env, member, result) : result;
   }
   if (siteId) {
     check(validSite(siteId) && path !== "login", 404);
@@ -351,7 +388,16 @@ async function handle(c) {
       302,
     );
   if (onwatch) check(["", "agent"].includes(path), 404);
-  if (path === "agent") return agentPage();
+  if (path === "agent") {
+    const response = agentPage();
+    response.headers.append(
+      "Set-Cookie",
+      "__Secure-lo-agent" +
+        (siteId ? "-" + siteId : "") +
+        "=; Path=/lifeops/agent/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
+    );
+    return response;
+  }
   if (consoleMode && path === "api/v1/join") {
     check(
       req.method === "POST" &&
@@ -472,7 +518,8 @@ async function handle(c) {
     now(),
   );
   check(
-    me && (bearer ? me.kind !== "session" : me.kind === "session"),
+    me &&
+      (bearer ? ["agent", "code"].includes(me.kind) : me.kind === "session"),
     401,
     "Invalid or expired credential",
   );
@@ -676,7 +723,7 @@ async function handle(c) {
       if (!write)
         return select(
           db,
-          "SELECT id,name,spaces,scopes,expires,revoked,last,kind FROM credentials WHERE kind NOT IN ('session','gate')",
+          "SELECT id,name,spaces,scopes,expires,revoked,last,kind FROM credentials WHERE kind NOT IN ('session','gate','device')",
         );
       if (id) {
         await run(

@@ -1,3 +1,4 @@
+import {resolveDevice,watchDb} from '../_shared/onwatch-device.js'
 import {reply,hash} from '../_shared/onwatch.js'
 
 const MAX=8*1024*1024, CHUNK=512*1024
@@ -5,18 +6,19 @@ const failure=status=>reply({error:status===409?'File already stored or workspac
 const schema='CREATE TABLE IF NOT EXISTS ow_evidence(site TEXT, report TEXT, file TEXT, part INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(site,report,file,part))'
 export async function onRequest({request,env}){
   const url=new URL(request.url), origin=request.headers.get('origin')
+  const device=request.headers.get("Authorization")==="Device"?await resolveDevice(request,env):null
   const token=request.headers.get('authorization')?.match(/^Bearer (\S{24,256})$/)?.[1]
-  if(!token||origin&&origin!==url.origin)return failure(403)
+  if(!device&&!token||origin&&origin!==url.origin)return failure(403)
   const write=request.method==='PUT'
   if(!write&&request.method!=='GET')return failure(405)
   const id=url.searchParams.get('report'),file=url.searchParams.get('file')
   if(!id||!file)return failure(400)
   try{
-    const db=env.SCHEDULER_DB
+    const db=watchDb(env)
     const sql=(s,...args)=>db.prepare(s).bind(...args)
     const row=await sql(`SELECT m.id,m.site,m.rights,r.owner,r.body,v.version FROM ow_members m
       JOIN ow_records r ON r.site=m.site AND r.kind='report' AND r.id=?
-      JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1`,id,await hash(token)).first()
+      JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1`,id,device?.digest||await hash(token)).first()
     if(!row||row.owner!==row.id&&(write||!JSON.parse(row.rights).includes('reports')))return failure(403)
     const report=JSON.parse(row.body),meta=report.evidence?.find(f=>f.id===file)
     if(!meta)return failure(404)

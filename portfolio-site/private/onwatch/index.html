@@ -1,22 +1,46 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OnWatch · Site setup</title>
 <style>body{background:#050505;color:white;font:16px/1.5 system-ui;margin:10vh auto;padding:24px;max-width:480px;color-scheme:dark}label,input,select,button{display:block;width:100%;box-sizing:border-box}input,select,button{background:#191919;color:white;padding:14px;font:inherit;border:1px solid #333;border-radius:12px;margin:6px 0 20px}button{background:white;color:black;font-weight:600;cursor:pointer}p,a{color:#bbb}output{overflow-wrap:anywhere;white-space:pre-wrap;user-select:all}</style>
-<a href="/onwatch/">← OnWatch</a><h1>Set up a site</h1><p>Create the first manager account for a property. For an existing site, sign in and use Access.</p>
-<form><label>Site<select id="site"><option value="">New organization / site</option><option>Block 23</option><option>CityScape</option><option>Market Hall</option><option>North Garage</option></select></label>
-<div id="custom"><label>Organization<input id="org" maxlength="55"></label><label>Site name<input id="property" maxlength="55"></label></div><label>Manager name<input id="manager" required maxlength="60" autocomplete="off"></label><button>Create manager key</button></form><p role="status"></p><output></output>
+<a href="/onwatch/">← OnWatch</a><h1>Connect OnWatch</h1><div id="linked"></div><p>Create the first manager account for a property. For an existing site, sign in and use Access.</p>
+<form><label>Site<select id="site"><option selected>Block 23</option><option value="">New organization / site</option><option>CityScape</option><option>Market Hall</option><option>North Garage</option></select></label>
+<div id="custom"><label>Organization<input id="org" maxlength="55"></label><label>Site name<input id="property" maxlength="55"></label></div><label>Manager name<input id="manager" value="Site manager" required maxlength="60" autocomplete="off"></label><button>Get personal access key</button></form><p role="status"></p><output></output>
 <script>
 const $=s=>document.querySelector(s)
+const invoke=body=>fetch('/private/api/onwatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+async function links(){
+ const result=await invoke({list:true})
+ if(!result.ok)return
+ for(const row of (await result.json()).sites){
+  const b=document.createElement('button');b.textContent='Open '+row.site
+  b.onclick=async()=>{if((await invoke({open:row.id})).ok)location.assign('/onwatch/')}
+  $('#linked').append(b)
+ }
+}
+links()
 $('#site').onchange=()=>{$('#custom').hidden=!!$('#site').value}
 
+$('#site').onchange()
+const formButton=$('form button')
 $('form').onsubmit=async e=>{
  e.preventDefault()
- $('button').disabled=true
+ formButton.disabled=true
  try{
-   const res=await fetch('/private/api/onwatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:$('#site').value||$('#property').value.trim(),organization:$('#site').value?undefined:$('#org').value.trim(),name:$('#manager').value})})
+   const res=await invoke({site:$('#site').value||$('#property').value.trim(),organization:$('#site').value?undefined:$('#org').value.trim(),name:$('#manager').value})
    if(!res.ok)throw Error(res.status===409?'This site already has a manager.':'Check your owner sign-in and try again.')
    const {key}=await res.json()
    $('form').remove()
    $('p[role]').textContent='Save this key privately now. It appears once. Use it on the website and in Team sign-in on Android.'
    $('output').textContent=key
- }catch(e){$('p[role]').textContent=e.message;$('button').disabled=false}
+   const copy=document.createElement('button')
+   copy.textContent='Copy personal access key'
+   copy.onclick=async()=>{await navigator.clipboard.writeText(key);copy.textContent='Copied'}
+   document.body.append(copy)
+   const guide=document.createElement('p')
+   guide.textContent='In the original Android app, open Settings → Team sign-in. Keep https://t-hawthorne.com/onwatch and paste this key. Local drafts stay on your phone. Leave the optional shared feed unchanged.'
+   document.body.append(guide)
+   const saved=await fetch('/onwatch/device',{method:'POST',headers:{Authorization:'Bearer '+key}})
+   if(saved.ok){
+    const go=document.createElement('a');go.href='/onwatch/';go.textContent='Open OnWatch on this device →';document.body.append(go)
+   }
+ }catch(e){$('p[role]').textContent=e.message;formButton.disabled=false}
 }
 </script></html>

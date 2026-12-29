@@ -10,6 +10,7 @@ const permissions = {
 }
 const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
+  'CREATE TABLE IF NOT EXISTS ow_owner_links (member TEXT PRIMARY KEY, email TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ow_members (id TEXT PRIMARY KEY, site TEXT NOT NULL, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, role TEXT NOT NULL, rights TEXT NOT NULL, enabled INTEGER NOT NULL, UNIQUE(site,name))',
   'CREATE TABLE IF NOT EXISTS ow_records (site TEXT, kind TEXT, id TEXT, owner TEXT, stamp INTEGER, body TEXT, PRIMARY KEY(site,kind,id))',
   'CREATE TABLE IF NOT EXISTS ow_versions (site TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version>=0))',
@@ -27,13 +28,14 @@ const setup = db => db.batch(schema.map(sql=>db.prepare(sql)))
 export function reply(body,status=200){
   return Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}})
 }
-export async function bootstrap(db,site,name){
+export async function bootstrap(db,site,name,owner){
   check(valid(site,120)&&site===site.trim()&&!/[\x00-\x1f]/.test(site)&&valid(name,60))
   await setup(db)
   const key=secret(),id=crypto.randomUUID()
   const result=await db.batch([
     db.prepare('INSERT INTO ow_versions VALUES (?,0) ON CONFLICT DO NOTHING').bind(site),
-    db.prepare('INSERT INTO ow_members SELECT ?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM ow_members WHERE site=?)').bind(id,site,name.trim(),await hash(key),'Site manager',encode(grants),site)
+    db.prepare('INSERT INTO ow_members SELECT ?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM ow_members WHERE site=?)').bind(id,site,name.trim(),await hash(key),'Site manager',encode(grants),site),
+    ...(owner?[db.prepare('INSERT INTO ow_owner_links SELECT id,? FROM ow_members WHERE id=?').bind(owner,id)]:[])
   ])
   if(!result[1].meta.changes)fail(409)
   return {key}
@@ -53,7 +55,7 @@ function shiftSpan(x){
 export async function workspace(db,token,q,control={}){
   need(valid(token,256)&&token.length>=24)
   check(q&&typeof q==='object'&&!Array.isArray(q))
-  const digest=control.linkedDigest || await hash(token)
+  const digest=control.linkedDigest || control.deviceDigest || await hash(token)
   const sql=(query,...args)=>db.prepare(query).bind(...args)
   let member
   try{member=await sql('SELECT m.site,v.version FROM ow_members m JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1',digest).first()}

@@ -11,7 +11,7 @@
   <header class="private-header">
     <nav class="private-nav" aria-label="Private workspace navigation">
       <a class="private-brand" href="./"><img src="../assets/th-logo-mark.png" alt="TH" /><span><strong>Private Workspace</strong><small>Tyrese Hawthorne Operations</small></span></a>
-      <div class="private-actions"><a href="../">Public portfolio</a><a href="/cdn-cgi/access/logout">Sign out</a></div>
+      <div class="private-actions"><a href="../">Public portfolio</a><a href="/cdn-cgi/access/logout" id="th-exit">Sign out</a></div>
     </nav>
   </header>
   <main class="private-shell">
@@ -37,5 +37,5 @@
     </form>
   </dialog>
   <script src="private.js?v=20260622-3"></script>
-</body>
+<script>document.getElementById('th-exit').onclick=async e=>{e.preventDefault();await Promise.allSettled(['/lifeops/api/v1/end','/onwatch/device?logout=1'].map(path=>fetch(path,{method:'POST'})));location.replace('/cdn-cgi/access/logout')}</script></body>
 </html>

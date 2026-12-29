@@ -41,16 +41,42 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 @media(max-width:620px){.patrols .row>div,.patrols .row>strong{flex-basis:100%}.patrols .options{grid-template-columns:1fr}.patrols button{padding-inline:10px}}
 </style>
 <header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.3a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 1 1 0-17.4M12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 1 1 0-7.4"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(0 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(45 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(90 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(135 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(180 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(225 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(270 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(315 12 12)"/></svg></button></header>
-<section id="entry"><h2>Team sign-in</h2><p>Use your personal key from Settings → Access key on a connected device, or ask your site manager.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a> · <a href="/onwatch/lifeops/">LifeOps ↗</a></section>
+<section id="entry"><div id="owner"><a href="/private/onwatch/">Owner sign-in with Cloudflare →</a></div><h2>Team sign-in</h2><p>Enter your OnWatch personal access key once on a trusted device. Access is remembered for up to 30 days.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Sites and Android keys ↗</a> · <a href="/onwatch/lifeops/">LifeOps ↗</a></section>
 <p id="error" role="alert"></p><nav></nav><main></main>
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js"></script>
+<script defer src="/onwatch/settings.js?v=remember2"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
 let token='',data,tab='Activity'
+const auth=t=>t==='device'?'Device':'Bearer '+t
+async function resume(){
+ try{
+  const device=await fetch('/onwatch/device',{method:'POST'})
+  if(token)return
+  if(device.ok&&(await device.json()).active){token='device';return api()}
+  const response=await fetch('/private/api/onwatch',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:'{"list":true}'})
+  if(!response.ok||token)return
+  const {sites}=await response.json()
+  const owner=$('#owner')
+  owner.replaceChildren()
+  el(owner,'h2','Owner workspace')
+  el(owner,'a','Open private LifeOps →').href='/private/lifeops-session'
+  async function open(id){
+    const result=await fetch('/private/api/onwatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({open:id})})
+    if(result.ok&&!token){token='device';await api()}
+  }
+  for(const s of sites)button(owner,'Open '+s.site,()=>open(s.id))
+  if(sites.length===1&&!token)await open(sites[0].id)
+ }catch{}
+}
+async function leave(){
+ await fetch('/lifeops/api/v1/end',{method:'POST'})
+ await fetch('/onwatch/device?logout=1',{method:'POST'})
+ location.replace('/cdn-cgi/access/logout')
+}
 const boardTabs=['Activity','Pass-down','Team','Visitors']
 if(['#training','#training-app'].includes(location.hash))tab='Training'
 if(location.hash==='#training-app')document.body.classList.add('training-app')
@@ -75,7 +101,7 @@ async function api(payload={},background=false){
 
  let active=token
  try{
- let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:'Bearer '+active,'Content-Type':'application/json'},body:JSON.stringify(background?{op:'sync',since:data.revision}:payload)})
+ let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:JSON.stringify(background?{op:'sync',since:data.revision}:payload)})
  if(active!==token)return
  if(r.status===403&&data&&(!payload.op||payload.op==='sync')){location.reload();return}
  if(r.status===409)throw Error('Another change was saved. Refresh and check the latest version.')
@@ -96,7 +122,19 @@ async function api(payload={},background=false){
 }
 setInterval(()=>{if(data&&!document.hidden)api({},true)},10000)
 document.addEventListener('visibilitychange',()=>{if(data&&!document.hidden)api({},true)})
-$('#login').onsubmit=e=>{e.preventDefault();token=$('#key').value.trim();$('#key').value='';api()}
+$('#login').onsubmit=async e=>{
+ e.preventDefault()
+ const key=$('#key').value.trim()
+ $('#key').value=''
+ if(key.length<24){$('#error').textContent='Use your personal access key.';return}
+ token=key
+ try{
+ const result=await fetch('/onwatch/device',{method:'POST',headers:{Authorization:auth(key)}})
+ if(!result.ok)throw Error('Check your access key.')
+ await api()
+ }catch(e){token='';$('#error').textContent=e.message}
+}
+resume()
 
 function patrolWorkspace(){
  const library=data.patrols||[]
@@ -546,7 +584,7 @@ function draw(){
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
    if(t==='LifeOps'){
      const active=token
-     fetch('/lifeops/api/v1/site-login',{method:'POST',headers:{Authorization:'Bearer '+active,'Content-Type':'application/json'},body:'{}'}).then(async r=>{
+     fetch('/lifeops/api/v1/site-login',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:'{}'}).then(async r=>{
        const d=await r.json()
        if(!r.ok||!d.site)throw Error(d.error||'Check LifeOps access')
        if(active===token)location.assign('/onwatch/lifeops/?site='+encodeURIComponent(d.site))
@@ -672,7 +710,7 @@ function draw(){
      save.disabled=true
      try{
        const query=new URLSearchParams({report:r.id,file:f.id})
-       const response=await fetch('/onwatch/evidence?'+query,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'})
+       const response=await fetch('/onwatch/evidence?'+query,{headers:{Authorization:auth(token)},cache:'no-store',redirect:'error'})
        if(!response.ok)throw Error()
        const bytes=await response.arrayBuffer()
        if(bytes.byteLength!==f.size)throw Error()

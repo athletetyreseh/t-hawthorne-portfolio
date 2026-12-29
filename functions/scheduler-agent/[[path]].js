@@ -22,7 +22,16 @@ export async function onRequest(context) {
     const path=url.pathname.slice(PIN_ROOT.length);
     await schema(context.env.SCHEDULER_DB);
     const cfg=await config(context.env.SCHEDULER_DB);
-    if(path==='login' && context.request.method==='POST') return await login(context,cfg);
+    if(path==='login' && context.request.method==='POST'){
+      const result=await login(context,cfg)
+      if(!result.ok)return result
+      return Response.json({...await result.json(),console:await agentConsole().text()},{headers:result.headers})
+    }
+    if((!path||path==='index.html')&&context.request.method==='GET'){
+      const page=loginPage()
+      page.headers.set('Set-Cookie',cookie('',0))
+      return page
+    }
     if(path==='logout' && context.request.method==='POST') {
       if(!requireSameOrigin(context.request)) return json({error:'Invalid request origin'},403);
       const response=json({ok:true});response.headers.set('Set-Cookie',cookie('',0));return response;
@@ -34,7 +43,7 @@ export async function onRequest(context) {
     context.data.schedulerUser=ownerEmailFor(context);
     // PIN sessions are scheduler operators, not Cloudflare/private-access administrators.
     context.data.privateUser={email:'scheduler-pin-agent'};
-    if((!path||path==='index.html') && context.request.method==='GET') return agentConsole();
+
     if(['api/context','api/query'].includes(path) && context.request.method==='GET') return await agentRead(context,path.slice(4));
     if(path==='api/execute' && context.request.method==='POST') return await agentExecute(context);
     if(path==='api/capabilities' && context.request.method==='GET') return json(agentManifest(getSchedulerCapabilityManifest()));

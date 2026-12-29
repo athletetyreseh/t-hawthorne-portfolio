@@ -476,6 +476,7 @@ test("Linked OnWatch agent previews and edits in one site only, handles conflict
 import { siteEnv } from "../lifeops/sites.js";
 test("two organizations with the same site label isolate data, codes, monitoring, and current membership", async () => {
   const tmp = new DatabaseSync(":memory:");
+  tmp.exec(readFileSync("lifeops/migrations/0001_core.sql", "utf8"));
   tmp.exec(readFileSync("lifeops/migrations/0002_sites.sql", "utf8"));
   const local = {
     prepare(q) {
@@ -632,4 +633,70 @@ test("two organizations with the same site label isolate data, codes, monitoring
   assert.ok(messages.some((x) => x.siteId === a.site));
   assert.ok(!messages.some((x) => x.siteId === b.site));
   assert.equal((await call("alerts", null, b.site, b.token))[0], undefined);
+});
+import { onRequest as ownerSignIn } from "../functions/private/lifeops-session.js";
+import { device, resolveDevice } from "../functions/_shared/onwatch-device.js";
+import { onRequestPost as webSync } from "../functions/onwatch/v1.js";
+test("only the verified owner can resume and the browser session expires with Access", async () => {
+  const request = new Request(
+    "https://t-hawthorne.com/private/lifeops-session",
+    { method: "POST", headers: { Origin: "https://t-hawthorne.com" } },
+  );
+  const data = {
+    privateUser: { isAdmin: true, email: "owner@example.com" },
+    accessExpires: Math.floor(Date.now() / 1000) + 1800,
+  };
+  const ownerEnv = { ...env, OWNER_EMAIL: "owner@example.com" };
+  assert.equal(
+    (await ownerSignIn({ request, env: ownerEnv, data: {} })).status,
+    403,
+  );
+  const r = await ownerSignIn({ request, env: ownerEnv, data });
+  assert.equal(r.status, 204);
+  const cookie = r.headers.get("Set-Cookie");
+  assert.match(cookie, /HttpOnly; Secure/);
+  assert.ok(Number(cookie.match(/Max-Age=(\d+)/)[1]) <= 1800);
+  const get = (path) =>
+    onRequest({
+      env,
+      request: new Request("https://t-hawthorne.com/lifeops/" + path, {
+        headers: { Cookie: cookie },
+      }),
+    });
+  assert.equal((await (await get("api/v1/capabilities")).json()).owner, true);
+  assert.equal((await get("agent/api/start")).status, 401);
+  const end = await onRequest({
+    env,
+    request: new Request("https://t-hawthorne.com/lifeops/api/v1/end", {
+      method: "POST",
+      headers: { Origin: "https://t-hawthorne.com", Cookie: cookie },
+    }),
+  });
+  assert.equal(end.status, 200);
+  assert.equal((await get("api/v1/capabilities")).status, 401);
+});
+test("remembered browser and Android bearer share a workspace, sign-out invalidates the browser", async () => {
+  const key = (await bootstrap(env.SCHEDULER_DB, "Device test", "Manager")).key;
+  const req = (path, token, cookie = "") =>
+    new Request("https://test/onwatch/" + path, {
+      method: "POST",
+      headers: {
+        Origin: "https://test",
+        Authorization: token,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+  const r = await device({ env, request: req("device", "Bearer " + key) });
+  const cookie = r.headers.get("Set-Cookie");
+  assert.ok(cookie && !cookie.includes(key));
+  assert.match(cookie, /Max-Age=2592000/);
+  const remembered = req("v1", "Device", cookie);
+  const native = await webSync({ env, request: req("v1", "Bearer " + key) });
+  const browser = await webSync({ env, request: remembered });
+  assert.equal(browser.status, 200);
+  assert.deepEqual(await browser.json(), await native.json());
+  await device({ env, request: req("device?logout=1", "", cookie) });
+  assert.equal(await resolveDevice(remembered, env), null);
 });

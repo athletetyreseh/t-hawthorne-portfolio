@@ -15,6 +15,7 @@ export async function onRequest(context) {
   const authentication = await authenticateAccessRequest(context);
   if (authentication.response) return authentication.response;
   await ensurePrivateSchema(context.env.SCHEDULER_DB);
+  context.data.accessExpires = authentication.claims?.exp;
   context.data.privateUser = await ensurePrivateUser(
     context.env.SCHEDULER_DB,
     authentication.email,

@@ -111,12 +111,10 @@ by("logout").onclick = async () => {
   await call("logout", "POST", {});
   location.reload();
 };
-openConsole().catch((e) => {
-  if (by("console").hidden) {
-    by("entry").hidden = false;
-    by("pin").focus();
-  } else print({ error: e.message });
-  if (e.status !== 401) by("message").textContent = e.message;
+by("entry").hidden = false;
+by("pin").focus();
+addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
 });
 by("individual").onsubmit = async (e) => {
   e.preventDefault();

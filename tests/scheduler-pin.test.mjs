@@ -56,3 +56,12 @@ test('PIN configuration is hashed, and disable revokes access',async()=>{
  assert.equal(await authenticated(context(db,'/scheduler-agent/',undefined,{Cookie:r.headers.get('Set-Cookie')}),await config(db)),false);
  assert.equal((await signIn(db)).status,503);
 });
+test('visiting the scheduler agent entry always prompts, even with a prior session',async()=>{
+ const db=await setup()
+ const login=await gateway(context(db,'/scheduler-agent/login',{pin:'123456'}))
+ assert.equal(login.status,200)
+ assert.match((await login.json()).console,/Agent Console/)
+ const entry=await gateway(context(db,'/scheduler-agent/',undefined,{Cookie:login.headers.get('Set-Cookie')}))
+ assert.match(await entry.text(),/six-digit agent access code/)
+ assert.match(entry.headers.get('Set-Cookie'),/Max-Age=0/)
+})

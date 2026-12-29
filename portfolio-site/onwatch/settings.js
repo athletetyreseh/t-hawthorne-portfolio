@@ -56,10 +56,15 @@ function settings(){
          prefs.close();api({op:'shortcuts',previous:data.shortcuts.revision,pins:choices.filter((_,i)=>selected[i].checked)})
        })
      }
-     const exit=button(content,'Sign out',()=>{if(!editing||confirm('Sign out and discard unsaved changes?'))location.reload()})
+     const exit=button(content,'Sign out',()=>{if(!editing||confirm('Sign out and discard unsaved changes?'))leave()})
      exit.className='exit'
    }
    if(category==='Access key'){
+     if(token==='device'){
+       el(content,'p','This browser is signed in securely. Your original personal key is not stored here.')
+       el(content,'a','Manage sites and Android keys').href='/private/onwatch/'
+       return
+     }
      const key=group('PERSONAL KEY')
      async function copy(btn,value){
        try{await navigator.clipboard.writeText(value);btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy',2200)}

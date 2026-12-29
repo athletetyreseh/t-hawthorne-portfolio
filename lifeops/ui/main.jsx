@@ -173,7 +173,10 @@ function Login({ act }) {
             <Docs />
           </>
         ) : (
-          <a className="primary" href={siteId ? "/onwatch/" : "/lifeops/login"}>
+          <a
+            className="primary"
+            href={siteId ? "/onwatch/" : "/private/lifeops-session"}
+          >
             {siteId ? "Sign in through OnWatch" : "Sign in with Cloudflare"}{" "}
             <ArrowUpRight />
           </a>
@@ -295,7 +298,27 @@ function App() {
   useEffect(() => {
     if (me !== undefined && !me) return;
     if (!me)
-      refresh().catch((e) => {
+      refresh().catch(async (e) => {
+        if (/Sign in|expired/.test(e.message)) {
+          try {
+            if (!siteId) {
+              const r = await fetch("/private/lifeops-session", {
+                method: "POST",
+                redirect: "manual",
+              });
+              if (r.status === 204) {
+                await refresh();
+                return;
+              }
+            } else {
+              const result = await api("site-login", {});
+              if (result.site === siteId) {
+                await refresh();
+                return;
+              }
+            }
+          } catch {}
+        }
         setMe(null);
         if (!/Sign in|expired/.test(e.message)) tell(e.message);
       });
@@ -535,8 +558,9 @@ function App() {
         <button
           onClick={() =>
             act(async () => {
-              await api("logout", {});
-              location.reload();
+              await api("end", {});
+              await fetch("/onwatch/device?logout=1", { method: "POST" });
+              location.replace("/cdn-cgi/access/logout");
             })
           }
         >
