@@ -1,3 +1,5 @@
+import { pinHash } from "../functions/_shared/scheduler-pin.js";
+import { agentPage } from "./console.js";
 import { authenticateAccessRequest } from "../functions/_shared/auth.js";
 import {
   dates,
@@ -252,9 +254,14 @@ function validate(d) {
     );
   check(JSON.stringify(d).length < 24000, 413);
 }
-async function session(db, identity, agent = false) {
+async function session(db, identity, agent = false, consoleMode = false) {
   const token = uuid() + uuid(),
-    ttl = agent ? 3600 : 28800;
+    ttl =
+      consoleMode && identity.id.startsWith("join:")
+        ? 14400
+        : agent
+          ? 3600
+          : 28800;
   await run(
     db,
     "INSERT INTO credentials(hash,id,name,spaces,scopes,expires,kind) VALUES(?,?,?,?,?,?,?)",
@@ -268,19 +275,94 @@ async function session(db, identity, agent = false) {
   );
   return respond({ ok: true }, agent ? 200 : 303, {
     "set-cookie":
-      "__Secure-life=" +
+      (consoleMode ? "__Secure-lo-agent=" : "__Secure-life=") +
       token +
-      "; Path=/lifeops/; HttpOnly; Secure; SameSite=Lax; Max-Age=" +
+      (consoleMode
+        ? "; Path=/lifeops/agent/; HttpOnly; Secure; SameSite=Strict; Max-Age="
+        : "; Path=/lifeops/; HttpOnly; Secure; SameSite=Lax; Max-Age=") +
       ttl,
-    ...(agent ? {} : { location: "/lifeops/" }),
+    ...(agent ? {} : { location: "/onwatch/lifeops/" }),
   });
 }
 async function handle(c) {
   const { request: req, env } = c,
     db = env.LIFE,
     url = new URL(req.url),
-    path = url.pathname.slice(root.length).replace(/\/$/, "");
-  if (["agent", ""].includes(path)) {
+    onwatch = url.pathname.startsWith("/onwatch/lifeops/"),
+    rawPath = url.pathname
+      .slice(onwatch ? "/onwatch/lifeops/".length : root.length)
+      .replace(/\/$/, ""),
+    consoleMode = rawPath.startsWith("agent/api/"),
+    path = consoleMode ? "api/v1/" + rawPath.slice(10) : rawPath;
+  if (!onwatch && ["", "agent"].includes(path))
+    return Response.redirect(
+      new URL("/onwatch/lifeops/" + (path ? "agent/" : ""), url),
+      302,
+    );
+  if (onwatch) check(["", "agent"].includes(path), 404);
+  if (path === "agent") return agentPage();
+  if (consoleMode && path === "api/v1/join") {
+    check(
+      req.method === "POST" &&
+        req.headers.get("Origin") === url.origin &&
+        req.headers.get("Content-Type")?.startsWith("application/json"),
+      403,
+    );
+    const ip = req.headers.get("CF-Connecting-IP");
+    check(ip, 403);
+    const cfg = await one(
+      db,
+      "SELECT * FROM credentials WHERE kind='gate' AND revoked=0",
+    );
+    check(cfg, 503, "Set the LifeOps code in Agents first.");
+    const network = await hash(cfg.id + ip);
+    const attempt = async (suffix) =>
+      (
+        await one(
+          db,
+          "INSERT INTO limits VALUES(?,1) ON CONFLICT(id) DO UPDATE SET n=n+1 RETURNING n",
+          Math.floor(now() / 60000) + "/join/" + suffix,
+        )
+      ).n;
+    check(
+      (await attempt(network)) <= 5 && (await attempt("total")) <= 25,
+      429,
+      "Too many attempts. Try again in one minute.",
+    );
+    const raw = await req.text();
+    check(raw.length < 1024, 413);
+    let input;
+    try {
+      input = JSON.parse(raw);
+    } catch {
+      check(false);
+    }
+    check(
+      typeof input?.pin === "string" &&
+        /^\d{6}$/.test(input.pin) &&
+        "gate:" + (await pinHash(input.pin, cfg.id)) === cfg.hash,
+      401,
+      "Incorrect access code.",
+    );
+    const id = "join:" + cfg.id + ":" + uuid();
+    const name = String(
+      input.name || req.headers.get("user-agent") || "Agent",
+    ).slice(0, 90);
+    await run(db, "INSERT INTO audit VALUES(?,?,?,?)", now(), id, "join", name);
+    return session(
+      db,
+      {
+        id,
+        name,
+        spaces: "[]",
+        scopes: JSON.stringify(scopes),
+        expires: now() + 14400000,
+      },
+      true,
+      true,
+    );
+  }
+  if (path === "") {
     const response = await env.ASSETS.fetch(new URL("/lifeops/", url));
     const headers = new Headers(response.headers);
     headers.set(
@@ -313,9 +395,11 @@ async function handle(c) {
   }
   if (path !== "mcp" && !path.startsWith("api/v1/")) return c.next();
   const bearer = req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
-  const cookie = req.headers
-    .get("Cookie")
-    ?.match(/(?:^|; *)__Secure-life=([^;]+)/)?.[1];
+  const cookie = consoleMode
+    ? req.headers
+        .get("Cookie")
+        ?.match(/(?:^|; *)__Secure-lo-agent=([^;]+)/)?.[1]
+    : req.headers.get("Cookie")?.match(/(?:^|; *)__Secure-life=([^;]+)/)?.[1];
   const token = bearer || cookie;
   check(token, 401, "Sign in required");
   if (req.method !== "GET" && !bearer)
@@ -336,10 +420,24 @@ async function handle(c) {
     401,
     "Invalid or expired credential",
   );
+  const joined = me.id.startsWith("join:");
+  if (joined)
+    check(
+      consoleMode &&
+        (await one(
+          db,
+          "SELECT 1 FROM credentials WHERE kind='gate' AND revoked=0 AND id=?",
+          me.id.split(":")[1],
+        )),
+      401,
+      "Code changed. Sign in again.",
+    );
   const owner = me.id === "owner",
     spaces = JSON.parse(me.spaces),
     rights = JSON.parse(me.scopes);
-  const access = (s) => owner || spaces.includes(s);
+  check(!consoleMode || !owner, 403);
+  const operator = owner || joined;
+  const access = (s) => operator || spaces.includes(s);
   const allow = (r) =>
     check(owner || rights.includes(r), 403, "Missing scope " + r);
   const admin = () => check(owner, 403, "Owner only");
@@ -364,7 +462,7 @@ async function handle(c) {
       ).meta.changes,
       401,
     );
-    return session(db, { ...me, expires: now() + 3600000 }, true);
+    return session(db, { ...me, expires: now() + 3600000 }, true, consoleMode);
   }
   check(me.kind !== "code", 401);
   let body = {};
@@ -381,8 +479,8 @@ async function handle(c) {
   }
   const audit = (op, target = "") =>
     run(db, "INSERT INTO audit VALUES(?,?,?,?)", now(), me.id, op, target);
-  const visible = owner ? "1" : "space IN (SELECT value FROM json_each(?))",
-    args = owner ? [] : [me.spaces];
+  const visible = operator ? "1" : "space IN (SELECT value FROM json_each(?))",
+    args = operator ? [] : [me.spaces];
   const get = (id) => {
     check(
       typeof id === "string" && id,
@@ -419,7 +517,7 @@ async function handle(c) {
         actor: me.id,
         name: me.name,
         owner,
-        spaces: owner ? "*" : spaces,
+        spaces: operator ? "*" : spaces,
         scopes: owner ? scopes : rights,
         paths,
         defaults,
@@ -427,12 +525,45 @@ async function handle(c) {
         employee: env.EMPLOYEE_APPROVED === "yes",
         email: !!env.EMAIL_ENABLED,
       };
+    if (kind === "access-code") {
+      admin();
+      if (write) {
+        check(
+          b.disable === true ||
+            (typeof b.pin === "string" && /^\d{6}$/.test(b.pin)),
+          400,
+          "Enter six digits",
+        );
+        const salt = uuid();
+        const digest = b.disable
+          ? "disabled"
+          : "gate:" + (await pinHash(b.pin, salt));
+        await db.batch([
+          db
+            .prepare(
+              "DELETE FROM credentials WHERE kind='gate' OR id LIKE 'join:%'",
+            )
+            .bind(),
+          db
+            .prepare(
+              "INSERT INTO credentials(hash,id,name,spaces,scopes,expires,kind,revoked) VALUES(?,?,'Gate','[]','[]',0,'gate',?)",
+            )
+            .bind(digest, salt, b.disable ? 1 : 0),
+        ]);
+      }
+      return {
+        enabled: !!(await one(
+          db,
+          "SELECT 1 FROM credentials WHERE kind='gate' AND revoked=0",
+        )),
+      };
+    }
     if (kind === "agents") {
       admin();
       if (!write)
         return select(
           db,
-          "SELECT id,name,spaces,scopes,expires,revoked,last,kind FROM credentials WHERE kind!='session'",
+          "SELECT id,name,spaces,scopes,expires,revoked,last,kind FROM credentials WHERE kind NOT IN ('session','gate')",
         );
       if (id) {
         await run(
@@ -509,11 +640,11 @@ async function handle(c) {
       return { ok: true };
     }
     if (kind === "audit") {
-      admin();
+      check(operator, 403);
       return select(db, "SELECT * FROM audit ORDER BY at DESC LIMIT 200");
     }
     if (kind === "deliveries") {
-      admin();
+      check(operator, 403);
       return select(db, "SELECT * FROM deliveries ORDER BY at DESC LIMIT 200");
     }
     if (kind === "alerts") {
@@ -693,7 +824,7 @@ async function handle(c) {
         ["categories", "workspaces"].includes(kind) &&
         (old || Object.keys(b.policy).length))
     )
-      admin();
+      check(operator, 403);
     if (kind === "workspaces" || ["categories", "types"].includes(kind))
       allow("structure");
     else
@@ -728,7 +859,7 @@ async function handle(c) {
         allow("resolve");
         check(["records", "handoffs", "proposals"].includes(kind));
         if (action === "trash" || action === "cancel") {
-          admin();
+          check(operator, 403);
           check(confirm === rid);
           if (action === "trash") d.deleted = true;
           else d.status = "cancelled";
@@ -775,7 +906,7 @@ async function handle(c) {
         check(confirm === rid);
         d.safe = true;
       } else if (action === "restore") {
-        admin();
+        check(operator, 403);
         delete d.deleted;
       } else if (action === "note") {
         check(typeof b.note === "string");
@@ -914,7 +1045,7 @@ async function handle(c) {
             fp,
           );
       if (row) {
-        if (kind === "workspaces" && !id && !owner)
+        if (kind === "workspaces" && !id && !operator)
           await run(
             db,
             "UPDATE credentials SET spaces=json_insert(spaces,'$[#]',?) WHERE id=?",

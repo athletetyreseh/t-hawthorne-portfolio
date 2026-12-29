@@ -1,12 +1,12 @@
 @import "tailwindcss" source(none);
 :root {
   color-scheme: dark;
-  --bg: #0b1016;
-  --panel: #121a23;
-  --line: #26303c;
-  --muted: #97a7b9;
-  --accent: #62dfbf;
-  color: #f3f7fa;
+  --bg: #050505;
+  --panel: #141414;
+  --line: #262626;
+  --muted: #b6b6ba;
+  --accent: #fafafa;
+  color: #fafafa;
   font:
     15px/1.5 Inter,
     system-ui,
@@ -43,7 +43,7 @@ a {
   padding: 9px 13px;
   border-radius: 10px;
   font-weight: 550;
-  color: #c2cedc;
+  color: #cccccc;
 }
 a {
   display: inline-flex;
@@ -53,7 +53,7 @@ button:hover,
 a:hover,
 summary:hover,
 .selected {
-  background: #1e3035;
+  background: #202020;
   color: var(--accent);
 }
 svg {
@@ -89,7 +89,7 @@ p {
 .logo span {
   padding: 9px;
   background: var(--accent);
-  color: #0b2522;
+  color: #111111;
   border-radius: 12px;
 }
 .logo svg {
@@ -98,19 +98,19 @@ p {
 }
 .primary {
   background: var(--accent);
-  color: #09231e;
+  color: #111111;
   justify-content: center;
   font-weight: 700;
 }
 .primary:hover {
-  background: #96f4da;
-  color: #0a221e;
+  background: #dddddd;
+  color: #111111;
 }
 aside {
   position: fixed;
   inset: 0 auto 0 0;
   width: 234px;
-  background: #0e151d;
+  background: #090909;
   padding: 25px 16px;
   border-right: 1px solid var(--line);
   overflow: auto;
@@ -128,7 +128,7 @@ aside b {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: #92a6ba;
+  color: #aaaaaa;
   margin: 21px 10px 7px;
 }
 main {
@@ -226,7 +226,7 @@ section {
   text-align: left;
   flex: 1;
   overflow-wrap: anywhere;
-  color: #eef5fc;
+  color: #fafafa;
 }
 .row select {
   background: none;
@@ -285,8 +285,8 @@ textarea,
 select {
   border-radius: 9px;
   padding: 10px 12px;
-  border: 1px solid #344153;
-  background: #0b1119;
+  border: 1px solid #333333;
+  background: #181818;
   color: white;
   width: 100%;
   min-height: 44px;
@@ -310,7 +310,7 @@ textarea {
 }
 summary {
   padding: 13px 0;
-  color: #c1d1de;
+  color: #cccccc;
 }
 pre {
   white-space: pre-wrap;
@@ -324,7 +324,7 @@ pre {
   position: fixed;
   inset: 0;
   overflow: auto;
-  background: #04080dbd;
+  background: #000000bd;
   z-index: 5;
 }
 .editor {
@@ -335,14 +335,14 @@ pre {
 }
 .welcome {
   background:
-    radial-gradient(ellipse at 50% 0, #173638, transparent 65%), var(--bg);
+    radial-gradient(ellipse at 50% 0, #161616, transparent 65%), var(--bg);
   padding: 20px;
 }
 .welcome section {
   padding: clamp(22px, 4vw, 44px);
   max-width: 540px;
   text-align: center;
-  background: #111a23eb;
+  background: #101010;
 }
 .welcome h1 {
   font-size: 30px;
@@ -357,10 +357,10 @@ pre {
   height: 106px;
   width: 106px;
   border-radius: 100%;
-  background: #1b3939;
+  background: #202020;
   box-shadow:
-    0 0 0 10px #1a313566,
-    0 0 0 21px #1a31352a;
+    0 0 0 10px #22222266,
+    0 0 0 21px #2222222a;
 }
 .orbit svg {
   width: 44px;
@@ -390,7 +390,7 @@ footer {
   gap: 3px;
 }
 .calendar div {
-  background: #19232f;
+  background: #181818;
   min-height: 94px;
   border-radius: 6px;
 }
@@ -486,4 +486,52 @@ footer {
   .editor {
     padding: 20px;
   }
+}
+
+:root {
+  font: 15px/1.55 system-ui;
+}
+.logo {
+  font-size: 16px;
+  padding: 0;
+  letter-spacing: -0.04em;
+  font-weight: 650;
+}
+.logo span {
+  display: none;
+}
+aside button {
+  color: #bbb;
+  font-size: 14px;
+}
+aside button.selected {
+  background: #202020;
+  color: #fff;
+}
+section,
+.stats button {
+  border-radius: 12px;
+}
+.green {
+  color: #91e6bd;
+}
+.welcome {
+  background: #050505;
+}
+.welcome section {
+  max-width: 420px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.welcome .orbit {
+  display: none;
+}
+.welcome h1 {
+  font-size: 30px;
+  line-height: 1.2;
+}
+.welcome .primary {
+  min-height: 52px;
 }

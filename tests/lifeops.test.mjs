@@ -303,3 +303,65 @@ test("quick entry does not guess dates", () => {
   assert.ok(parseEntry("Certification expires March 15.").clarify);
   assert.ok(parseEntry("Report due 2026-02-29").clarify);
 });
+test("OnWatch console uses separate, revocable operational sessions", async () => {
+  const req = (path, body, cookie = "", ip = "127.0.0.1") =>
+    onRequest({
+      env,
+      request: new Request("https://test/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          Cookie: cookie,
+          "CF-Connecting-IP": ip,
+          Origin: "https://test",
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    });
+  const base = "lifeops/agent/api/";
+  assert.match(await (await req("onwatch/lifeops/agent/")).text(), /six-digit/);
+  assert.equal((await req("lifeops/agent/")).status, 302);
+  assert.equal(
+    (await req(base + "records", null, "__Secure-life=owner")).status,
+    401,
+  );
+  assert.equal((await req(base + "join", { pin: "012345" })).status, 503);
+  assert.equal(
+    (await api("access-code", { pin: "012345" }, "owner")).enabled,
+    true,
+  );
+  for (let i = 0; i < 5; i++)
+    assert.equal((await req(base + "join", { pin: "111111" })).status, 401);
+  assert.equal((await req(base + "join", { pin: "012345" })).status, 429);
+  const enter = async () => {
+    const r = await req(base + "join", { pin: "012345" }, "", "127.0.0.2");
+    assert.equal(r.status, 200);
+    return r.headers.get("set-cookie").split(";")[0];
+  };
+  const a = await enter(),
+    b = await enter();
+  let r = await req(
+    base + "records",
+    { space: "professional", title: "Synthetic task" },
+    a,
+  );
+  assert.equal(r.status, 200);
+  const item = await r.json();
+  assert.match(item.creator, /^join:/);
+  assert.equal((await req(base + "records/" + item.id, null, b)).status, 200);
+  assert.notEqual(
+    (await (await req(base + "capabilities", null, b)).json()).actor,
+    item.creator,
+  );
+  assert.equal((await req(base + "agents", null, a)).status, 403);
+  assert.equal(
+    (await req(base + "access-code", { disable: true }, a)).status,
+    403,
+  );
+  assert.equal(
+    (await api("access-code", { disable: true }, "owner")).enabled,
+    false,
+  );
+  assert.equal((await req(base + "records", null, b)).status, 401);
+});

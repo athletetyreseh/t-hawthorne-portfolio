@@ -41,7 +41,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 @media(max-width:620px){.patrols .row>div,.patrols .row>strong{flex-basis:100%}.patrols .options{grid-template-columns:1fr}.patrols button{padding-inline:10px}}
 </style>
 <header><h1>OnWatch</h1><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.3a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 1 1 0-17.4M12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 1 1 0-7.4"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(0 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(45 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(90 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(135 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(180 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(225 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(270 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(315 12 12)"/></svg></button></header>
-<section id="entry"><h2>Team sign-in</h2><p>Use your personal key from Settings → Access key on a connected device, or ask your site manager.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a></section>
+<section id="entry"><h2>Team sign-in</h2><p>Use your personal key from Settings → Access key on a connected device, or ask your site manager.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Site owner setup ↗</a> · <a href="/onwatch/lifeops/">LifeOps ↗</a></section>
 <p id="error" role="alert"></p><nav></nav><main></main>
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
@@ -533,7 +533,7 @@ function draw(){
  let can=r=>data.rights.includes(r)
  let tabs=['Activity',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
- tabs.push('Schedule','Training')
+ tabs.push('Schedule','Training','LifeOps')
  if(data.credentials)tabs.push('Certifications')
 
  if(can('patrol'))tabs.push('Patrols')
@@ -544,6 +544,7 @@ function draw(){
  const board=boardTabs.includes(tab)
  function change(t){
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
+   if(t==='LifeOps'){location.assign('/onwatch/lifeops/');return}
    if(t!==tab){tab=t;editing=false;draw()}
  }
  for(let t of tabs)button(nav,t==='Activity'?'Message board':t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''

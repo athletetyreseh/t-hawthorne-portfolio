@@ -121,12 +121,12 @@ const label = (s) =>
 const local = (t) => new Date(t).toLocaleString();
 function Logo() {
   return (
-    <strong className="logo">
+    <a className="logo" href="/onwatch/" aria-label="Return to OnWatch">
       <span>
         <Layers size={23} />
       </span>
-      LifeOps
-    </strong>
+      OnWatch · LifeOps
+    </a>
   );
 }
 function Login({ act }) {
@@ -174,10 +174,10 @@ function Login({ act }) {
           </a>
         )}
         <footer>
-          <a href={agent ? "/lifeops/" : "/lifeops/agent/"}>
+          <a href={agent ? "/lifeops/" : "/onwatch/lifeops/agent/"}>
             {agent ? "Owner sign-in" : "Agent access"}
           </a>
-          <a href="/">Portfolio</a>
+          <a href="/onwatch/">OnWatch</a>
         </footer>
       </section>
     </div>
@@ -777,7 +777,10 @@ function App() {
                 {me.owner &&
                   panel(
                     "Grant access",
-                    <AgentForm {...{ spaces, me, act, refresh }} />,
+                    <>
+                      <Gate act={act} />
+                      <AgentForm {...{ spaces, me, act, refresh }} />
+                    </>,
                   )}
               </div>
               {me.owner &&
@@ -1340,8 +1343,17 @@ function SettingsPanel({ act, me, rows, refresh, tell, current }) {
             act(async () => {
               if ((await Notification.requestPermission()) !== "granted")
                 throw Error("Push permission required");
-              await navigator.serviceWorker.register("/lifeops/sw.js");
-              const reg = await navigator.serviceWorker.ready;
+              const reg =
+                await navigator.serviceWorker.register("/lifeops/sw.js");
+              if (!reg.active)
+                await new Promise((ok, no) => {
+                  const w = reg.installing || reg.waiting;
+                  if (!w) return no(Error("Try again"));
+                  w.addEventListener("statechange", () => {
+                    if (w.state === "activated") ok();
+                    if (w.state === "redundant") no(Error("Worker failed"));
+                  });
+                });
               const sub = await reg.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey: me.push,
@@ -1410,3 +1422,72 @@ function SettingsPanel({ act, me, rows, refresh, tell, current }) {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+
+function Gate({ act }) {
+  const [enabled, set] = useState(null);
+  useEffect(() => {
+    api("access-code")
+      .then((r) => set(r.enabled))
+      .catch(() => {});
+  }, []);
+  function update(data) {
+    act(async () => {
+      const r = await api("access-code", data);
+      set(r.enabled);
+      alert(
+        r.enabled
+          ? "Agent code saved. Previous shared sessions are closed."
+          : "Shared access disabled.",
+      );
+    });
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const pin = e.currentTarget.pin.value;
+        if (
+          confirm(
+            "Anyone with this code can manage all LifeOps workspaces. Save and end existing shared sessions?",
+          )
+        ) {
+          update({ pin });
+          e.currentTarget.reset();
+        }
+      }}
+    >
+      <h3>
+        Shared agent code ·{" "}
+        {enabled === null ? "Checking" : enabled ? "On" : "Off"}
+      </h3>
+      <a href="/onwatch/lifeops/agent/">Open agent console ↗</a>
+      <p>
+        Any agent with the code can manage obligations in every workspace for
+        four hours. Use individual credentials below for restricted access.
+      </p>
+      <input
+        name="pin"
+        type="password"
+        inputMode="numeric"
+        autoComplete="new-password"
+        required
+        pattern="[0-9]{6}"
+        maxLength={6}
+        placeholder="New six-digit code"
+      />
+      <div className="tools">
+        <button className="primary">Save code</button>
+        {enabled && (
+          <button
+            type="button"
+            onClick={() =>
+              confirm("End shared access?") && update({ disable: true })
+            }
+          >
+            Disable code
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
