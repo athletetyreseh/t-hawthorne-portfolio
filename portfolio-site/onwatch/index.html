@@ -42,7 +42,12 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 </style>
 <header><h1>OnWatch</h1><a href="/onwatch/sites/">My sites</a><small id="who">Private workspace</small><small id="sync" role="status"></small><button id="gear" aria-label="Settings" title="Settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.3a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 1 1 0-17.4M12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 1 1 0-7.4"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(0 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(45 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(90 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(135 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(180 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(225 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(270 12 12)"/><rect x="9.85" y="1" width="4.3" height="5" rx="1.15" transform="rotate(315 12 12)"/></svg></button></header>
 <section id="entry"><a href="/onwatch/sites/"><strong>Sign in or create an account →</strong></a><div id="owner"><a href="/private/onwatch/">Owner sign-in with Cloudflare →</a></div><h2>Team sign-in</h2><p>Enter your OnWatch personal access key once on a trusted device. Access is remembered for up to 30 days.</p><form id="login"><label>Personal access key<input id="key" type="password" required autocomplete="off"></label><button class="primary">Sign in</button></form><a href="/private/onwatch/">Sites and Android keys ↗</a> · <a href="/onwatch/lifeops/">LifeOps ↗</a></section>
-<p id="error" role="alert"></p><nav></nav><main></main>
+<p id="error" role="alert"></p><section id="workspace-search" role="search" hidden>
+ <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+ <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
+ <div id="search-results" hidden></div>
+</section><nav aria-label="Workspace"></nav><main></main>
+<link rel="stylesheet" href="/onwatch/workspace.css">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -97,7 +102,7 @@ async function api(payload={},background=false){
  pending=true
  const sidebar=tab
  const safe=()=>!$('#prefs').open&&!editing&&!(tab!=='Team'&&main.querySelector('details[open]'))&&!main.querySelector('input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
- if(background&&!safe()){pending=false;return}
+ if(background&&(!safe()||$('#workspace-search').contains(document.activeElement))){pending=false;return}
  if(!background)$('#sync').textContent='Connecting…'
 
  let active=token
@@ -566,6 +571,72 @@ function registers(){
    if(!panels.length)el(main,'small','No shared entries yet.')
  }
 }
+const appArt={
+ Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
+ LifeOps:5, Activity:6, Team:7, Visitors:8, Certifications:9, Training:10,
+ 'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
+ Access:20, Settings:22, 'My sites':18
+}
+const appNames={Activity:'Live site activity', Team:'Team board', Equipment:'Equipment inventory',
+ Analytics:'Incident analytics', Patrols:'Manage patrols', Access:'Team access'}
+const appKeywords={Activity:'home clock in clock out message board feed', Team:'announcements join requests',
+ Equipment:'keys radios access cards body cameras', Certifications:'guard card CPR credentials',
+ Operations:'post orders locations contacts', 'My reports':'incident DAR daily activity', Reports:'incident DAR daily activity'}
+function appButton(parent,destination,label,activate){
+ const control=button(parent,'',activate)
+ const icon=el(control,'i')
+ icon.className='launch-icon'
+ icon.setAttribute('aria-hidden','true')
+ const tile=appArt[destination]??18
+ icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
+ el(control,'span',label)
+ return control
+}
+let openSearchReport=null
+function connectSearch(destinations,change){
+ const search=$('#workspace-search'),field=$('#workspace-query'),results=$('#search-results')
+ search.hidden=false
+ function close(){
+   results.hidden=true
+   field.setAttribute('aria-expanded','false')
+ }
+ function render(){
+   const query=field.value.trim().toLowerCase()
+   results.replaceChildren()
+   if(!query){close();return}
+   const terms=query.split(/\s+/)
+   const matches=value=>terms.every(term=>value.toLowerCase().includes(term))
+   const choose=fn=>()=>{close();fn()}
+   const apps=destinations.filter(t=>matches([t,appNames[t],appKeywords[t]].filter(Boolean).join(' ')))
+   if(apps.length){
+     el(results,'h3','Apps')
+     const grid=el(results,'div');grid.className='launch-grid'
+     for(const t of apps)appButton(grid,t,appNames[t]||t,choose(()=>change(t)))
+   }
+   const reports=data.reports.filter(r=>matches(r.template+' '+r.owner+' OW-'+r.id.slice(0,8)+' '+Object.entries(r).filter(([k,v])=>k!=='evidence'&&typeof v==='string').map(([,v])=>v).join(' '))).slice(0,12)
+   if(reports.length){
+     el(results,'h3','Reports')
+     for(const report of reports){
+       const b=appButton(results,'Reports',report.template,choose(()=>openSearchReport(report.id)))
+       b.className='search-record'
+       el(b.lastChild,'small',report.owner+' · OW-'+report.id.slice(0,8).toUpperCase())
+     }
+   }
+   if(!results.children.length)el(results,'p','No matches in '+data.site+'.')
+   results.hidden=false
+   field.setAttribute('aria-expanded','true')
+ }
+ field.oninput=render
+ field.onfocus=render
+ search.onkeydown=e=>{
+   if(e.key==='Escape'){close();field.focus();close()}
+   if(e.key==='ArrowDown'&&e.target===field&&!results.hidden){
+     e.preventDefault();results.querySelector('button')?.focus()
+   }
+ }
+ search.onfocusout=e=>{if(!search.contains(e.relatedTarget))close()}
+ if(!results.hidden)render()
+}
 function draw(){
  document.querySelector('.paper')?.remove()
  main.replaceChildren();nav.replaceChildren()
@@ -581,7 +652,17 @@ function draw(){
  if(data.staff)tabs.push('Access')
  if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Activity'
  const board=boardTabs.includes(tab)
+ openSearchReport=id=>{
+   const destination=can('reports')?'Reports':'My reports'
+   if(tab!==destination)change(destination)
+   if(tab!==destination)return
+   const details=[...main.querySelectorAll('[data-report-id]')].find(item=>item.dataset.reportId===id)
+   if(details){details.open=true;details.scrollIntoView({block:'nearest'});details.querySelector('summary').focus({preventScroll:true})}
+ }
+
  function change(t){
+   if(t==='Settings'){settings();return}
+   if(t==='My sites'){location.assign('/onwatch/sites/');return}
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
    if(t==='LifeOps'){
      const active=token
@@ -594,8 +675,16 @@ function draw(){
    }
    if(t!==tab){tab=t;editing=false;draw()}
  }
- for(let t of tabs)button(nav,t==='Activity'?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
+ connectSearch([...new Set([...tabs,...boardTabs,'Settings','My sites'])],change)
+ for(let t of tabs)appButton(nav,t,t==='Activity'?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
  button(nav,'Refresh',()=>{if(tab!=='Patrols'||!editing||confirm('Discard unsaved patrol changes and refresh?'))api()});el(main,'h2',board?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):tab)
+ if(tab==='Activity'){
+   const section=el(main,'section');section.className='home-launch'
+   el(section,'h3','Apps')
+   const grid=el(section,'div');grid.className='launch-grid'
+   for(const t of [...new Set([...tabs.filter(t=>t!=='Activity'),...boardTabs.slice(1),'Settings'])])
+     appButton(grid,t,appNames[t]||t,()=>change(t))
+ }
  if(board){
    const bar=el(main,'div');bar.className='row'
    for(const t of boardTabs){
@@ -711,7 +800,7 @@ function draw(){
  function show(){list.replaceChildren()
  for(let r of data.reports){
  if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
- let a=el(list,'details');el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
+ let a=el(list,'details');a.dataset.reportId=r.id;el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
  el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
  const evidence=Array.isArray(r.evidence)?r.evidence:[]
  for(const f of evidence){
