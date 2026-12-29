@@ -49,7 +49,8 @@
         "CF_ACCESS_TEAM_DOMAIN": "curly-cell-b79d.cloudflareaccess.com",
         "CF_ACCESS_AUD": "1f9796f47689debf6a880b70d807067624842dba53aa77d07826a955ae942589,998a390133dfb428644d4e1c661daeeac7f18184034d222ea554ca6ad466045d",
         "LIFE_AUD": "01099803cfdeefdbd38acbcd4ff4e4e43e366e0bab6edb6ef0be80934778710f",
-        "PUSH_PUBLIC": "BAPVnihHzGWHcHsTDwiLOL9mzRCH0AX4weXFP7nMbhir7JDWWNxITXvoj8YaZQYuizU5PSagFd_AteKZpKn8F4U"
+        "PUSH_PUBLIC": "BAPVnihHzGWHcHsTDwiLOL9mzRCH0AX4weXFP7nMbhir7JDWWNxITXvoj8YaZQYuizU5PSagFd_AteKZpKn8F4U",
+        "LIFE_ISOLATE_WATCH": "yes"
       },
       "d1_databases": [
         {

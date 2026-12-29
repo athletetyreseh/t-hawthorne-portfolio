@@ -1,3 +1,5 @@
+import { provision, siteEnv, siteAgent, validSite } from "./sites.js";
+import { agentRequest } from "../functions/onwatch/agent/[[path]].js";
 import { pinHash } from "../functions/_shared/scheduler-pin.js";
 import { agentPage } from "./console.js";
 import { authenticateAccessRequest } from "../functions/_shared/auth.js";
@@ -273,30 +275,79 @@ async function session(db, identity, agent = false, consoleMode = false) {
     Math.min(identity.expires, now() + ttl * 1000),
     "session",
   );
-  return respond({ ok: true }, agent ? 200 : 303, {
+  const member = identity.id.startsWith("member:");
+  return respond({ ok: true, site: db.siteId }, agent || member ? 200 : 303, {
     "set-cookie":
-      (consoleMode ? "__Secure-lo-agent=" : "__Secure-life=") +
+      (consoleMode ? "__Secure-lo-agent" : "__Secure-life") +
+      (db.siteId ? "-" + db.siteId : "") +
+      "=" +
       token +
       (consoleMode
         ? "; Path=/lifeops/agent/; HttpOnly; Secure; SameSite=Strict; Max-Age="
         : "; Path=/lifeops/; HttpOnly; Secure; SameSite=Lax; Max-Age=") +
       ttl,
-    ...(agent ? {} : { location: "/onwatch/lifeops/" }),
+    ...(agent || member ? {} : { location: "/onwatch/lifeops/" }),
   });
 }
 async function handle(c) {
-  const { request: req, env } = c,
-    db = env.LIFE,
-    url = new URL(req.url),
+  let { request: req, env } = c;
+  if (env.LIFE_ISOLATE_WATCH === "yes")
+    env = { ...env, SCHEDULER_DB: env.LIFE };
+  const url = new URL(req.url),
     onwatch = url.pathname.startsWith("/onwatch/lifeops/"),
     rawPath = url.pathname
       .slice(onwatch ? "/onwatch/lifeops/".length : root.length)
       .replace(/\/$/, ""),
     consoleMode = rawPath.startsWith("agent/api/"),
     path = consoleMode ? "api/v1/" + rawPath.slice(10) : rawPath;
+  const siteId =
+    req.headers.get("X-LifeOps-Site") || url.searchParams.get("site") || "";
+  let site = null;
+  if (path === "api/v1/site-login" && !consoleMode && !onwatch) {
+    check(
+      req.method === "POST" &&
+        req.headers.get("Origin") === url.origin &&
+        req.headers.get("Content-Type")?.startsWith("application/json"),
+      403,
+    );
+    const key = req.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+    check(key && key.length >= 24 && key.length <= 256, 403);
+    const member = await one(
+      env.SCHEDULER_DB,
+      "SELECT id,site,role,rights,name FROM ow_members WHERE digest=? AND enabled=1",
+      await hash(key),
+    );
+    check(
+      member &&
+        (member.role === "Site manager" ||
+          JSON.parse(member.rights).includes("lifeops")),
+      403,
+      "Ask a site manager for LifeOps access.",
+    );
+    const row = await provision(env.LIFE, member.site);
+    check(row?.enabled, 403);
+    return session(siteEnv(env, row.id).LIFE, {
+      id: "member:" + member.id,
+      name: member.name,
+      spaces: '["professional"]',
+      scopes: JSON.stringify(["read", "write", "resolve", "propose", "files"]),
+      expires: now() + 28800000,
+    });
+  }
+  if (siteId) {
+    check(validSite(siteId) && path !== "login", 404);
+    site = await one(
+      env.LIFE,
+      "SELECT site FROM life_sites WHERE id=? AND enabled=1",
+      siteId,
+    );
+    check(site, 404, "Unknown site");
+    env = siteEnv(env, siteId);
+  }
+  const db = env.LIFE;
   if (!onwatch && ["", "agent"].includes(path))
     return Response.redirect(
-      new URL("/onwatch/lifeops/" + (path ? "agent/" : ""), url),
+      new URL("/onwatch/lifeops/" + (path ? "agent/" : "") + url.search, url),
       302,
     );
   if (onwatch) check(["", "agent"].includes(path), 404);
@@ -395,11 +446,16 @@ async function handle(c) {
   }
   if (path !== "mcp" && !path.startsWith("api/v1/")) return c.next();
   const bearer = req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
-  const cookie = consoleMode
-    ? req.headers
-        .get("Cookie")
-        ?.match(/(?:^|; *)__Secure-lo-agent=([^;]+)/)?.[1]
-    : req.headers.get("Cookie")?.match(/(?:^|; *)__Secure-life=([^;]+)/)?.[1];
+  const cookieName =
+    (consoleMode ? "__Secure-lo-agent" : "__Secure-life") +
+    (siteId ? "-" + siteId : "") +
+    "=";
+  const cookie = req.headers
+    .get("Cookie")
+    ?.split(";")
+    .map((x) => x.trim())
+    .find((x) => x.startsWith(cookieName))
+    ?.slice(cookieName.length);
   const token = bearer || cookie;
   check(token, 401, "Sign in required");
   if (req.method !== "GET" && !bearer)
@@ -432,7 +488,25 @@ async function handle(c) {
       401,
       "Code changed. Sign in again.",
     );
-  const owner = me.id === "owner",
+  let liveMember;
+  if (me.id.startsWith("member:")) {
+    check(site && !consoleMode, 403);
+    liveMember = await one(
+      env.SCHEDULER_DB,
+      "SELECT id,role,rights FROM ow_members WHERE id=? AND site=? AND enabled=1",
+      me.id.slice(7),
+      site.site,
+    );
+    check(
+      liveMember &&
+        (liveMember.role === "Site manager" ||
+          JSON.parse(liveMember.rights).includes("lifeops")),
+      401,
+      "Site membership expired",
+    );
+  }
+  const owner =
+      (!site && me.id === "owner") || liveMember?.role === "Site manager",
     spaces = JSON.parse(me.spaces),
     rights = JSON.parse(me.scopes);
   check(!consoleMode || !owner, 403);
@@ -515,6 +589,8 @@ async function handle(c) {
     if (kind === "capabilities")
       return {
         actor: me.id,
+        site: site?.site,
+        siteId,
         name: me.name,
         owner,
         spaces: operator ? "*" : spaces,
@@ -534,6 +610,39 @@ async function handle(c) {
           400,
           "Enter six digits",
         );
+        let link = "";
+        if (site && !b.disable) {
+          check(liveMember?.role === "Site manager", 403);
+          link = await siteAgent(env.SCHEDULER_DB, site.site, {
+            id: liveMember.id,
+            siteId,
+          });
+          check(
+            link,
+            403,
+            "Enable the OnWatch Agent supervisor in Access first.",
+          );
+        }
+        if (!site && !b.disable && b.onwatchKey) {
+          check(
+            typeof b.onwatchKey === "string" &&
+              b.onwatchKey.length >= 24 &&
+              b.onwatchKey.length <= 256,
+            400,
+            "Use a dedicated OnWatch member key",
+          );
+          link = await hash(b.onwatchKey);
+          const member = await one(
+            env.SCHEDULER_DB,
+            "SELECT role FROM ow_members WHERE digest=? AND enabled=1",
+            link,
+          );
+          check(
+            member && member.role !== "Site manager",
+            403,
+            "Use an enabled, non-manager OnWatch member",
+          );
+        }
         const salt = uuid();
         const digest = b.disable
           ? "disabled"
@@ -546,12 +655,16 @@ async function handle(c) {
             .bind(),
           db
             .prepare(
-              "INSERT INTO credentials(hash,id,name,spaces,scopes,expires,kind,revoked) VALUES(?,?,'Gate','[]','[]',0,'gate',?)",
+              "INSERT INTO credentials(hash,id,name,spaces,scopes,expires,kind,revoked) VALUES(?,?,'Gate','[]',?,0,'gate',?)",
             )
-            .bind(digest, salt, b.disable ? 1 : 0),
+            .bind(digest, salt, link, b.disable ? 1 : 0),
         ]);
       }
       return {
+        linked: !!(await one(
+          db,
+          "SELECT 1 FROM credentials WHERE kind='gate' AND revoked=0 AND length(scopes)=64",
+        )),
         enabled: !!(await one(
           db,
           "SELECT 1 FROM credentials WHERE kind='gate' AND revoked=0",
@@ -1076,6 +1189,43 @@ async function handle(c) {
     return mcp(body, api, req);
   }
   const route = path.slice(7);
+  if (consoleMode && route.startsWith("onwatch/")) {
+    const op = route.slice(8);
+    check(
+      ["capabilities", "context", "query", "preview", "execute"].includes(op),
+      404,
+    );
+    const target = new URL("/onwatch/agent/" + op + url.search, url);
+    const read = req.method === "GET";
+    check(read || req.method === "POST", 405);
+    let link;
+    if (op !== "capabilities") {
+      check(joined, 403, "Use the shared console code for OnWatch");
+      link = (
+        await one(
+          db,
+          "SELECT scopes FROM credentials WHERE kind='gate' AND id=? AND revoked=0",
+          me.id.split(":")[1],
+        )
+      )?.scopes;
+      check(
+        link?.length === 64,
+        403,
+        "Link an authorized OnWatch member when configuring the code",
+      );
+    }
+    await audit("onwatch/" + op, String(body?.command?.op || "").slice(0, 60));
+    return agentRequest(
+      {
+        env,
+        request: new Request(target, {
+          method: req.method,
+          body: read ? undefined : JSON.stringify(body),
+        }),
+      },
+      link,
+    );
+  }
   const result = await api(
     route,
     req.method,

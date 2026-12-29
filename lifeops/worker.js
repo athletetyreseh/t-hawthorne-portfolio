@@ -1,3 +1,4 @@
+import { siteEnv } from "./sites.js";
 import { inspect, policy, review, active, unpack, defaults } from "./engine.js";
 import { DateTime } from "luxon";
 import {
@@ -237,6 +238,16 @@ async function deliver(env, id) {
 export default {
   async scheduled(event, env) {
     try {
+      const sites = await list(
+        env.LIFE,
+        "SELECT id FROM life_sites WHERE enabled=1",
+      );
+      for (let start = 0; start < sites.length; start += 50)
+        await env.ALERTS.sendBatch(
+          sites
+            .slice(start, start + 50)
+            .map((s) => ({ body: { operation: "reconcile", siteId: s.id } })),
+        );
       await tick(env);
     } catch (e) {
       await beat(env.LIFE, "error", e.name);
@@ -245,8 +256,21 @@ export default {
   },
   async queue(batch, env) {
     for (const msg of batch.messages) {
-      if (msg.body.operation === "reconcile") await tick(env);
-      else await deliver(env, msg.body.id);
+      const id = msg.body.siteId;
+      if (
+        id &&
+        !(await sql(
+          env.LIFE,
+          "SELECT 1 FROM life_sites WHERE id=? AND enabled=1",
+          id,
+        ).first())
+      ) {
+        msg.ack();
+        continue;
+      }
+      const target = id ? siteEnv(env, id) : env;
+      if (msg.body.operation === "reconcile") await tick(target);
+      else await deliver(target, msg.body.id);
       msg.ack();
     }
   },

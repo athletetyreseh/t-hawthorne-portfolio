@@ -28,7 +28,7 @@ export function reply(body,status=200){
   return Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}})
 }
 export async function bootstrap(db,site,name){
-  check(['Block 23','CityScape','Market Hall','North Garage'].includes(site)&&valid(name,60))
+  check(valid(site,120)&&site===site.trim()&&!/[\x00-\x1f]/.test(site)&&valid(name,60))
   await setup(db)
   const key=secret(),id=crypto.randomUUID()
   const result=await db.batch([
@@ -53,7 +53,7 @@ function shiftSpan(x){
 export async function workspace(db,token,q,control={}){
   need(valid(token,256)&&token.length>=24)
   check(q&&typeof q==='object'&&!Array.isArray(q))
-  const digest=await hash(token)
+  const digest=control.linkedDigest || await hash(token)
   const sql=(query,...args)=>db.prepare(query).bind(...args)
   let member
   try{member=await sql('SELECT m.site,v.version FROM ow_members m JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1',digest).first()}
@@ -75,6 +75,7 @@ export async function workspace(db,token,q,control={}){
   const user=staff.find(x=>x.self&&x.enabled)
   need(user)
   const {id:uid,name,role,rights}=user,manager=role==='Site manager'
+  if(control.linkedDigest)need(!manager)
   const can=r=>rights.includes(r)
   const op=q.op||'sync'
   const records=new Map()
@@ -191,7 +192,7 @@ export async function workspace(db,token,q,control={}){
   }else if(op==='access'){
     const target=staff.find(x=>x.id===id)
     need(manager&&target&&id!==uid)
-    check(roles.includes(q.role)&&Array.isArray(q.rights)&&q.rights.every(r=>grants.includes(r))&&typeof q.enabled==='boolean')
+    check(roles.includes(q.role)&&Array.isArray(q.rights)&&q.rights.every(r=>grants.includes(r)||r==='lifeops')&&typeof q.enabled==='boolean')
     const perms=q.role==='Site manager'?grants:q.rights
     check(!perms.includes('review')||perms.includes('reports'))
     Object.assign(target,{role:q.role,rights:perms,enabled:q.enabled})

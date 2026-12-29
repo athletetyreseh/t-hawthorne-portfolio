@@ -6,7 +6,7 @@ export function agentPage() {
 <main id="console" hidden><h1>OnWatch · LifeOps Agent Console</h1>
 <nav><a href="/lifeops/guide">Contract</a><a href="/lifeops/openapi.json">OpenAPI</a><code>MCP /lifeops/mcp/</code></nav>
 <p id="status" role="status"></p><div id="reads"></div>
-<form id="command"><label>Method <select id="method"><option>GET</option><option>POST</option><option>PATCH</option></select></label>
+<p>OnWatch · GET onwatch/context for revision. POST onwatch/preview or onwatch/execute with {"expectedRevision": N, "command": {"op": "…"}}. On conflict reload context.</p><form id="command"><label>Method <select id="method"><option>GET</option><option>POST</option><option>PATCH</option></select></label>
 <label>Resource <input id="path" value="queue?view=unresolved" required></label>
 <label>JSON body<textarea id="payload" spellcheck="false">{}</textarea></label>
 <label>Idempotency key <input id="key"></label><button type="submit">Execute</button><button id="logout" type="button">End session</button></form>

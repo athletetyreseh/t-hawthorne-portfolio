@@ -37,19 +37,24 @@ const manifest={
     visitorCards:'/badges/catalog.json and /badges/api/status. Same-origin POST /badges/api/badge/{slug} multipart first_name,last_name,phone,id_collateral=yes,photo? or POST /badges/api/badge/{slug}/return after physical confirmation. Owner history requires separate sign-in.'},
   limits:'Training initials and final attestations require participants in the app. Private device drafts and hardware are outside the shared workspace.'
 }
-export async function onRequest({request,env}){
+export function onRequest({request,env}){
+  const url=new URL(request.url)
+  if(request.method==='GET' && /^\/onwatch\/agent\/?$/.test(url.pathname)&&request.headers.get('Accept')?.includes('text/html'))return Response.redirect(new URL('/onwatch/lifeops/agent/',url),302)
+  return agentRequest({request,env})
+}
+export async function agentRequest({request,env},linkedDigest){
   const url=new URL(request.url)
   const path=url.pathname.replace(/^\/onwatch\/agent\/?/,'').replace(/^api\//,'').replace(/\/$/,'')
   const read=request.method==='GET'
   if(read && (!path||path==='capabilities'))return reply(manifest)
   if(!(read?['context','query'].includes(path):request.method==='POST'&&['preview','execute'].includes(path)))return reply({error:'Unknown endpoint'},404)
   const origin=request.headers.get('Origin')
-  const key=request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1]
+  const key=linkedDigest||request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1]
   if(!key||(origin&&origin!==url.origin))return reply({error:manifest.errors[403]},403)
   try{
     const db=env.SCHEDULER_DB
     if(read){
-      const state=await workspace(db,key,{})
+      const state=await workspace(db,key,{},{linkedDigest})
       if(path==='context')return reply(state)
       let value=state
       for(const part of (url.searchParams.get('path')||'').split('.')){
@@ -69,7 +74,7 @@ export async function onRequest({request,env}){
        (payload.baseRevision!==undefined&&payload.baseRevision!==expectedRevision))return reply({error:manifest.errors[400]},400)
     if(!Number.isSafeInteger(expectedRevision)||typeof command?.op!=='string'||!Object.hasOwn(fields,command.op)||
       (command.op==='sync' && (command.since!==undefined || !(command.activity?.length||command.reports?.length))))return reply({error:manifest.errors[400]},400)
-    return reply(await workspace(db,key,command,{agent:true,preview:dryRun||path==='preview',expected:expectedRevision}))
+    return reply(await workspace(db,key,command,{linkedDigest,agent:true,preview:dryRun||path==='preview',expected:expectedRevision}))
   }catch(error){
     const status=error.status||((error instanceof TypeError||error instanceof SyntaxError)?400:503)
     return reply({error:manifest.errors[status]||'Workspace unavailable'},status)

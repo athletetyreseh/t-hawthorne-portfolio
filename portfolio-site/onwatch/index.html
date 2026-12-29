@@ -54,7 +54,7 @@ let token='',data,tab='Activity'
 const boardTabs=['Activity','Pass-down','Team','Visitors']
 if(['#training','#training-app'].includes(location.hash))tab='Training'
 if(location.hash==='#training-app')document.body.classList.add('training-app')
-const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations']
+const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations','lifeops']
 function el(p,t,s=''){let x=document.createElement(t);x.textContent=s;p.append(x);return x}
 function button(p,s,f){let x=el(p,'button',s);x.type='button';x.onclick=f;return x}
 function input(p,s,choices,value=''){let l=el(p,'label',s),x=el(l,choices?'select':'input')
@@ -533,7 +533,7 @@ function draw(){
  let can=r=>data.rights.includes(r)
  let tabs=['Activity',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
- tabs.push('Schedule','Training','LifeOps')
+ tabs.push('Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
  if(data.credentials)tabs.push('Certifications')
 
  if(can('patrol'))tabs.push('Patrols')
@@ -544,7 +544,15 @@ function draw(){
  const board=boardTabs.includes(tab)
  function change(t){
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
-   if(t==='LifeOps'){location.assign('/onwatch/lifeops/');return}
+   if(t==='LifeOps'){
+     const active=token
+     fetch('/lifeops/api/v1/site-login',{method:'POST',headers:{Authorization:'Bearer '+active,'Content-Type':'application/json'},body:'{}'}).then(async r=>{
+       const d=await r.json()
+       if(!r.ok||!d.site)throw Error(d.error||'Check LifeOps access')
+       if(active===token)location.assign('/onwatch/lifeops/?site='+encodeURIComponent(d.site))
+     }).catch(e=>{$('#error').textContent=e.message})
+     return
+   }
    if(t!==tab){tab=t;editing=false;draw()}
  }
  for(let t of tabs)button(nav,t==='Activity'?'Message board':t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''

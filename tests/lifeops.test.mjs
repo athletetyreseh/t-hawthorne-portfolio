@@ -365,3 +365,271 @@ test("OnWatch console uses separate, revocable operational sessions", async () =
   );
   assert.equal((await req(base + "records", null, b)).status, 401);
 });
+import { bootstrap, workspace } from "../functions/_shared/onwatch.js";
+test("Linked OnWatch agent previews and edits in one site only, handles conflicts and loses access on revocation", async () => {
+  const store = new DatabaseSync(":memory:");
+  const watch = (env.SCHEDULER_DB = {
+    prepare(q) {
+      return {
+        q,
+        args: [],
+        bind(...args) {
+          this.args = args;
+          return this;
+        },
+        async first() {
+          return store.prepare(q).get(...this.args);
+        },
+      };
+    },
+    async batch(stmts) {
+      store.exec("BEGIN");
+      try {
+        const out = stmts.map(({ q, args }) =>
+          /^SELECT/i.test(q)
+            ? { results: store.prepare(q).all(...args) }
+            : { meta: store.prepare(q).run(...args) },
+        );
+        store.exec("COMMIT");
+        return out;
+      } catch (e) {
+        store.exec("ROLLBACK");
+        throw e;
+      }
+    },
+  });
+  const manager = (await bootstrap(watch, "CityScape", "Synthetic owner")).key;
+  const other = (await bootstrap(watch, "Market Hall", "Other site")).key;
+  const member = (
+    await workspace(watch, manager, {
+      op: "invite",
+      role: "Guard",
+      name: "Synthetic agent",
+    })
+  ).key;
+  const pin = "583734";
+  assert.equal(
+    (await api("access-code", { pin, onwatchKey: manager }, "owner")).status,
+    403,
+  );
+  const config = await api("access-code", { pin, onwatchKey: member }, "owner");
+  assert.equal(config.linked, true);
+  let cookie = "";
+  const send = (path, body) =>
+    onRequest({
+      env,
+      request: new Request("https://test/lifeops/agent/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          Origin: "https://test",
+          Cookie: cookie,
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "127.0.0.3",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    });
+  cookie = (await send("join", { pin })).headers
+    .get("set-cookie")
+    .split(";")[0];
+  const read = async () => (await send("onwatch/context")).json();
+  const before = await read();
+  assert.equal(before.site, "CityScape");
+  const edit = {
+    expectedRevision: before.revision,
+    command: {
+      op: "inventory",
+      type: 1,
+      label: "Test radio",
+      holder: "",
+      previous: "",
+    },
+  };
+  assert.equal(
+    (await (await send("onwatch/preview", edit)).json()).valid,
+    true,
+  );
+  assert.equal((await read()).revision, before.revision);
+  assert.equal((await send("onwatch/execute", edit)).status, 200);
+  assert.equal((await send("onwatch/execute", edit)).status, 409);
+  const current = await read();
+  assert.equal(current.tools.equipment.length, 1);
+  assert.equal((await workspace(watch, other, {})).tools.equipment.length, 0);
+  assert.equal(
+    (
+      await send("onwatch/execute", {
+        expectedRevision: current.revision,
+        command: { ...edit.command, label: "Second radio" },
+      })
+    ).status,
+    200,
+  );
+  await workspace(watch, manager, {
+    op: "access",
+    id: current.id,
+    role: "Guard",
+    rights: [],
+    enabled: false,
+  });
+  assert.equal((await send("onwatch/context")).status, 403);
+});
+import { siteEnv } from "../lifeops/sites.js";
+test("two organizations with the same site label isolate data, codes, monitoring, and current membership", async () => {
+  const tmp = new DatabaseSync(":memory:");
+  tmp.exec(readFileSync("lifeops/migrations/0002_sites.sql", "utf8"));
+  const local = {
+    prepare(q) {
+      return {
+        q,
+        args: [],
+        bind(...args) {
+          this.args = args;
+          return this;
+        },
+        async first() {
+          return tmp.prepare(q).get(...this.args);
+        },
+        async all() {
+          return { results: tmp.prepare(q).all(...this.args) };
+        },
+        async run() {
+          return { meta: tmp.prepare(q).run(...this.args) };
+        },
+      };
+    },
+    async batch(stmts) {
+      tmp.exec("BEGIN");
+      try {
+        const rows = stmts.map(({ q, args }) =>
+          /^SELECT/i.test(q)
+            ? { results: tmp.prepare(q).all(...args) }
+            : { meta: tmp.prepare(q).run(...args) },
+        );
+        tmp.exec("COMMIT");
+        return rows;
+      } catch (error) {
+        tmp.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+  const messages = [];
+  const e = {
+    ...env,
+    LIFE: local,
+    SCHEDULER_DB: local,
+    ALERTS: { send: (m) => messages.push(m) },
+  };
+  const one = (await bootstrap(local, "North / Main", "Owner A")).key,
+    two = (await bootstrap(local, "South / Main", "Owner B")).key;
+  const call = async (path, body, site = "", cookie = "", key = "") => {
+    const r = await onRequest({
+      env: e,
+      request: new Request(
+        "https://test/lifeops/" +
+          (path.startsWith("agent/") ? "" : "api/v1/") +
+          path,
+        {
+          method: body ? "POST" : "GET",
+          headers: {
+            "X-LifeOps-Site": site,
+            Origin: "https://test",
+            "Content-Type": "application/json",
+            "CF-Connecting-IP": "192.0.2.1",
+            "Idempotency-Key": crypto.randomUUID(),
+            Cookie: cookie,
+            ...(key ? { Authorization: "Bearer " + key } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        },
+      ),
+    });
+    return {
+      code: r.status,
+      token: r.headers.get("set-cookie")?.split(";")[0],
+      ...(await r.json()),
+    };
+  };
+  const login = (k) => call("site-login", {}, "", "", k);
+  const a = await login(one),
+    b = await login(two);
+  assert.ok(
+    a.site && b.site && a.site !== b.site,
+    JSON.stringify([a.code, b.code]),
+  );
+  assert.equal((await call("capabilities", null, b.site, a.token)).code, 401);
+  const item = await call(
+    "records",
+    {
+      space: "professional",
+      title: "Synthetic",
+      policy: { quietStart: 0, quietEnd: 0 },
+    },
+    a.site,
+    a.token,
+  );
+  assert.equal(item.code, 200);
+  assert.equal(
+    (await call("records/" + item.id, null, b.site, b.token)).code,
+    404,
+  );
+  assert.equal(
+    (await call("workspaces", null, a.site, a.token)).items.length,
+    1,
+  );
+  assert.equal(
+    (await call("access-code", { pin: "345612" }, a.site, a.token)).linked,
+    true,
+  );
+  assert.equal(
+    (await call("agent/api/join", { pin: "345612" }, b.site)).code,
+    503,
+  );
+  const g = await call("agent/api/join", { pin: "345612" }, a.site);
+  assert.equal(
+    (await call("agent/api/onwatch/context", null, a.site, g.token)).site,
+    "North / Main",
+  );
+  assert.equal(
+    (await call("agent/api/records", null, b.site, g.token)).code,
+    401,
+  );
+  const member = (
+    await workspace(local, one, {
+      op: "invite",
+      role: "Guard",
+      name: "New member",
+    })
+  ).key;
+  assert.equal((await login(member)).code, 403);
+  const id = (await workspace(local, member, {})).id;
+  await workspace(local, one, {
+    op: "access",
+    id,
+    role: "Guard",
+    rights: ["lifeops"],
+    enabled: true,
+  });
+  const guard = await login(member);
+  assert.equal(
+    (await call("records", null, a.site, guard.token)).items.length,
+    1,
+  );
+  assert.equal(
+    (await call("access-code", { pin: "234501" }, a.site, guard.token)).code,
+    403,
+  );
+  await workspace(local, one, {
+    op: "access",
+    id,
+    role: "Guard",
+    rights: [],
+    enabled: true,
+  });
+  assert.equal((await call("records", null, a.site, guard.token)).code, 401);
+  await tick(siteEnv(e, a.site));
+  await tick(siteEnv(e, b.site));
+  assert.ok(messages.some((x) => x.siteId === a.site));
+  assert.ok(!messages.some((x) => x.siteId === b.site));
+  assert.equal((await call("alerts", null, b.site, b.token))[0], undefined);
+});

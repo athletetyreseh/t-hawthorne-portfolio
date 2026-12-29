@@ -43,12 +43,16 @@ import {
   dates,
 } from "../engine.js";
 import "./style.css";
+const siteId = new URLSearchParams(location.search).get("site") || "";
+const siteQuery = siteId ? "?site=" + encodeURIComponent(siteId) : "";
+const consoleLink = "/onwatch/lifeops/agent/" + siteQuery;
 const agent = location.pathname.includes("/agent"),
   base = "/lifeops/api/v1/";
 async function api(path, data, method = "POST", token) {
   const res = await fetch(base + path, {
     method: data ? method : "GET",
     headers: {
+      ...(siteId ? { "X-LifeOps-Site": siteId } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
       ...(data
         ? {
@@ -169,14 +173,36 @@ function Login({ act }) {
             <Docs />
           </>
         ) : (
-          <a className="primary" href="/lifeops/login">
-            Sign in with Cloudflare <ArrowUpRight />
+          <a className="primary" href={siteId ? "/onwatch/" : "/lifeops/login"}>
+            {siteId ? "Sign in through OnWatch" : "Sign in with Cloudflare"}{" "}
+            <ArrowUpRight />
           </a>
         )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const key = e.currentTarget.member.value.trim();
+            e.currentTarget.reset();
+            act(async () => {
+              const result = await api("site-login", {}, "POST", key);
+              location.assign("/onwatch/lifeops/?site=" + result.site);
+            });
+          }}
+        >
+          <label>
+            OnWatch site access
+            <input
+              name="member"
+              type="password"
+              autoComplete="off"
+              placeholder="Personal OnWatch key"
+              required
+            />
+          </label>
+          <button className="primary">Open site workspace</button>
+        </form>
         <footer>
-          <a href={agent ? "/lifeops/" : "/onwatch/lifeops/agent/"}>
-            {agent ? "Owner sign-in" : "Agent access"}
-          </a>
+          <a href={consoleLink}>{agent ? "Owner sign-in" : "Agent access"}</a>
           <a href="/onwatch/">OnWatch</a>
         </footer>
       </section>
@@ -470,6 +496,7 @@ function App() {
     <div className="shell">
       <aside className={open ? "open" : ""}>
         <Logo />
+        {me.site && <strong>{me.site}</strong>}
         <button className="close" onClick={() => toggle(false)}>
           <X />
         </button>
@@ -753,59 +780,40 @@ function App() {
             )}
           {!q && page === "Agents" && (
             <>
-              <div className="grid">
-                {panel(
-                  "Agent console",
+              {me.owner && panel("Agent access", <Gate act={act} />)}
+              {!me.owner && <a href={consoleLink}>Agent console</a>}
+              <details>
+                <summary>
+                  Advanced integrations and individual credentials
+                </summary>
+                <Docs />
+                {me.owner && (
                   <>
-                    <Docs />
-                    <div className="tools">
-                      <button onClick={() => add()}>New record</button>
-                      <button onClick={() => add("proposals")}>Propose</button>
-                      <button onClick={() => add("handoffs")}>Handoff</button>
-                      <button onClick={() => navigate("Daily")}>
-                        Briefing
-                      </button>
-                      <button onClick={() => navigate("Activity")}>
-                        Changes
-                      </button>
-                      <button onClick={() => navigate("Needs dates")}>
-                        Missing dates
-                      </button>
-                    </div>
-                  </>,
+                    <AgentForm {...{ spaces, me, act, refresh }} />
+                    {agents.map((a) => (
+                      <div className="row" key={a.id}>
+                        <span>
+                          {a.name} · {a.kind}
+                          <small>
+                            {a.scopes} · Expires {local(a.expires)}
+                          </small>
+                        </span>
+                        {a.revoked ? (
+                          "Revoked"
+                        ) : (
+                          <button
+                            onClick={() =>
+                              act(() => save("agents/" + a.id, {}))
+                            }
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </>
                 )}
-                {me.owner &&
-                  panel(
-                    "Grant access",
-                    <>
-                      <Gate act={act} />
-                      <AgentForm {...{ spaces, me, act, refresh }} />
-                    </>,
-                  )}
-              </div>
-              {me.owner &&
-                panel(
-                  "Credentials",
-                  agents.map((a) => (
-                    <div className="row" key={a.id}>
-                      <span>
-                        {a.name} · {a.kind}
-                        <small>
-                          {a.scopes} · Expires {local(a.expires)}
-                        </small>
-                      </span>
-                      {a.revoked ? (
-                        "Revoked"
-                      ) : (
-                        <button
-                          onClick={() => act(() => save("agents/" + a.id, {}))}
-                        >
-                          Revoke
-                        </button>
-                      )}
-                    </div>
-                  )),
-                )}
+              </details>
               {panel(
                 "Shared queue",
                 cards(
@@ -1223,7 +1231,7 @@ function Editor({
         )}
         {kind === "attachments" &&
           (d.safe ? (
-            <a href={base + "attachments/" + id + "/download"}>
+            <a href={base + "attachments/" + id + "/download" + siteQuery}>
               Download untrusted file
             </a>
           ) : (
@@ -1424,16 +1432,21 @@ function SettingsPanel({ act, me, rows, refresh, tell, current }) {
 createRoot(document.getElementById("root")).render(<App />);
 
 function Gate({ act }) {
+  const [linked, setLinked] = useState(false);
   const [enabled, set] = useState(null);
   useEffect(() => {
     api("access-code")
-      .then((r) => set(r.enabled))
+      .then((r) => {
+        set(r.enabled);
+        setLinked(r.linked);
+      })
       .catch(() => {});
   }, []);
   function update(data) {
     act(async () => {
       const r = await api("access-code", data);
       set(r.enabled);
+      setLinked(r.linked);
       alert(
         r.enabled
           ? "Agent code saved. Previous shared sessions are closed."
@@ -1448,10 +1461,12 @@ function Gate({ act }) {
         const pin = e.currentTarget.pin.value;
         if (
           confirm(
-            "Anyone with this code can manage all LifeOps workspaces. Save and end existing shared sessions?",
+            siteId
+              ? "Allow agents with this code to manage this site’s LifeOps and OnWatch operations? Prior code sessions will end."
+              : "Allow anyone with this code to manage all private LifeOps workspaces? Prior code sessions will end.",
           )
         ) {
-          update({ pin });
+          update({ pin, onwatchKey: e.currentTarget.onwatchKey?.value.trim() });
           e.currentTarget.reset();
         }
       }}
@@ -1460,11 +1475,28 @@ function Gate({ act }) {
         Shared agent code ·{" "}
         {enabled === null ? "Checking" : enabled ? "On" : "Off"}
       </h3>
-      <a href="/onwatch/lifeops/agent/">Open agent console ↗</a>
       <p>
-        Any agent with the code can manage obligations in every workspace for
-        four hours. Use individual credentials below for restricted access.
+        {siteId
+          ? "One code connects any agent to this site’s LifeOps and OnWatch operations. The OnWatch Agent supervisor appears in Access."
+          : "One code connects any agent to all of your private LifeOps workspaces. For a team, open LifeOps from that site’s OnWatch navigation."}{" "}
+        Sessions last four hours.
       </p>
+      <div className="tools">
+        <a href={consoleLink}>Open agent console ↗</a>
+        <button
+          type="button"
+          onClick={() =>
+            act(async () => {
+              await navigator.clipboard.writeText(
+                location.origin + consoleLink,
+              );
+              alert("Agent link copied");
+            })
+          }
+        >
+          Copy agent link
+        </button>
+      </div>
       <input
         name="pin"
         type="password"
@@ -1475,6 +1507,25 @@ function Gate({ act }) {
         maxLength={6}
         placeholder="New six-digit code"
       />
+      {!siteId && (
+        <details>
+          <summary>Optional link to a dedicated OnWatch member</summary>{" "}
+          <label>
+            OnWatch connection · {linked ? "Linked" : "Off"}
+            <input
+              type="password"
+              name="onwatchKey"
+              autoComplete="new-password"
+              placeholder="Optional dedicated member key"
+            />
+          </label>
+          <small>
+            Use a dedicated non-manager OnWatch member authorized for agent
+            access. Saving without a key disconnects OnWatch. All code holders
+            share that member’s site permissions.
+          </small>
+        </details>
+      )}
       <div className="tools">
         <button className="primary">Save code</button>
         {enabled && (

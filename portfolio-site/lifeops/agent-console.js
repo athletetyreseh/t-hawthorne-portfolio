@@ -1,4 +1,5 @@
 const by = (id) => document.getElementById(id);
+const siteId = new URLSearchParams(location.search).get("site") || "";
 const base = "/lifeops/agent/api/";
 const print = (data) =>
   (by("result").textContent = JSON.stringify(data, null, 2));
@@ -8,6 +9,7 @@ async function call(path, method = "GET", data, key, token) {
   const r = await fetch(base + path, {
     method,
     headers: {
+      ...(siteId ? { "X-LifeOps-Site": siteId } : {}),
       ...(method === "GET"
         ? {}
         : {
@@ -26,7 +28,10 @@ async function call(path, method = "GET", data, key, token) {
     return;
   }
   const result = r.headers.get("Content-Disposition")
-    ? { download: base + path }
+    ? {
+        download:
+          base + path + (siteId ? "?site=" + encodeURIComponent(siteId) : ""),
+      }
     : await r.json();
   if (!r.ok)
     throw Object.assign(Error(result.error), { result, status: r.status });
@@ -38,10 +43,30 @@ async function openConsole() {
   by("console").hidden = false;
   by("status").textContent = me.actor + " · " + me.scopes.join(", ");
   by("key").value = crypto.randomUUID();
+  const [workspaces, queue, context] = await Promise.all([
+    call("workspaces"),
+    call("queue?view=unresolved"),
+    call("onwatch/context")
+      .then(({ site, revision, rights, role }) => ({
+        site,
+        revision,
+        rights,
+        role,
+      }))
+      .catch((e) => ({ error: e.message })),
+  ]);
   print({
     capabilities: me,
-    workspaces: (await call("workspaces")).items,
-    queue: await call("queue?view=unresolved"),
+    context,
+    workspaces: workspaces.items,
+    queue,
+    onwatch: [
+      "GET onwatch/capabilities",
+      "GET onwatch/context",
+      "GET onwatch/query?path=tools.equipment",
+      "POST onwatch/preview",
+      "POST onwatch/execute",
+    ],
   });
 }
 for (const b of document.querySelectorAll("[data-key]"))
@@ -87,9 +112,9 @@ for (const path of [
   "alerts",
   "history",
   "health",
-  "logout",
+  "onwatch/capabilities",
+  "onwatch/context",
 ]) {
-  if (path === "logout") continue;
   const button = document.createElement("button");
   button.textContent = path;
   button.onclick = () => {
