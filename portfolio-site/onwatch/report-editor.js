@@ -1,0 +1,454 @@
+const reportSpecs=[
+  [
+    "Daily activity report",
+    "*Date & time",
+    "*Incident type",
+    "*Location",
+    "*Description",
+    "Photo:4",
+    "Upload:3",
+    "*Initials"
+  ],
+  [
+    "Incident report",
+    "*Date & time",
+    "*Incident type",
+    "*Location",
+    "*Subject name",
+    "*Address",
+    "*Phone",
+    "*Description",
+    "#Emergency response",
+    "Medical care refused?",
+    "Phoenix Police on site?",
+    "Phoenix Fire on site?",
+    "Officer and badge",
+    "#Witnesses",
+    "Witnesses available?",
+    "Witness 1 name",
+    "Witness 1 address",
+    "Witness 1 phone",
+    "Witness 1 statement",
+    "Witness 2 name",
+    "Witness 2 address",
+    "Witness 2 phone",
+    "Witness 2 statement",
+    "#Injuries and damage",
+    "Bodily injuries?",
+    "Draw injury",
+    "Insurance?",
+    "Insurer",
+    "Policy number",
+    "Vehicle make",
+    "Vehicle model",
+    "License plate",
+    "Property damage",
+    "#Notifications",
+    "*Primary contact notified?",
+    "Secondary contact notified?",
+    "Management notified?",
+    "Photo:10",
+    "Upload:10",
+    "*Signature"
+  ],
+  [
+    "Maintenance",
+    "*Date",
+    "*Time",
+    "*Maintenance category",
+    "*Issue type",
+    "*Location",
+    "*Detailed location",
+    "*Description",
+    "Photo:3",
+    "Upload:3",
+    "*Signature"
+  ],
+  [
+    "Lost & found",
+    "*Date",
+    "*Time",
+    "*Property category",
+    "*Item type",
+    "*Where found",
+    "*Found by",
+    "Notes",
+    "*Storage location",
+    "*Item photo",
+    "Photo:1",
+    "Upload:1",
+    "*Signature"
+  ],
+  [
+    "Guard check-in",
+    "*Date",
+    "*Time",
+    "Location",
+    "*Officer relieved or N/A",
+    "*Equipment working?",
+    "*Malfunction details",
+    "*Keys and HID received?",
+    "*Keys and HID photo",
+    "*Key count",
+    "Replacement and damage notes",
+    "Damage photo",
+    "*Radio photo",
+    "*Body camera photo",
+    "*Guard card photo",
+    "*Signature"
+  ],
+  [
+    "Golf cart check out / in",
+    "*Date & time",
+    "*Cart handoff",
+    "*New damage?",
+    "Damage notes",
+    "Draw cart damage",
+    "*Rear and plate photo",
+    "*Front photo",
+    "Photo:3",
+    "*Signature"
+  ],
+  [
+    "Supplemental report",
+    "*Date",
+    "*Time",
+    "*Original report number",
+    "*Incident type",
+    "*Location",
+    "*Detailed location",
+    "*Agencies",
+    "*Other agency",
+    "*Subject 1 name",
+    "*Subject 1 address",
+    "*Subject 1 phone",
+    "*Subject 1 vehicle",
+    "#Subject 2",
+    "Subject 2 name",
+    "Subject 2 address",
+    "Subject 2 phone",
+    "Subject 2 vehicle",
+    "#Subject 3",
+    "Subject 3 name",
+    "Subject 3 address",
+    "Subject 3 phone",
+    "Subject 3 vehicle",
+    "#Supplement",
+    "*Description",
+    "Photo:4",
+    "Upload:4",
+    "Draw vehicle 1",
+    "Draw vehicle 2",
+    "Draw injury",
+    "*Signature"
+  ],
+  [
+    "Incident report \u00b7 General",
+    "*Date & time",
+    "*Incident type",
+    "*Location",
+    "*Subject name",
+    "*Address",
+    "*Phone",
+    "*Description",
+    "#Emergency response",
+    "Medical care refused?",
+    "Phoenix Police on site?",
+    "Phoenix Fire on site?",
+    "Officer and badge",
+    "#Witnesses",
+    "Witnesses available?",
+    "Witness 1 name",
+    "Witness 1 address",
+    "Witness 1 phone",
+    "Witness 1 statement",
+    "Witness 2 name",
+    "Witness 2 address",
+    "Witness 2 phone",
+    "Witness 2 statement",
+    "#Injuries and damage",
+    "Bodily injuries?",
+    "Draw injury",
+    "Insurance?",
+    "Insurer",
+    "Policy number",
+    "Vehicle make",
+    "Vehicle model",
+    "License plate",
+    "Property damage",
+    "#Notifications",
+    "*Site lead notified?",
+    "Secondary contact notified?",
+    "Management notified?",
+    "Photo:10",
+    "Upload:10",
+    "*Signature"
+  ],
+  [
+    "IPSA \u00b7 Lost & found",
+    "*Date",
+    "*Time",
+    "*Property category",
+    "*Item type",
+    "*Where found",
+    "*Found by",
+    "Notes",
+    "Workspeed number",
+    "*Storage location",
+    "*Item photo",
+    "Photo:1",
+    "Upload:1",
+    "Signature"
+  ],
+  [
+    "IPSA \u00b7 Maintenance",
+    "*Maintenance category",
+    "*Issue type",
+    "*Location",
+    "*Detailed location",
+    "Block 23 DAR or incident filed?",
+    "*Description",
+    "Photo:3",
+    "Upload:3",
+    "*Signature"
+  ]
+]
+const incidentOptions=[
+  "ACCESS CONTROL \u00b7 1",
+  "ACCIDENT TRIP AND FALL \u00b7 2",
+  "ALARM \u00b7 3",
+  "ASSAULT \u00b7 4",
+  "ASSAULT / AGGRAVATED \u00b7 5",
+  "ASSAULT WITH WEAPON \u00b7 6",
+  "BODILY FLUIDS \u00b7 7",
+  "BOMB THREAT \u00b7 8",
+  "CCTV REPORT \u00b7 9",
+  "CODE OF CONDUCT VIOLATION \u00b7 10",
+  "NOISE COMPLAINT (CONSTRUCTION) \u00b7 11",
+  "DISTURBANCE \u00b7 13",
+  "DRONE RELATED \u00b7 14",
+  "ELEVATOR / ESCALATOR / STARTUP / SHUTDOWN \u00b7 15",
+  "ELEVATOR / ESCALATOR / DAMAGE \u00b7 16",
+  "ELEVATOR / ESCALATOR / INJURED \u00b7 17",
+  "ELEVATOR INSPECTIONS / DAILY / MONTHLY \u00b7 18",
+  "EMERGENCY DRILL \u00b7 19",
+  "EMERGENCY / HOMICIDE \u00b7 20",
+  "EMERGENCY / MEDICAL \u00b7 21",
+  "EMERGENCY / OTHER \u00b7 22",
+  "ENFORCE PROPERTY RULES \u00b7 23",
+  "EQUIPMENT ISSUE \u00b7 24",
+  "ESCORT / ASSIST \u00b7 25",
+  "FENCE LINE INSPECTION \u00b7 26",
+  "FIRE \u00b7 27",
+  "FIRE WATCH INSPECTIONS \u00b7 28",
+  "FLOODING \u00b7 29",
+  "FRAUD \u00b7 30",
+  "GARAGE PAY STATION INCIDENT \u00b7 31",
+  "GAS LEAK \u00b7 32",
+  "GRAFFITI \u00b7 33",
+  "HAZARD \u00b7 34",
+  "INFORMATION REPORT \u00b7 35",
+  "LIGHTING INSPECTION \u00b7 37",
+  "JUMP START \u00b7 38",
+  "LEWDNESS / INDECENT EXPOSURE \u00b7 39",
+  "LIGHT OUT / ISSUE \u00b7 40",
+  "LOST / FOUND \u00b7 41",
+  "MAINTENANCE REQUEST \u00b7 42",
+  "MISSING / FOUND CHILD \u00b7 43",
+  "MOTORIST JUMP START \u00b7 44",
+  "MOTOR VEHICLE RELATED \u00b7 45",
+  "NOISE COMPLAINT (NON-CONSTRUCTION) \u00b7 46",
+  "ORGANIZED RETAIL THEFT \u00b7 47",
+  "PARKING ENFORCEMENT \u00b7 48",
+  "PARKING GATE / ARM DAMAGE \u00b7 49",
+  "PARKING VIOLATION \u00b7 50",
+  "PATROLS / GENERAL INSPECTION \u00b7 51",
+  "PERSONAL ACCIDENT / INJURY \u00b7 52",
+  "PIPE LEAK \u00b7 53",
+  "POWER FAILURE \u00b7 54",
+  "PROPERTY DAMAGE \u00b7 55",
+  "PROTEST / GATHERING / SPECIAL EVENT \u00b7 56",
+  "RELEASE OF FOUND PROPERTY \u00b7 57",
+  "SEXUAL OFFENSE \u00b7 58",
+  "SHOPLIFTING \u00b7 59",
+  "ACCIDENT SLIP AND FALL \u00b7 60",
+  "SOLICITING \u00b7 61",
+  "START OF SHIFT REPORT \u00b7 62",
+  "SUSPICIOUS ACTIVITY \u00b7 63",
+  "SUSPICIOUS ACTIVITY (PERSON/VEHICLE) \u00b7 64",
+  "THEFT \u00b7 66",
+  "THEFT FROM VEHICLE \u00b7 67",
+  "TRASH / LITTERING \u00b7 68",
+  "TRESPASS / ARREST \u00b7 69",
+  "TRESPASS / ASKED TO LEAVE \u00b7 70",
+  "TRESPASS / TRESPASSER ON SITE \u00b7 71",
+  "UNSECURE DOOR / GATE \u00b7 73",
+  "VANDALISM \u00b7 74",
+  "VEHICLE ACCIDENT \u00b7 75",
+  "WILD ANIMAL \u00b7 76",
+  "DAILY CHECKS / INSPECTIONS / TASK \u00b7 77",
+  "HOUSEKEEPING \u00b7 77",
+  "CityScape Dispatch Report \u00b7 N/A"
+]
+function reportEditor(source){
+ const dialog=el(document.body,'dialog')
+ dialog.className='report-editor'
+ dialog.setAttribute('aria-label','Create report')
+ dialog.onclose=()=>dialog.remove()
+ dialog.showModal()
+ const key='ow.drafts.'+data.id
+ const drafts=()=>JSON.parse(localStorage.getItem(key)||'{}')
+ const templates=reportSpecs.map(([name,...fields],form)=>({name,form,fields})).filter(t=>t.form!==5||data.site==='CityScape')
+ for(const form of data.tools.forms||[])if(!form.archived)templates.push({name:form.id,form:12,schema:form.fields})
+ function begin(t,copy={},saved=false){
+   dialog.replaceChildren()
+   const time=new Date(Date.now()-7*3600000).toISOString().slice(0,16)
+   const report=saved?copy:{id:crypto.randomUUID(),form:t.form,template:t.form<7?data.site+' · '+t.name:t.name,site:data.site,state:'New',priority:'Routine',Date:time.slice(0,10),Time:time.slice(11),'Date & time':time.replace('T',' ')}
+   if(t.schema)report.schema=t.schema
+   el(dialog,'h2',t.name)
+   const form=el(dialog,'form')
+   const controls=[],files=new Map()
+   const status=el(dialog,'output')
+   function field(label,type,required,name,ifYes){
+     const parent=el(form,'label',label+(required?' *':''))
+     const previous=controls.at(-1)
+     const item={name,parent,required,enabled:()=>!ifYes||previous?.value()==='Yes'}
+     controls.push(item)
+     if(type==='Signature'||type==='Drawing'){
+       const canvas=el(parent,'canvas')
+       canvas.width=680;canvas.height=360
+       const ctx=canvas.getContext('2d')
+       ctx.scale(2,2);ctx.strokeStyle='white';ctx.lineWidth=2
+       let path=saved?report[name]||'':''
+       function paint(){
+         ctx.clearRect(0,0,340,180);ctx.beginPath()
+         for(const point of path.split(';')){
+           const [op,x,y]=point.split(',')
+           if(op==='M')ctx.moveTo(+x,+y)
+           if(op==='L')ctx.lineTo(+x,+y)
+         }
+         ctx.stroke()
+       }
+       function point(e,op){
+         const box=canvas.getBoundingClientRect()
+         path+=op+','+Math.round(340*(e.clientX-box.left)/box.width)+','+Math.round(180*(e.clientY-box.top)/box.height)+';'
+         paint()
+       }
+       canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);point(e,'M')}
+       canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))point(e,'L')}
+       button(parent,'↶ Undo',()=>{path=path.slice(0,Math.max(0,path.lastIndexOf('M,')));paint()})
+       paint()
+       item.value=()=>path.includes('L,')?path:''
+       return
+     }
+     const control=el(parent,type==='Notes'?'textarea':type==='Yes or no'||type==='Priority'?'select':'input')
+     item.control=control
+     if(type==='Photo'||type==='Files'){
+       control.type='file';control.multiple=type==='Files'
+       if(type==='Photo')control.accept='image/*'
+       item.value=()=>control.files.length?'attached':''
+       item.file=true
+       return
+     }
+     if(type==='Yes or no')for(const choice of ['','Yes','No'])el(control,'option',choice)
+     if(name==='priority')for(const priority of ['Routine','Important','Urgent'])el(control,'option',priority)
+     if(control.tagName==='INPUT')control.type=({'Date & time':'datetime-local',Date:'date',Time:'time',Number:'number'})[type]||'text'
+     if(type==='Location'||type==='Incident type'){
+       const list=el(parent,'datalist');list.id=crypto.randomUUID();control.setAttribute('list',list.id)
+       const choices=type==='Location'?[data.site,'Garage','Lobby','Loading bay',...(data.tools.locations||[]).map(x=>x.name)]:incidentOptions
+       for(const v of choices)el(list,'option',v)
+     }
+     control.value=report[name]??copy[name]??''
+     item.value=()=>control.type==='datetime-local'?control.value.replace('T',' '):control.value.trim()
+   }
+   if(data.role==='Site manager')field('Priority','Priority',false,'priority',false)
+   if(t.schema)t.schema.forEach((f,i)=>{
+     const name=['Incident type','Location','Signature'].includes(f.type)?f.type:(f.type==='Drawing'?'Draw ':'')+(i+1)+'. '+f.label+(f.type==='Photo'?' photo':'')
+     field(f.label,f.type,f.required,name,f.ifYes)
+   })
+   else for(const spec of t.fields){
+     if(spec.startsWith('#')){el(form,'h3',spec.slice(1));continue}
+     if(/^(Photo|Upload):/.test(spec))continue
+     const name=spec.replace(/^\*/,'')
+     const type=/photo$/i.test(name)?'Photo':/^(Signature|Initials)$/.test(name)?'Signature':name.startsWith('Draw ')?'Drawing':name.endsWith('?')?'Yes or no':/Description|notes|statement|details/i.test(name)?'Notes':name
+     field(name,type,spec.startsWith('*'),name,false)
+   }
+   field('Attach files','Files',false,'Attachments',false)
+   function refresh(){for(const c of controls)c.parent.hidden=!c.enabled()}
+   form.onchange=refresh;form.onsubmit=e=>e.preventDefault();refresh()
+   function collect(validate){
+     files.clear()
+     report.evidence=[]
+     for(const c of controls){
+       if(!c.enabled()){delete report[c.name];continue}
+       const value=c.value()
+       if(validate&&c.required&&!value){c.parent.scrollIntoView();c.control?.focus();throw Error('Complete '+c.name)}
+       if(!c.file){report[c.name]=value;continue}
+       for(const file of c.control.files){
+         if(validate&&(!file.size||file.size>8388608))throw Error('Choose files up to 8 MiB each.')
+         const field=c.name==='Attachments'?'Additional file '+(files.size+1):c.name
+         const id=crypto.randomUUID()
+         files.set(id,file)
+         report[field]='ow-file/'+id
+         report.evidence.push({field,id,name:file.name.slice(0,160)})
+       }
+     }
+     if(validate&&t.form===6&&!data.reports.some(r=>r.form!==6&&'OW-'+r.id.slice(0,8).toUpperCase()===report['Original report number'].toUpperCase()))throw Error('Enter an existing OW report number.')
+   }
+   const save=button(dialog,'Save draft',()=>{
+     try{
+       collect(false)
+       if(files.size&&!confirm('Reattach files when you resume this draft. Save the form and drawings?'))return
+       const draft={...report,evidence:[]}
+       for(const f of report.evidence)delete draft[f.field]
+       localStorage.setItem(key,JSON.stringify({...drafts(),[draft.id]:draft}))
+       dialog.close()
+     }catch(e){status.textContent=e.message}
+   })
+   const cancel=button(dialog,'Cancel',()=>dialog.close())
+   let frozen=false
+   const submit=button(dialog,'Review report',async()=>{
+     try{
+       if(!frozen){
+         collect(true)
+         if(!confirm(report.template+'\n\n'+controls.filter(c=>c.enabled()&&c.value()).map(c=>c.name+' · '+(c.control?c.value():'Signed')).join('\n')+'\n\nSubmit report?'))return
+         report.submitted=report.updated=Date.now()
+         frozen=true;save.disabled=true;form.inert=true
+       }
+       submit.disabled=cancel.disabled=true
+       status.textContent='Submitting…'
+       const headers={Authorization:auth(token)}
+       const response=await fetch('/onwatch/v1',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expectedMember:data.id,op:'sync',reports:[report]})})
+       if(!response.ok||!(await response.json()).accepted?.includes(report.id))throw Error('Submission unconfirmed. Retry this report.')
+       for(const [id,file] of files){
+         const upload=await fetch('/onwatch/evidence?report='+report.id+'&file='+id,{method:'PUT',headers,body:file})
+         if(!upload.ok)throw Error('Report filed. Retry to finish uploading '+file.name)
+       }
+       const remaining=drafts();delete remaining[report.id];localStorage.setItem(key,JSON.stringify(remaining))
+       dialog.close();tab=data.rights.includes('reports')?'Reports':'My reports';editing=false;await api()
+     }catch(e){status.textContent=e.message;if(frozen)submit.textContent='Retry'}
+     finally{submit.disabled=cancel.disabled=false}
+   })
+   submit.className='primary'
+   dialog.oncancel=e=>{if(submit.disabled)e.preventDefault()}
+   dialog.scrollTop=0
+ }
+ const matching=r=>templates.find(t=>t.form===Number(r.form)&&(t.form!==12||t.name===r.template))
+ if(source&&matching(source)){begin(matching(source),source);return}
+ button(dialog,'Close',()=>dialog.close())
+ el(dialog,'h2','Create report')
+ for(const draft of Object.values(drafts()))if(matching(draft))button(dialog,'Resume · '+draft.template,()=>begin(matching(draft),draft,true))
+ const query=el(dialog,'input');query.type='search';query.placeholder='Search forms or incident types'
+ const choices=el(dialog,'div')
+ function filter(){
+   choices.replaceChildren()
+   const terms=query.value.toLowerCase().trim().split(/\s+/)
+   const match=s=>terms.every(word=>s.toLowerCase().includes(word))
+   for(const t of templates){
+     if(match(t.name+(t.form===0?' DAR':'')))button(choices,t.name,()=>begin(t)).className='choice'
+     if(query.value.trim()&&[0,1,7].includes(t.form))for(const type of incidentOptions.filter(match))
+       button(choices,t.name+' → '+type,()=>begin(t,{'Incident type':type})).className='choice'
+   }
+ }
+ query.oninput=filter;filter();query.focus()
+}

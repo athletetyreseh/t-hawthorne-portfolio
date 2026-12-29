@@ -47,12 +47,13 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=2">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=remember2"></script>
-<script src="/onwatch/home.js"></script>
+<script src="/onwatch/report-editor.js"></script>
+<script src="/onwatch/home.js?v=2"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -98,7 +99,7 @@ let pending=false,editing=false
 main.addEventListener('input',()=>{editing=true})
 main.addEventListener('change',()=>{editing=true})
 async function api(payload={},background=false){
- if(!token)return
+ if(!token||document.querySelector('.report-editor[open]'))return
  if(pending){if(!background)$('#error').textContent='Sync in progress. Please retry in a moment.';return}
  pending=true
  const sidebar=tab
@@ -108,7 +109,7 @@ async function api(payload={},background=false){
 
  let active=token
  try{
- let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:JSON.stringify(background?{op:'sync',since:data.revision}:payload)})
+ let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:JSON.stringify({...background?{op:'sync',since:data.revision}:payload,expectedMember:data?.id})})
  if(active!==token)return
  if(r.status===403&&data&&(!payload.op||payload.op==='sync')){location.reload();return}
  if(r.status===409)throw Error('Another change was saved. Refresh and check the latest version.')
@@ -119,7 +120,7 @@ async function api(payload={},background=false){
  if(result.key){let k=result.key;pending=false;await api();let out=el(main,'output','Save this personal key privately now. It appears only once. '+k);main.prepend(out);return}
  $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
  if(result.unchanged)return
- if(background&&(!safe()||tab!==sidebar||data?.revision===result.revision))return
+ if(background&&(document.querySelector('.report-editor[open]')||!safe()||tab!==sidebar||data?.revision===result.revision))return
  editing=false;document.body.classList.add('ready');$('#entry').hidden=true
  data=result;$('#login').hidden=true;$('#login').style.display='none';$('#gear').hidden=false
  $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
@@ -573,7 +574,7 @@ function registers(){
  }
 }
 const appArt={
- Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
+ Patrol:3,'Create report':4,'Site tools':18,Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
  LifeOps:5, Activity:6, Team:7, Visitors:8, Certifications:9, Training:10,
  'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
  Access:20, Settings:22, 'My sites':18
@@ -643,7 +644,7 @@ function draw(){
  const previousOffsets=Array.from(main.querySelectorAll('.orbit,.boards section'),node=>[node.scrollLeft,node.scrollTop])
  main.replaceChildren();nav.replaceChildren()
  let can=r=>data.rights.includes(r)
- let tabs=['Home','Activity',can('reports')?'Reports':'My reports']
+ let tabs=['Home','Activity','Create report','Patrol','Site tools',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
  tabs.push('Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
  if(data.credentials)tabs.push('Certifications')
@@ -663,8 +664,9 @@ function draw(){
  }
 
  function change(t){
+   if(t==='Create report'){reportEditor();return}
    if(t==='Settings'){settings();return}
-   if(t==='My sites'){location.assign('/onwatch/sites/');return}
+   if(t==='My sites'){switchWorkspace();return}
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
    if(t==='LifeOps'){
      const active=token
@@ -722,6 +724,15 @@ function draw(){
      }
      el(main,'h3','Live site activity')
    }
+ }
+ if(tab==='Site tools'){
+   for(const [name,path,grant] of [
+     ['New hire training','/onwatch/#training-app'],['Access cards','/onwatch/cards/'],
+     ['Officer schedule','/officer-schedule/'],['TH Operations Scheduler','/tools/th-operations-scheduler/','schedule'],
+     ['Guard rotation','/tools/guard-rotation/'],['Legacy shift scheduler','/tools/shift-scheduler/','schedule'],
+     ['Fire drill training','/tools/fire-drill-training/'],['Staff operations','/private/staff/','operations'],
+     ['CityScape 3D','/private/cityscape-3d/']
+   ])if(!grant||can(grant))button(main,name,()=>name==='New hire training'?change('Training'):window.open(path,'_blank','noopener'))
  }
  if(tab==='Training')trainingView()
  if(data.profile)registers()
@@ -785,6 +796,7 @@ function draw(){
  for(let [id,time,name,kind,text] of data.activity){let a=el(main,'article');el(a,'small',name+' · '+new Date(time).toLocaleString());el(a,'div',text)}
  }
  if(tab.endsWith('reports')||tab==='Reports'){
+ button(main,'＋ Create report',()=>reportEditor()).className='primary'
  const levels=['Routine','Important','Urgent']
  if(data.role==='Site manager'){
    const panel=el(main,'details');el(panel,'summary','Email recipients')
@@ -801,6 +813,7 @@ function draw(){
  if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
  let a=el(list,'details');a.dataset.reportId=r.id;el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
  el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
+ if(r.authorId===data.id)button(a,'Use as draft',()=>reportEditor(r))
  const evidence=Array.isArray(r.evidence)?r.evidence:[]
  for(const f of evidence){
    const row=el(a,'article');el(row,'strong',f.name)
@@ -855,6 +868,9 @@ function draw(){
  r.onchange=()=>grants.forEach(x=>x.checked=r.value!=='Guard')
  button(a,'Save access',()=>api({op:'access',id:u.id,role:r.value,rights:rights.filter((k,i)=>grants[i].checked),enabled:enabled.checked}))
  }}
+ if(tab==='Patrol'){
+   for(const route of data.patrols||[])appButton(main,'Patrol',route.name+' · '+route.points.length+' checkpoints',()=>patrolRun(route)).className='search-record'
+ }
  if(tab==='Patrols')patrolWorkspace()
  if(tab==='Operations'||tab==='Team'){
  let types=tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}

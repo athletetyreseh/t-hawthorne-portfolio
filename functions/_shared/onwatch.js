@@ -61,12 +61,13 @@ export async function workspace(db,token,q,control={}){
   const digest=control.linkedDigest || control.deviceDigest || await hash(token)
   const sql=(query,...args)=>db.prepare(query).bind(...args)
   let member
-  try{member=await sql('SELECT m.site,v.version FROM ow_members m JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1',digest).first()}
+  try{member=await sql('SELECT m.id,m.site,v.version FROM ow_members m JOIN ow_versions v ON v.site=m.site WHERE m.digest=? AND m.enabled=1',digest).first()}
   catch(err){
     if(!String(err).includes('no such table'))throw err
     await setup(db);fail(403)
   }
   need(member)
+  if(q.expectedMember&&q.expectedMember!==member.id)fail(409)
   if(q.op==='joinCode'||q.op==='decideJoin')await setup(db)
   if(q.op==='sync'&&q.since===member.version&&!q.activity?.length&&!q.reports?.length)return {unchanged:true,revision:member.version}
   const {site}=member

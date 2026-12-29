@@ -50,3 +50,24 @@ body.ready header a {color:#aaa;text-decoration:none;font-size:13px}
 .board-item small {margin-left:10px}
 .board-item p,.boards section>p {margin:5px 0;color:#ccc}
 @media(max-width:740px){.boards{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.boards section:first-child{max-height:520px}.dashboard header a{display:none}.shift-action{padding:9px 12px}body.ready header{gap:7px}}
+body.ready {padding-bottom:120px}
+body.ready #workspace-search {position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,1050px);box-sizing:border-box;padding:20px 18px calc(14px + env(safe-area-inset-bottom));margin:0;background:linear-gradient(transparent,#050505 26%)}
+#workspace-search svg {left:34px;top:34px}
+#workspace-search #search-results {top:auto;bottom:calc(100% - 10px);left:18px;width:calc(100% - 36px);box-sizing:border-box}
+.home-launch .new-report {margin-left:auto;font-size:14px;color:white;background:#202020;border-radius:25px;padding:10px 16px}
+.orbit {overflow-anchor:none}
+.report-editor {background:#0d0d0e;color:white;border:1px solid #303030;border-radius:24px;width:min(680px,92vw);max-height:88dvh;box-sizing:border-box;padding:22px}
+.report-editor::backdrop {background:#000b}
+.report-editor form,.report-editor label {display:grid;gap:9px;grid-template-columns:minmax(0,1fr);margin:0 0 14px}
+.report-editor input,.report-editor textarea,.report-editor select,.report-editor canvas {width:100%;box-sizing:border-box;border-radius:15px;padding:14px;background:#202020;color:white}
+.report-editor textarea {min-height:215px}
+.report-editor canvas {padding:0;touch-action:none;max-width:500px}
+.report-editor button {margin:4px}
+.report-editor .choice {display:block;width:100%;text-align:left;padding:15px;margin:9px 0}
+.report-editor output {display:block;color:#ffc786;position:sticky;bottom:0;background:#111}
+body.ready header h1 button {padding:0;color:white;background:none;font:inherit;letter-spacing:inherit}
+body.ready .shift-action {display:grid;gap:2px;text-align:left;min-width:158px;padding:10px 20px;font-weight:650;border-radius:22px}
+.shift-action small {color:inherit;opacity:.82;font-size:12px;font-weight:450}
+.shift-action.off {background:#212121;color:#ddd}
+.report-editor label[hidden] {display:none}
+@media(max-width:550px){body.ready .shift-action{min-width:110px;padding:8px 12px}body.ready header h1{max-width:38%;overflow-wrap:anywhere}}

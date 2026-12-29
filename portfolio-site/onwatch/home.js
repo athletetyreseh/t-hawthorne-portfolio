@@ -11,7 +11,10 @@ function homeHeader(change){
    el(avatar,'img').src=data.profile.photo
  }
  header.prepend(avatar)
- header.querySelector('h1').textContent=data.site
+ const title=header.querySelector('h1')
+ title.replaceChildren()
+ button(title,data.site+'  ⌄',switchWorkspace)
+ header.querySelector('a').hidden=true
  const on=data.lastClock?.value.startsWith('Clocked in')
  const clock=button(header,on?'Clock out':'Clock in',()=>{
    if(confirm((on?'Clock out of ':'Clock in at ')+data.site+' now?'))
@@ -19,6 +22,8 @@ function homeHeader(change){
  })
  clock.className='shift-action'
  clock.title=data.lastClock?.value||'Off shift'
+ clock.classList.toggle('off',!on)
+ el(clock,'small',clock.title.replace(' · ',' at '))
  header.insertBefore(clock,$('#gear'))
 }
 function initials(name){
@@ -30,9 +35,34 @@ function homeDashboard(tabs,change){
  const head=el(launch,'div')
  head.className='card-title'
  el(head,'h2','Apps')
+ button(head,'＋ Create report',()=>change('Create report')).className='new-report'
  const expand=button(head,'',()=>{expandedApps=!expandedApps;arrange()})
  expand.setAttribute('aria-label','Expand or collapse apps')
  const rail=el(launch,'div')
+ let lastTime=0,offset=0,pausedUntil=0
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ function slide(now){
+   if(!rail.isConnected)return
+   const elapsed=Math.min(50,now-lastTime)
+   lastTime=now
+   if(!expandedApps&&!reduced.matches&&!document.hidden&&!rail.matches(':hover,:focus-within')&&!document.querySelector('dialog[open]')&&now>pausedUntil&&rail.scrollWidth>rail.clientWidth){
+     offset+=elapsed*.026
+     if(offset>=1){
+       rail.scrollLeft+=Math.floor(offset)
+       offset%=1
+       const step=rail.children[1].offsetLeft-rail.firstChild.offsetLeft
+       if(rail.scrollLeft>=step){
+         const remaining=rail.scrollLeft-step
+         rail.append(rail.firstChild)
+         rail.scrollLeft=remaining
+       }
+       curve()
+     }
+   }
+   requestAnimationFrame(slide)
+ }
+ for(const event of ['touchstart','touchmove','wheel','pointerdown'])rail.addEventListener(event,()=>pausedUntil=performance.now()+5000,{passive:true})
+ requestAnimationFrame(slide)
  function arrange(){
    rail.className=expandedApps?'launch-grid expanded':'launch-grid orbit'
    expand.textContent=expandedApps?'↙':'↗'
@@ -46,9 +76,9 @@ function homeDashboard(tabs,change){
      item.style.transform=expandedApps?'':'translateY('+Math.round(20*distance*distance)+'px) scale('+(1-distance*.22)+')'
    }
  }
- const apps=new Set(['Equipment','Schedule','Pass-down','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
+ const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
  for(const t of apps){
-   if(t==='Home'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
+   if(t==='Home'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
    appButton(rail,t,appNames[t]||t,()=>change(t))
  }
  arrange()
@@ -99,4 +129,129 @@ function homeDashboard(tabs,change){
  const list=panel('Visitors · '+visitors.length,'Visitors')
  for(const v of visitors.slice(-3).reverse())row(list,v.name,'Checked in',v.arrived,'Visitors')
  if(!visitors.length)el(list,'p','No visitors on site')
+}
+async function switchWorkspace(){
+ const picker=el(document.body,'dialog')
+ picker.className='report-editor'
+ picker.onclose=()=>picker.remove()
+ picker.showModal()
+ button(picker,'Close',()=>picker.close())
+ el(picker,'h2','My sites')
+ const status=el(picker,'output','Loading sites…')
+ const account=async body=>{
+   const response=await fetch('/onwatch/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+   if(!response.ok)throw Error('Sign in again to manage sites.')
+   return response.json()
+ }
+ try{
+   const {sites=[]}=await account({op:'list'})
+   status.textContent=sites.length?'':'Sign in to view linked sites.'
+   for(const site of sites){
+     const item=button(picker,site.site+' · '+site.role+(site.id===data.id?' ✓':''),async()=>{
+       if(site.id===data.id){picker.close();return}
+       if(editing&&!confirm('Discard unsaved changes and switch sites?'))return
+       try{
+         for(const b of picker.querySelectorAll('button'))b.disabled=true
+         await account({op:'open',id:site.id})
+         location.assign('/onwatch/')
+       }catch(e){
+         status.textContent=e.message
+         for(const b of picker.querySelectorAll('button'))b.disabled=false
+       }
+     })
+     item.className='choice'
+   }
+ }catch(e){status.textContent=e.message}
+ button(picker,'Add or manage sites',()=>location.assign('/onwatch/sites/'))
+}
+
+function patrolRun(route){
+ const panel=el(document.body,'dialog')
+ panel.className='report-editor'
+ panel.showModal()
+ const key=['ow.patrol',data.id,route.slot,route.id,route.version].join('/')
+ let progress=JSON.parse(localStorage.getItem(key)||'{}')
+ const stop=new AbortController()
+ let camera,busy=false
+ function close(){
+   stop.abort()
+   camera?.getTracks().forEach(track=>track.stop())
+   panel.remove()
+ }
+ panel.onclose=close
+ window.addEventListener('pagehide',close,{signal:stop.signal,once:true})
+ button(panel,'Close',()=>panel.close())
+ el(panel,'h2',route.name)
+ const status=el(panel,'output')
+ const count=el(panel,'p')
+ const video=el(panel,'video')
+ video.style.width='100%';video.muted=true;video.playsInline=true
+ video.hidden=true
+ const search=el(panel,'input')
+ search.type='search';search.placeholder='Find checkpoint or floor'
+ const rows=el(panel,'div')
+ function render(){
+   rows.replaceChildren()
+   count.textContent=Object.values(progress).filter(e=>e.synced).length+' / '+route.points.length+' scanned'
+   route.points.forEach((point,i)=>{
+     const label=[point.name,point.floor,point.note].filter(Boolean).join(' · ')
+     if(!label.toLowerCase().includes(search.value.toLowerCase()))return
+     el(rows,'article',(progress[i]?.synced?'✓ ':progress[i]?'Pending · ':'○ ')+label)
+   })
+ }
+ async function accept(code,nfc=false){
+   if(busy||!code)return
+   const i=route.points.findIndex(point=>(nfc&&point.nfc||point.tag)===code)
+   if(i<0||/^ONWATCH-(UNPAIRED-|\d+-\d+$)/.test(code)||(!nfc&&code.startsWith('UID:'))){
+     status.textContent='No matching checkpoint on this patrol.';return
+   }
+   if(progress[i]?.synced){status.textContent='Already scanned · '+route.points[i].name;return}
+   busy=true
+   try{
+     progress[i]??={id:crypto.randomUUID(),kind:'scans',time:Date.now(),text:route.name+' · '+route.points[i].name}
+     localStorage.setItem(key,JSON.stringify(progress))
+     const response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},body:JSON.stringify({expectedMember:data.id,op:'sync',activity:[progress[i]]})})
+     if(!response.ok)throw Error()
+     const result=await response.json()
+     if(result.id!==data.id)throw Error()
+     progress[i].synced=true
+     localStorage.setItem(key,JSON.stringify(progress))
+     status.textContent='Scanned · '+route.points[i].name
+   }catch{status.textContent='Scan pending. Retry when connected.'}
+   finally{busy=false;render()}
+ }
+ if('BarcodeDetector' in window&&navigator.mediaDevices){
+   button(panel,'Scan QR',async()=>{
+     if(camera)return
+     try{
+       const detector=new BarcodeDetector({formats:['qr_code']})
+       camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
+       if(stop.signal.aborted){close();return}
+       video.hidden=false;video.srcObject=camera;await video.play()
+       while(panel.open){
+         const [match]=await detector.detect(video)
+         if(match&&panel.open)await accept(match.rawValue.trim())
+         await new Promise(resolve=>setTimeout(resolve,650))
+       }
+     }catch{camera?.getTracks().forEach(t=>t.stop());camera=null;status.textContent='Camera unavailable. Check QR support and permissions.'}
+   })
+ }
+ if('NDEFReader' in window)button(panel,'Scan NFC',async()=>{
+   try{
+     const reader=new NDEFReader()
+     reader.onreading=e=>accept('UID:'+e.serialNumber.replaceAll(':','').toUpperCase(),true)
+     await reader.scan({signal:stop.signal})
+     status.textContent='Hold your phone near the tag.'
+   }catch{status.textContent='Check NFC permissions.'}
+ })
+ if(!('BarcodeDetector' in window)&&!('NDEFReader' in window))status.textContent='Use OnWatch Android for camera or NFC scanning on this device.'
+ button(panel,'Retry pending',async()=>{
+   for(const [index,event] of Object.entries(progress))if(!event.synced)await accept(route.points[index].nfc||route.points[index].tag,true)
+ })
+ button(panel,'Start again',()=>{
+   if(busy||Object.values(progress).some(e=>!e.synced)){status.textContent='Sync pending scans first.';return}
+   if(confirm('Start a new patrol? Recorded scans stay in activity.')){progress={};localStorage.removeItem(key);render()}
+ })
+ search.oninput=render
+ render()
 }
