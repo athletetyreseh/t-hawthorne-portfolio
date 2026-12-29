@@ -11,7 +11,7 @@ function appearance(name,on){
 for(const key of ['large','contrast']){
  try{appearance(key,localStorage.getItem('ow.'+key)==='true')}catch{}
 }
-function settings(){
+function settings(section='Account'){
  prefs.replaceChildren()
  const side=el(prefs,'aside'),content=el(prefs,'section')
  el(side,'b','Settings')
@@ -108,7 +108,7 @@ function settings(){
    link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>')
    links.push(link)
  }
- show('Account')
+ show(typeof section==='string'?section:'Account')
  prefs.showModal()
 }
 $('#gear').onclick=settings

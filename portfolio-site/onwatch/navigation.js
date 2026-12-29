@@ -1,0 +1,183 @@
+const siteTools=[
+     ['New hire training','/onwatch/#training-app'],['Access cards','/onwatch/cards/'],
+     ['Officer schedule','/officer-schedule/'],['TH Operations Scheduler','/tools/th-operations-scheduler/','schedule'],
+     ['Guard rotation','/tools/guard-rotation/'],['Legacy shift scheduler','/tools/shift-scheduler/','schedule'],
+     ['Fire drill training','/tools/fire-drill-training/'],['Staff operations','/private/staff/','operations'],
+     ['CityScape 3D','/private/cityscape-3d/']
+  ]
+function availableTools(){
+ return siteTools.filter(([,path,grant])=>!grant||data.rights.includes(grant))
+}
+function openTool(name,path,change){
+ if(name==='New hire training')change('Training')
+ else window.open(path,'_blank','noopener')
+}
+function drawDock(tabs,change){
+ nav.className='dock'
+ const report=tabs.includes('Reports')?'Reports':'My reports'
+ const icons=[
+   ['Home','Home','M3 10 12 2 21 10V22H15V14H9V22H3Z'],
+   ['Patrol','Patrol','M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+   [report,'Report','M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3M8 3V21M12 8H17M12 12H15'],
+   ['More','More','M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z']
+ ]
+ for(const [route,name,path] of icons){
+   const b=button(nav,name,()=>change(route))
+   b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>')
+   if(tab===route||route==='More'&&!['Home',report,'Patrol'].includes(tab))b.setAttribute('aria-current','page')
+   if(route==='Home'&&data.joins?.length)el(b,'sup',data.joins.length)
+ }
+}
+function personRow(parent,name){
+ const item=el(parent,'details')
+ el(item,'summary',name)
+ const duty=data.duty.find(x=>x.name===name)
+ el(item,'p',duty?'Clocked in at '+duty.time:'Off duty')
+ for(const shift of data.tools.shifts||[])if(shift.assigned===name)el(item,'p',shift.id+' · '+shift.details)
+}
+function normalizeQuery(text){
+ return String(text).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim()
+}
+function nearWord(a,b){
+ if(a.length<4||Math.abs(a.length-b.length)>1)return false
+ if(a.length>b.length)return nearWord(b,a)
+ let i=0
+ while(i<a.length&&a[i]===b[i])i++
+ if(a.length!==b.length)return a.slice(i)===b.slice(i+1)
+ return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
+}
+function connectSearch(destinations,change){
+ const field=$('#workspace-query'),results=$('#search-results'),search=$('#workspace-search')
+ search.hidden=false
+ const historyKey='ow.recent.'+data.id
+ const recent=()=>JSON.parse(sessionStorage.getItem(historyKey)||'[]')
+ const index=[]
+ function add(group,icon,title,detail,action,keywords=''){
+   const text=normalizeQuery([title,detail,keywords].join(' '))
+   index.push({group,icon,title,detail,action,text})
+ }
+ function jump(route,text){
+   change(route)
+   if(tab!==route)return
+   const match=[...main.querySelectorAll('article,summary,p,strong')].find(item=>item.textContent.includes(text))
+   if(match){
+     const container=match.closest('details')
+     if(container)container.open=true
+     match.scrollIntoView({block:'center'})
+     match.animate([{background:'#37564d'},{background:'transparent'}],1800)
+   }
+ }
+ const aliases={More:'all apps menu',Patrol:'tour checkpoint QR NFC scan',Patrols:'setup geofence tag floor routes',Shift:'break hours timekeeping',Access:'roles permissions approve guard',Directory:'staff employees people',Schedule:'roster shifts calendar','My sites':'change switch property',Analytics:'coverage heatmap trends',Settings:'preferences', 'Restricted persons':'banned trespass'}
+ for(const t of destinations)add('Apps',t,appNames[t]||t,'',()=>change(t),[t,aliases[t],appKeywords[t]].join(' '))
+ for(const [name,path] of availableTools())add('Site tools','Site tools',name,'More → Site tools',()=>openTool(name,path,change),name==='Access cards'?'badge QR inventory':'')
+ for(const [section,tags] of [['Account','profile shortcuts'],['Workspace','sign out'],['Appearance','contrast large text'],['Access key','personal key']])
+   add('Settings','Settings',section,'Settings → '+section,()=>settings(section),tags)
+ add('Actions','Shift',data.lastClock?.value.startsWith('Clocked in')?'Clock out':'Clock in',data.lastClock?.value||'Off shift',()=>change('Shift'))
+ if(data.staff)add('Actions','Reports','Email recipients','Reports → Priority routing',()=>jump('Reports','Email recipients'))
+ for(const [form,[name,...fields]] of reportSpecs.entries()){
+   if(form===5&&data.site!=='CityScape')continue
+   const template={name,form,fields}
+   const start=values=>reportEditor(null,{template,values})
+   add('Report forms','Create report',name,'Create report',()=>start({}),form===0?'DAR':'')
+   if([0,1,7].includes(form))for(const type of incidentOptions){
+     add('Report forms','Create report',name+' → '+type,'Incident type',()=>start({'Incident type':type}),form===0?'DAR':'')
+   }
+ }
+ for(const t of data.tools.forms||[])if(!t.archived)add('Report forms','Create report',t.id,'Site template',()=>reportEditor(null,{template:{form:12,schema:t.fields,name:t.id},values:{}}))
+ for(const r of data.reports){
+   const body=Object.entries(r).filter(([k,v])=>typeof v==='string'&&!/^(Signature|Initials|Draw |authorId)/.test(k)&&!v.startsWith('ow-file/')).map(([,v])=>v).join(' ')
+   add('Reports','Reports',r.template+' · OW-'+r.id.slice(0,8).toUpperCase(),r.owner+' · '+(r.Description||r.Notes||r['Incident type']||r.state),()=>openSearchReport(r.id),body)
+ }
+ for(const d of Object.values(JSON.parse(localStorage.getItem('ow.drafts.'+data.id)||'{}')))
+   add('Drafts','Reports',d.template,d.Description||'Resume draft',()=>reportEditor(d,null,true),'draft '+(d['Incident type']||''))
+ for(const p of [...data.tools.passdowns].reverse())add('Pass-downs','Pass-down',p.owner,p.text,()=>{
+   change('Pass-down')
+   const note=[...main.querySelectorAll('[data-note]')].find(el=>el.dataset.note===p.id)
+   note?.scrollIntoView({block:'center'})
+ },p.excerpt)
+ for(const name of data.directory)add('People','Directory',name,'Directory',()=>jump('Directory',name))
+ for(const route of data.patrols||[]){
+   add('Patrols','Patrol',route.name,'Patrol',()=>patrolRun(route),'tour')
+   for(const p of route.points)add('Checkpoints','Patrol',p.name,route.name+' · '+(p.floor||''),()=>patrolRun(route,p.name),[p.tag,p.nfc,p.note].join(' '))
+ }
+ for(const [kind,route] of Object.entries({equipment:'Equipment',restricted:'Restricted persons',visitors:'Visitors',notices:'Team',orders:'Post orders',shifts:'Schedule',locations:'Operations',contacts:'Operations',vehicles:'Operations',rules:'Operations'})){
+   for(const r of data.tools[kind]||[]){
+     const title=r.name||r.label||r.id
+     add(appNames[route]||route,route,title,[r.assigned,r.details,r.notes,r.state,r.holder].filter(Boolean).join(' · '),()=>jump(route,title),r.id)
+   }
+ }
+ for(const [,time,who,kind,value] of data.activity)add('Activity','Activity',who,value,()=>jump('Activity',value),kind+' '+new Date(time).toLocaleDateString())
+ function close(){results.hidden=true;field.setAttribute('aria-expanded','false')}
+ function render(){
+   const query=normalizeQuery(field.value)
+   results.replaceChildren()
+   if(!query){
+     if(!recent().length)return close()
+     el(results,'h3','Recent searches')
+     for(const term of recent())button(results,term,()=>{field.value=term;render()})
+     button(results,'Clear',()=>{sessionStorage.removeItem(historyKey);close()})
+   }else{
+     const groups=new Map()
+     for(const entry of index){
+       if(!query.split(' ').every(word=>entry.text.includes(word)||entry.text.split(' ').some(v=>nearWord(word,v))))continue
+       if(!groups.has(entry.group))groups.set(entry.group,[])
+       groups.get(entry.group).push(entry)
+     }
+     for(const [group,items] of groups){
+       el(results,'h3',group+' · '+items.length)
+       const list=el(results,'div')
+       if(group==='Apps')list.className='launch-grid'
+       const page=()=>{
+         for(const item of items.splice(0,6)){
+           const b=appButton(list,item.icon,item.title,()=>{
+             sessionStorage.setItem(historyKey,JSON.stringify([field.value,...recent().filter(t=>t!==field.value)].slice(0,8)))
+             close();item.action()
+           })
+           if(group!=='Apps')b.className='search-record'
+           if(item.detail)el(b.lastChild,'small',item.detail.slice(0,155))
+         }
+         if(items.length){const more=button(list,'Show more',()=>{more.remove();page()})}
+       }
+       page()
+     }
+     if(!groups.size)el(results,'p','No recent matches at '+data.site)
+   const archive=el(results,'details')
+   el(archive,'summary','Search full site history')
+   for(const [kind,label] of Object.entries({activity:'Activity',passdowns:'Pass-downs',visitors:'Visitors',equipmentHistory:'Equipment history'})){
+     let offset=0
+     const section=el(archive,'div')
+     const next=button(section,label,async()=>{
+       next.disabled=true
+       try{
+         const response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},body:JSON.stringify({op:'searchHistory',expectedMember:data.id,kind,query:query.slice(0,120),offset})})
+         if(!response.ok)throw Error()
+         const page=await response.json()
+         for(const row of page.hits){
+           const card=el(section,'article')
+           el(card,'strong',row.title+' · '+new Date(row.stamp).toLocaleString())
+           el(card,'p',row.detail)
+         }
+         offset+=page.hits.length
+         next.textContent=label+(page.more?' · Show more':' · '+offset+' found')
+         section.append(next)
+         next.disabled=!page.more
+       }catch{next.disabled=false;next.textContent=label+' · Retry'}
+     })
+   }
+   }
+   results.hidden=false;field.setAttribute('aria-expanded','true')
+ }
+ field.oninput=render;field.onfocus=render
+ search.onkeydown=e=>{
+   if(e.key==='Escape'){field.focus();close()}
+   if(results.hidden)return
+   const options=[field,...results.querySelectorAll('button')]
+   const position=options.indexOf(e.target)
+   if(['ArrowDown','ArrowUp'].includes(e.key)){
+     e.preventDefault();options[(position+(e.key==='ArrowDown'?1:-1)+options.length)%options.length].focus()
+   }
+   if(e.key==='Enter'&&e.target===field)options[1]?.click()
+ }
+ search.onfocusout=e=>{if(!search.contains(e.relatedTarget))close()}
+ if(!results.hidden)render()
+}

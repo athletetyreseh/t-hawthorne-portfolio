@@ -69,6 +69,20 @@ export async function workspace(db,token,q,control={}){
   need(member)
   if(q.expectedMember&&q.expectedMember!==member.id)fail(409)
   if(q.op==='joinCode'||q.op==='decideJoin')await setup(db)
+  if(q.op==='searchHistory'){
+    check(valid(q.query,120)&&Number.isSafeInteger(q.offset)&&q.offset>=0)
+    const terms=q.query.toLowerCase().trim().split(/\s+/).slice(0,10)
+    // Only shared board and register fields are eligible for historical lookup.
+    const fields={
+      activity:['$[2]','$[4]'], passdowns:['$.owner','$.text'],
+      visitors:['$.name','$.by'], equipmentHistory:['$.label','$.event']
+    }
+    check(Object.hasOwn(fields,q.kind))
+    const projection=fields[q.kind].map(path=>"coalesce(json_extract(body,'"+path+"'),'')")
+    const condition=terms.map(()=>"instr(lower("+projection.join("||' '||")+"),?)>0").join(' AND ')
+    const [page]=await db.batch([sql('SELECT id,stamp,'+projection[0]+' AS title,'+projection[1]+' AS detail FROM ow_records WHERE site=? AND kind=? AND '+condition+' ORDER BY stamp DESC,id LIMIT 21 OFFSET ?',member.site,q.kind,...terms,q.offset)])
+    return {hits:page.results.slice(0,20),more:page.results.length>20}
+  }
   if(q.op==='sync'&&q.since===member.version&&!q.activity?.length&&!q.reports?.length)return {unchanged:true,revision:member.version}
   const {site}=member
   const [version,members,rows]=await db.batch([

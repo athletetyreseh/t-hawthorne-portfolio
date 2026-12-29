@@ -36,7 +36,7 @@ function homeDashboard(tabs,change){
  head.className='card-title'
  el(head,'h2','Apps')
  button(head,'＋ Create report',()=>change('Create report')).className='new-report'
- const expand=button(head,'',()=>{expandedApps=!expandedApps;arrange()})
+ const expand=button(head,'',()=>change('More'))
  expand.setAttribute('aria-label','Expand or collapse apps')
  const rail=el(launch,'div')
  let lastTime=0,offset=0,pausedUntil=0
@@ -78,7 +78,7 @@ function homeDashboard(tabs,change){
  }
  const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
  for(const t of apps){
-   if(t==='Home'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
+   if(t==='Home'||t==='More'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
    appButton(rail,t,appNames[t]||t,()=>change(t))
  }
  arrange()
@@ -89,7 +89,8 @@ function homeDashboard(tabs,change){
  metrics.className='metrics'
  const today=data.today||{}
  for(const [title,value,target] of [['Scans',today.scans,'Activity'],['Reports',today.reports,tabs.includes('Reports')?'Reports':'My reports'],['Time entries',today.hours,'Activity'],['On duty',data.duty.length,'Activity']]){
-   const card=appButton(metrics,target,title,()=>change(target))
+   const art={'Scans':'Checkpoint history','Time entries':'Shift','On duty':'Directory'}
+   const card=appButton(metrics,art[title]||target,title,()=>change(target))
    el(card,'strong',value??'–')
  }
  metrics.setAttribute('aria-label','Today in Phoenix')
@@ -165,7 +166,7 @@ async function switchWorkspace(){
  button(picker,'Add or manage sites',()=>location.assign('/onwatch/sites/'))
 }
 
-function patrolRun(route){
+function patrolRun(route,pointName=""){
  const panel=el(document.body,'dialog')
  panel.className='report-editor'
  panel.showModal()
@@ -188,7 +189,7 @@ function patrolRun(route){
  video.style.width='100%';video.muted=true;video.playsInline=true
  video.hidden=true
  const search=el(panel,'input')
- search.type='search';search.placeholder='Find checkpoint or floor'
+ search.value=pointName;search.type="search";search.placeholder='Find checkpoint or floor'
  const rows=el(panel,'div')
  function render(){
    rows.replaceChildren()

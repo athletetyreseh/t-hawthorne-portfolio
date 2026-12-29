@@ -71,3 +71,31 @@ body.ready .shift-action {display:grid;gap:2px;text-align:left;min-width:158px;p
 .shift-action.off {background:#212121;color:#ddd}
 .report-editor label[hidden] {display:none}
 @media(max-width:550px){body.ready .shift-action{min-width:110px;padding:8px 12px}body.ready header h1{max-width:38%;overflow-wrap:anywhere}}
+body.ready {display:block;padding-bottom:190px}
+body.ready nav.dock {display:flex;position:fixed;inset:auto 0 0;justify-content:center;background:#050505;border-top:1px solid #222;z-index:6;padding:5px 0 calc(5px + env(safe-area-inset-bottom));gap:0}
+body.ready nav.dock button {display:flex;flex-direction:column;gap:4px;width:min(24vw,200px);padding:5px 0;background:none;color:#aaa;font-size:13px;position:relative}
+nav.dock svg {width:24px;height:24px;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;fill:none}
+body.ready nav.dock button[aria-current] {color:white}
+.dock sup {position:absolute;top:0;left:57%;background:white;color:black;border-radius:50%;min-width:17px}
+body.ready #workspace-search {bottom:calc(68px + env(safe-area-inset-bottom));padding-bottom:10px}
+#workspace-search #search-results {max-height:min(56dvh,560px)}
+body.ready .all-apps {grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:22px 12px;margin-bottom:26px}
+.all-apps .launch-icon {width:84px;height:84px}
+.all-apps button {background:transparent}
+.all-apps button:hover {background:#191919}
+html {scroll-padding-bottom:175px}
+@media(max-width:520px){body.ready .all-apps{grid-template-columns:repeat(3,1fr);gap:12px 3px}.all-apps .launch-icon{width:64px;height:64px}.all-apps button{font-size:12px}}
+@media print{body.ready nav.dock,body.ready #workspace-search{display:none}}
+@media(min-width:960px) and (min-height:760px){
+ body.ready.dashboard {padding-top:20px;padding-bottom:155px}
+ .dashboard header {margin-bottom:6px;padding-bottom:4px}
+ .dashboard .home-launch {margin-bottom:10px}
+ .dashboard .home-launch .orbit {padding-top:0;padding-bottom:22px}
+ .dashboard .home-launch .launch-icon {width:clamp(68px,10vh,98px)}
+ .dashboard .metrics button {padding:10px 16px}
+ .dashboard .boards {grid-template-columns:1.45fr 1fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));height:max(245px,calc(100dvh - 557px))}
+ .dashboard .boards section {max-height:none;min-height:0;padding-top:3px}
+ .dashboard .boards section:nth-child(2) {grid-row:span 2}
+ .dashboard .boards section:last-child {grid-column:auto}
+ .dashboard .boards .card-title {top:-3px}
+}

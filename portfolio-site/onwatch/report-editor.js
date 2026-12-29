@@ -290,7 +290,7 @@ const incidentOptions=[
   "HOUSEKEEPING \u00b7 77",
   "CityScape Dispatch Report \u00b7 N/A"
 ]
-function reportEditor(source){
+function reportEditor(source,selection,resume=false){
  const dialog=el(document.body,'dialog')
  dialog.className='report-editor'
  dialog.setAttribute('aria-label','Create report')
@@ -309,6 +309,7 @@ function reportEditor(source){
    const form=el(dialog,'form')
    const controls=[],files=new Map()
    const status=el(dialog,'output')
+   const attachmentKey=key+'.'+report.id
    function field(label,type,required,name,ifYes){
      const parent=el(form,'label',label+(required?' *':''))
      const previous=controls.at(-1)
@@ -343,9 +344,13 @@ function reportEditor(source){
      }
      const control=el(parent,type==='Notes'?'textarea':type==='Yes or no'||type==='Priority'?'select':'input')
      item.control=control
+     if(type==='Notes')dictate(parent,control)
      if(type==='Photo'||type==='Files'){
        control.type='file';control.multiple=type==='Files'
        if(type==='Photo')control.accept='image/*'
+       const clear=button(parent,'Remove files',()=>{control.value='';clear.hidden=true})
+       clear.hidden=true
+       control.onchange=()=>clear.hidden=!control.files.length
        item.value=()=>control.files.length?'attached':''
        item.file=true
        return
@@ -378,6 +383,7 @@ function reportEditor(source){
    form.onchange=refresh;form.onsubmit=e=>e.preventDefault();refresh()
    function collect(validate){
      files.clear()
+     for(const old of report.evidence||[])delete report[old.field]
      report.evidence=[]
      for(const c of controls){
        if(!c.enabled()){delete report[c.name];continue}
@@ -385,7 +391,7 @@ function reportEditor(source){
        if(validate&&c.required&&!value){c.parent.scrollIntoView();c.control?.focus();throw Error('Complete '+c.name)}
        if(!c.file){report[c.name]=value;continue}
        for(const file of c.control.files){
-         if(validate&&(!file.size||file.size>8388608))throw Error('Choose files up to 8 MiB each.')
+         if(!file.size||file.size>8388608)throw Error('Choose files up to 8 MiB each.')
          const field=c.name==='Attachments'?'Additional file '+(files.size+1):c.name
          const id=crypto.randomUUID()
          files.set(id,file)
@@ -395,14 +401,17 @@ function reportEditor(source){
      }
      if(validate&&t.form===6&&!data.reports.some(r=>r.form!==6&&'OW-'+r.id.slice(0,8).toUpperCase()===report['Original report number'].toUpperCase()))throw Error('Enter an existing OW report number.')
    }
-   const save=button(dialog,'Save draft',()=>{
+   const save=button(dialog,'Save draft',async()=>{
      try{
        collect(false)
-       if(files.size&&!confirm('Reattach files when you resume this draft. Save the form and drawings?'))return
+       const groups=controls.filter(c=>c.file&&c.enabled()&&c.control.files.length).map(c=>[c.name,Array.from(c.control.files)])
+       if(groups.length||report.hasFiles)await draftFiles('put',attachmentKey,groups)
+       report.hasFiles=!!groups.length
        const draft={...report,evidence:[]}
        for(const f of report.evidence)delete draft[f.field]
        localStorage.setItem(key,JSON.stringify({...drafts(),[draft.id]:draft}))
        dialog.close()
+       if(tab==='Reports'||tab==='My reports'||tab==='Home')draw()
      }catch(e){status.textContent=e.message}
    })
    const cancel=button(dialog,'Cancel',()=>dialog.close())
@@ -412,6 +421,7 @@ function reportEditor(source){
        if(!frozen){
          collect(true)
          if(!confirm(report.template+'\n\n'+controls.filter(c=>c.enabled()&&c.value()).map(c=>c.name+' · '+(c.control?c.value():'Signed')).join('\n')+'\n\nSubmit report?'))return
+         delete report.hasFiles
          report.submitted=report.updated=Date.now()
          frozen=true;save.disabled=true;form.inert=true
        }
@@ -424,17 +434,33 @@ function reportEditor(source){
          const upload=await fetch('/onwatch/evidence?report='+report.id+'&file='+id,{method:'PUT',headers,body:file})
          if(!upload.ok)throw Error('Report filed. Retry to finish uploading '+file.name)
        }
+       draftFiles('delete',attachmentKey).catch(()=>{})
        const remaining=drafts();delete remaining[report.id];localStorage.setItem(key,JSON.stringify(remaining))
        dialog.close();tab=data.rights.includes('reports')?'Reports':'My reports';editing=false;await api()
      }catch(e){status.textContent=e.message;if(frozen)submit.textContent='Retry'}
      finally{submit.disabled=cancel.disabled=false}
    })
+   if(saved&&report.hasFiles){
+     form.inert=true;save.disabled=submit.disabled=true
+     draftFiles('get',attachmentKey).then(groups=>{
+       if(!groups?.length)throw Error('Missing files')
+       for(const [name,items] of groups){
+         const field=controls.find(c=>c.name===name).control
+         const transfer=new DataTransfer()
+         for(const file of items)transfer.items.add(file)
+         field.files=transfer.files
+         field.onchange()
+       }
+       form.inert=false;save.disabled=submit.disabled=false
+     }).catch(()=>status.textContent='Could not restore the saved attachments on this browser.')
+   }
    submit.className='primary'
    dialog.oncancel=e=>{if(submit.disabled)e.preventDefault()}
    dialog.scrollTop=0
  }
  const matching=r=>templates.find(t=>t.form===Number(r.form)&&(t.form!==12||t.name===r.template))
- if(source&&matching(source)){begin(matching(source),source);return}
+ if(selection){begin(selection.template,selection.values);return}
+ if(source&&matching(source)){begin(matching(source),source,resume);return}
  button(dialog,'Close',()=>dialog.close())
  el(dialog,'h2','Create report')
  for(const draft of Object.values(drafts()))if(matching(draft))button(dialog,'Resume · '+draft.template,()=>begin(matching(draft),draft,true))
@@ -451,4 +477,49 @@ function reportEditor(source){
    }
  }
  query.oninput=filter;filter();query.focus()
+}
+
+async function draftFiles(action,key,value){
+ const db=await new Promise((resolve,reject)=>{
+   const request=indexedDB.open('onwatch-report-files',1)
+   request.onupgradeneeded=()=>request.result.createObjectStore('files')
+   request.onerror=()=>reject(request.error)
+   request.onsuccess=()=>resolve(request.result)
+ })
+ try{
+   return await new Promise((resolve,reject)=>{
+     const tx=db.transaction('files',action==='get'?'readonly':'readwrite')
+     const store=tx.objectStore('files')
+     const request=action==='put'?store.put(value,key):store[action](key)
+     tx.oncomplete=()=>resolve(request.result)
+     tx.onabort=()=>reject(tx.error)
+   })
+ }finally{db.close()}
+}
+function dictate(parent,control){
+ const Engine=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!Engine)return
+ const speech=new Engine()
+ speech.continuous=true
+ speech.interimResults=false
+ let active=false,start,end
+ const microphone=button(parent,'Dictate',()=>{
+   if(active){speech.stop();return}
+   start=control.selectionStart
+   end=control.selectionEnd
+   speech.start()
+   active=true
+   microphone.textContent='Stop dictation'
+ })
+ speech.onresult=e=>{
+   for(let i=e.resultIndex;i<e.results.length;i++){
+     if(!e.results[i].isFinal)continue
+     const prefix=start&&/\S/.test(control.value[start-1])?' ':''
+     control.setRangeText(prefix+e.results[i][0].transcript.trim(),start,end,'end')
+     start=end=control.selectionEnd
+   }
+ }
+ speech.onend=()=>{active=false;microphone.textContent='Dictate'}
+ speech.onerror=()=>{el(parent,'small','Dictation unavailable. Check microphone access.')}
+ parent.closest('dialog').addEventListener('close',()=>speech.abort(),{once:true})
 }

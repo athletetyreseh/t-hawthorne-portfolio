@@ -47,13 +47,14 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=2">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=3">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=remember2"></script>
-<script src="/onwatch/report-editor.js"></script>
-<script src="/onwatch/home.js?v=2"></script>
+<script defer src="/onwatch/settings.js?v=3"></script>
+<script src="/onwatch/report-editor.js?v=3"></script>
+<script src="/onwatch/navigation.js"></script>
+<script src="/onwatch/home.js?v=3"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -574,6 +575,7 @@ function registers(){
  }
 }
 const appArt={
+ Shift:13,Directory:7,'Checkpoint history':14,'Post orders':12,'Configure site':19,'Reference catalogue':21,
  Patrol:3,'Create report':4,'Site tools':18,Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
  LifeOps:5, Activity:6, Team:7, Visitors:8, Certifications:9, Training:10,
  'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
@@ -595,56 +597,12 @@ function appButton(parent,destination,label,activate){
  return control
 }
 let openSearchReport=null
-function connectSearch(destinations,change){
- const search=$('#workspace-search'),field=$('#workspace-query'),results=$('#search-results')
- search.hidden=false
- function close(){
-   results.hidden=true
-   field.setAttribute('aria-expanded','false')
- }
- function render(){
-   const query=field.value.trim().toLowerCase()
-   results.replaceChildren()
-   if(!query){close();return}
-   const terms=query.split(/\s+/)
-   const matches=value=>terms.every(term=>value.toLowerCase().includes(term))
-   const choose=fn=>()=>{close();fn()}
-   const apps=destinations.filter(t=>matches([t,appNames[t],appKeywords[t]].filter(Boolean).join(' ')))
-   if(apps.length){
-     el(results,'h3','Apps')
-     const grid=el(results,'div');grid.className='launch-grid'
-     for(const t of apps)appButton(grid,t,appNames[t]||t,choose(()=>change(t)))
-   }
-   const reports=data.reports.filter(r=>matches(r.template+' '+r.owner+' OW-'+r.id.slice(0,8)+' '+Object.entries(r).filter(([k,v])=>k!=='evidence'&&typeof v==='string').map(([,v])=>v).join(' '))).slice(0,12)
-   if(reports.length){
-     el(results,'h3','Reports')
-     for(const report of reports){
-       const b=appButton(results,'Reports',report.template,choose(()=>openSearchReport(report.id)))
-       b.className='search-record'
-       el(b.lastChild,'small',report.owner+' · OW-'+report.id.slice(0,8).toUpperCase())
-     }
-   }
-   if(!results.children.length)el(results,'p','No matches in '+data.site+'.')
-   results.hidden=false
-   field.setAttribute('aria-expanded','true')
- }
- field.oninput=render
- field.onfocus=render
- search.onkeydown=e=>{
-   if(e.key==='Escape'){close();field.focus();close()}
-   if(e.key==='ArrowDown'&&e.target===field&&!results.hidden){
-     e.preventDefault();results.querySelector('button')?.focus()
-   }
- }
- search.onfocusout=e=>{if(!search.contains(e.relatedTarget))close()}
- if(!results.hidden)render()
-}
 function draw(){
  document.querySelector('.paper')?.remove()
  const previousOffsets=Array.from(main.querySelectorAll('.orbit,.boards section'),node=>[node.scrollLeft,node.scrollTop])
  main.replaceChildren();nav.replaceChildren()
  let can=r=>data.rights.includes(r)
- let tabs=['Home','Activity','Create report','Patrol','Site tools',can('reports')?'Reports':'My reports']
+ let tabs=['Home','More','Shift','Directory','Post orders','Checkpoint history','Activity','Create report','Patrol','Site tools',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
  tabs.push('Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
  if(data.credentials)tabs.push('Certifications')
@@ -652,12 +610,13 @@ function draw(){
  if(can('patrol'))tabs.push('Patrols')
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
- if(data.staff)tabs.push('Access')
+ if(data.staff)tabs.push('Access','Reference catalogue')
+ if(can('operations'))tabs.push('Configure site')
  if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
    const destination=can('reports')?'Reports':'My reports'
-   if(tab!==destination)change(destination)
+   if(tab===destination){const filter=main.querySelector('[data-report-filter]');if(filter){filter.value='';filter.oninput()}}else change(destination)
    if(tab!==destination)return
    const details=[...main.querySelectorAll('[data-report-id]')].find(item=>item.dataset.reportId===id)
    if(details){details.open=true;details.scrollIntoView({block:'nearest'});details.querySelector('summary').focus({preventScroll:true})}
@@ -679,6 +638,7 @@ function draw(){
    }
    if(t!==tab){tab=t;editing=false;draw()}
  }
+ drawDock(tabs,change)
  connectSearch([...new Set([...tabs,...boardTabs,'Settings','My sites'])],change)
  homeHeader(change)
  document.body.classList.toggle('dashboard',tab==='Home')
@@ -689,8 +649,26 @@ function draw(){
    })
    return
  }
- for(let t of tabs)appButton(nav,t,t==='Activity'?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):t,()=>change(t)).className=(t===tab||t==='Activity'&&board)?'active':''
- button(nav,'Refresh',()=>{if(tab!=='Patrols'||!editing||confirm('Discard unsaved patrol changes and refresh?'))api()});el(main,'h2',board?'Message board'+(data.joins?.length?'  ● '+data.joins.length:''):tab)
+ el(main,'h2',board?'Message board':appNames[tab]||tab)
+ if(tab==='More'){
+   const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
+   for(const t of [...new Set([...tabs,...boardTabs,'My sites','Settings'])]){
+     if(t!=='More'&&t!=='Home')appButton(grid,t,appNames[t]||t,()=>change(t))
+   }
+   button(main,'Refresh',()=>api())
+   return
+ }
+ if(tab==='Shift'||tab==='Checkpoint history'){
+   if(tab==='Shift'){
+     el(main,'p',data.lastClock?.value||'Off shift')
+     button(main,data.lastClock?.value.startsWith('Clocked in')?'Clock out':'Clock in',()=>$('.shift-action').click())
+   }
+   for(const [,stamp,who,kind,value] of data.activity){
+     if(kind===(tab==='Shift'?'hours':'scans'))el(main,'article',who+' · '+new Date(stamp).toLocaleString()+' · '+value)
+   }
+ }
+ if(tab==='Directory')for(const name of data.directory)personRow(main,name)
+ if(tab==='Reference catalogue')for(const category of incidentOptions)el(main,'article',category)
  if(board){
    const bar=el(main,'div');bar.className='row'
    for(const t of boardTabs){
@@ -726,13 +704,7 @@ function draw(){
    }
  }
  if(tab==='Site tools'){
-   for(const [name,path,grant] of [
-     ['New hire training','/onwatch/#training-app'],['Access cards','/onwatch/cards/'],
-     ['Officer schedule','/officer-schedule/'],['TH Operations Scheduler','/tools/th-operations-scheduler/','schedule'],
-     ['Guard rotation','/tools/guard-rotation/'],['Legacy shift scheduler','/tools/shift-scheduler/','schedule'],
-     ['Fire drill training','/tools/fire-drill-training/'],['Staff operations','/private/staff/','operations'],
-     ['CityScape 3D','/private/cityscape-3d/']
-   ])if(!grant||can(grant))button(main,name,()=>name==='New hire training'?change('Training'):window.open(path,'_blank','noopener'))
+   for(const [name,path] of availableTools())appButton(main,'Site tools',name,()=>openTool(name,path,change)).className='search-record'
  }
  if(tab==='Training')trainingView()
  if(data.profile)registers()
@@ -763,9 +735,22 @@ function draw(){
  if(tab==='Pass-down'){
     const compose=el(main,'textarea');compose.placeholder='Add a shift note';compose.setAttribute('aria-label','New pass-down');compose.maxLength=500
     const id=crypto.randomUUID()
-    button(main,'Post to site team',()=>{if(compose.value.trim())api({op:'postNote',id,text:compose.value.trim()})}).className='primary'
+    const preview=el(main,'blockquote')
+    preview.hidden=true
+    let reply=null,bold=[]
+    compose.oninput=()=>{bold=[]}
+    button(main,'Bold selection',()=>{
+      const start=compose.selectionStart,end=compose.selectionEnd
+      if(start===end)return
+      bold=[start,end]
+      compose.focus()
+      compose.setSelectionRange(start,end)
+    })
+    button(main,'Post to site team',()=>{
+      if(compose.value.trim())api({op:'postNote',id,text:compose.value,bold:JSON.stringify(bold),author:reply?.owner,excerpt:reply?.text})
+    }).className='primary'
     for(const post of [...data.tools.passdowns].reverse()){
-       const panel=el(main,'article')
+       const panel=el(main,'article');panel.dataset.note=post.id
        el(panel,'strong',post.owner+' · '+new Date(post.stamp).toLocaleString())
        if(post.excerpt)el(panel,'blockquote',post.author+' · '+post.excerpt)
        let text=el(panel,'p');text.style.whiteSpace='pre-wrap'
@@ -775,6 +760,12 @@ function draw(){
           el(text,'strong',post.text.slice(spans[i],spans[i+1]));at=spans[i+1]
        }
        text.append(post.text.slice(at))
+       button(panel,'Reply',()=>{
+         reply=post;preview.hidden=false;preview.textContent=post.owner+' · '+post.text.slice(0,200)
+         button(preview,'Cancel',()=>{reply=null;preview.hidden=true})
+         compose.focus()
+       })
+       if(post.mine)button(panel,'Delete',()=>{if(confirm('Delete your shift note?'))api({op:'removeNote',id:post.id})})
        button(panel,(post.liked?'Unlike':'Like')+' · '+post.likeCount,()=>api({op:'likeNote',id:post.id,liked:!post.liked}))
     }
  }
@@ -797,6 +788,20 @@ function draw(){
  }
  if(tab.endsWith('reports')||tab==='Reports'){
  button(main,'＋ Create report',()=>reportEditor()).className='primary'
+ for(const draft of Object.values(JSON.parse(localStorage.getItem('ow.drafts.'+data.id)||'{}'))){
+   const item=el(main,'article')
+   el(item,'strong',draft.template+' · Draft')
+   button(item,'Resume',()=>reportEditor(draft,null,true))
+   button(item,'Delete',async()=>{
+     if(!confirm('Delete this local draft?'))return
+     const key='ow.drafts.'+data.id
+     const list=JSON.parse(localStorage.getItem(key)||'{}')
+     delete list[draft.id]
+     localStorage.setItem(key,JSON.stringify(list))
+     item.remove()
+     await draftFiles('delete',key+'.'+draft.id)
+   })
+ }
  const levels=['Routine','Important','Urgent']
  if(data.role==='Site manager'){
    const panel=el(main,'details');el(panel,'summary','Email recipients')
@@ -850,7 +855,7 @@ function draw(){
  if(can('review')&&evidence.some(f=>!f.size))el(a,'p','Approval is available after all attachments arrive. Close this report and refresh to check.')
  if(can('review')){let s=input(a,'Review status',['New','Verification','Job pending','Approved','Archived'],r.state);if(evidence.some(f=>!f.size))s.querySelectorAll('option').forEach(o=>o.disabled=o.value==='Approved');button(a,'Save',()=>api({op:'review',id:r.id,state:s.value,previous:r.state}))}
  }}
- q.oninput=show;show()
+ q.dataset.reportFilter=true;q.oninput=show;show()
  }
  if(tab==='Analytics'&&can('reports'))pivot()
  else if(tab==='Analytics'){
@@ -872,12 +877,12 @@ function draw(){
    for(const route of data.patrols||[])appButton(main,'Patrol',route.name+' · '+route.points.length+' checkpoints',()=>patrolRun(route)).className='search-record'
  }
  if(tab==='Patrols')patrolWorkspace()
- if(tab==='Operations'||tab==='Team'){
- let types=tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
+ if(['Operations','Team','Post orders','Configure site'].includes(tab)){
+ let types=tab==='Post orders'?{operations:['orders']}:tab==='Configure site'?{operations:['locations','rules','contacts','vehicles']}:tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
  for(let [right,names] of Object.entries(types))for(let k of names){
  if(!can(right)&&!data.tools[k])continue
  let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)
- if(k==='notices')a.open=true
+ if(k==='notices'||tab==='Post orders')a.open=true
  if(can(right)&&k!=='checkpoints'){let name=input(a,'Reference'),assigned=input(a,'Assigned to'),details=input(a,'Details')
  button(a,'Save',()=>api({op:'save',kind:k,item:{id:name.value,name:name.value,assigned:assigned.value,details:details.value,state:'Active'}}))}
  for(let t of [...(data.tools[k]||[])].reverse()){

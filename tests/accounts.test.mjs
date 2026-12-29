@@ -66,3 +66,15 @@ test('Verified owner adds both original sites without duplicating the existing m
  assert.equal(sites[0].id,before.id)
  assert.equal((await api({op:'create',site:'CityScape'})).status,409)
 })
+test('History search limits results to the signed-in site and shared fields',async()=>{
+ const db=localDB()
+ const {key}=await bootstrap(db,'Block 23','Lead')
+ const other=(await bootstrap(db,'CityScape','Other')).key
+ const guard=(await workspace(db,key,{op:'invite',role:'Guard',name:'Patrol'})).key
+ await workspace(db,key,{op:'postNote',text:'West garage lighting',id:crypto.randomUUID()})
+ const search={op:'searchHistory',kind:'passdowns',query:'lighting garage',offset:0}
+ assert.equal((await workspace(db,guard,search)).hits.length,1)
+ assert.equal((await workspace(db,other,search)).hits.length,0)
+ await assert.rejects(workspace(db,guard,{...search,kind:'report'}),{status:400})
+ await assert.rejects(workspace(db,guard,{...search,expectedMember:'other'}),{status:409})
+})
