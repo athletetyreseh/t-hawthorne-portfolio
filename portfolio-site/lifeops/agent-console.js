@@ -22,7 +22,7 @@ async function call(path, method = "GET", data, key, token) {
   });
   if (
     r.status === 401 &&
-    !["join", "exchange", "capabilities"].includes(path)
+    !["join", "exchange", "capabilities", "start"].includes(path)
   ) {
     location.reload();
     return;
@@ -38,36 +38,17 @@ async function call(path, method = "GET", data, key, token) {
   return result;
 }
 async function openConsole() {
-  const me = await call("capabilities");
-  by("login").closest("main").hidden = true;
+  const start = await call("start");
+  const me = start.capabilities;
+  by("entry").hidden = true;
   by("console").hidden = false;
-  by("status").textContent = me.actor + " · " + me.scopes.join(", ");
+  by("status").textContent = [
+    me.site || "Private LifeOps",
+    me.actor,
+    me.scopes.join(", "),
+  ].join(" · ");
   by("key").value = crypto.randomUUID();
-  const [workspaces, queue, context] = await Promise.all([
-    call("workspaces"),
-    call("queue?view=unresolved"),
-    call("onwatch/context")
-      .then(({ site, revision, rights, role }) => ({
-        site,
-        revision,
-        rights,
-        role,
-      }))
-      .catch((e) => ({ error: e.message })),
-  ]);
-  print({
-    capabilities: me,
-    context,
-    workspaces: workspaces.items,
-    queue,
-    onwatch: [
-      "GET onwatch/capabilities",
-      "GET onwatch/context",
-      "GET onwatch/query?path=tools.equipment",
-      "POST onwatch/preview",
-      "POST onwatch/execute",
-    ],
-  });
+  print(start);
 }
 for (const b of document.querySelectorAll("[data-key]"))
   b.onclick = () => {
@@ -94,24 +75,10 @@ by("login").onsubmit = async (e) => {
   }
 };
 for (const path of [
+  "start",
   "briefings?view=daily",
-  "briefings?view=weekly",
-  "queue?view=overdue",
-  "queue?view=missing",
   "changes",
   "records",
-  "categories",
-  "types",
-  "people",
-  "organizations",
-  "workspaces",
-  "handoffs",
-  "proposals",
-  "attachments",
-  "settings",
-  "alerts",
-  "history",
-  "health",
   "onwatch/capabilities",
   "onwatch/context",
 ]) {
@@ -145,6 +112,10 @@ by("logout").onclick = async () => {
   location.reload();
 };
 openConsole().catch((e) => {
+  if (by("console").hidden) {
+    by("entry").hidden = false;
+    by("pin").focus();
+  } else print({ error: e.message });
   if (e.status !== 401) by("message").textContent = e.message;
 });
 by("individual").onsubmit = async (e) => {

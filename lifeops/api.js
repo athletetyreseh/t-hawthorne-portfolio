@@ -599,7 +599,7 @@ async function handle(c) {
         defaults,
         push: env.PUSH_PUBLIC,
         employee: env.EMPLOYEE_APPROVED === "yes",
-        email: !!env.EMAIL_ENABLED,
+        email: env.EMAIL_ENABLED === "yes",
       };
     if (kind === "access-code") {
       admin();
@@ -1189,6 +1189,67 @@ async function handle(c) {
     return mcp(body, api, req);
   }
   const route = path.slice(7);
+  if (consoleMode && route === "start") {
+    check(req.method === "GET", 405);
+    allow("read");
+    await audit("start");
+    const rows = (
+      await select(
+        db,
+        "SELECT * FROM items WHERE " +
+          visible +
+          " AND kind IN ('workspaces','settings','categories','records','handoffs')",
+        ...args,
+      )
+    ).map(unpack);
+    const pending = review(rows, "unresolved");
+    const summary = (r) => ({
+      id: r.id,
+      version: r.version,
+      space: r.space,
+      title: r.data.title,
+      days: r.days,
+      nextAction: r.data.nextAction,
+    });
+    let context = null;
+    if (joined) {
+      const gate = await one(
+        db,
+        "SELECT scopes FROM credentials WHERE kind='gate' AND id=? AND revoked=0",
+        me.id.split(":")[1],
+      );
+      if (gate?.scopes?.length === 64) {
+        context = await one(
+          env.SCHEDULER_DB,
+          "SELECT m.site,m.role,m.rights,v.version AS revision FROM ow_members m JOIN ow_versions v ON m.site=v.site WHERE m.digest=? AND m.enabled=1 AND m.role!='Site manager'",
+          gate.scopes,
+        );
+        if (context) context.rights = JSON.parse(context.rights);
+      }
+    }
+    return respond({
+      capabilities: { actor: me.id, scopes: rights, site: site?.site, paths },
+      context,
+      workspaces: rows.filter((r) => r.kind === "workspaces").map(summary),
+      queue: {
+        total: pending.length,
+        items: pending.slice(0, 12).map(summary),
+        handoffs: rows
+          .filter((r) => r.kind === "handoffs" && active(r.data))
+          .slice(0, 10)
+          .map(summary),
+      },
+      onwatch: context
+        ? [
+            "GET onwatch/capabilities",
+            "GET onwatch/context",
+            "GET onwatch/query?path=tools.equipment",
+            "POST onwatch/preview",
+            "POST onwatch/execute",
+          ]
+        : [],
+    });
+  }
   if (consoleMode && route.startsWith("onwatch/")) {
     const op = route.slice(8);
     check(
