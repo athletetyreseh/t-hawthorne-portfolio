@@ -17,12 +17,12 @@ export async function sendNotice(env,db,site,report,brand,item,recipients){
     attachments.push({filename,content:await reportPDF(db,site,report,{...brand,position:report.filedPosition},item.stamp)})
   }
   const intro=attachments.length?'Please find the attached report for '+brand.label+'.':'A new report is available in OnWatch for '+brand.label+'.'
-  const text=['Good day,',intro,'Best regards,','The '+company+' team',brand.address,'https://t-hawthorne.com/onwatch/'].filter(Boolean).join('\n\n')
+  const text=['Good day,',intro,'Best regards,','The '+company+' team',brand.address,'https://onwatchops.com/onwatch/'].filter(Boolean).join('\n\n')
   const html='<div style="max-width:620px;margin:auto;background:#fafafa;color:#151515;padding:28px;font:15px/1.6 Arial,sans-serif">'+
     (brand.logo&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(brand.logo)?'<img width="142" alt="" src="'+brand.logo+'">':'')+
     '<h3>'+escape(company)+'</h3><p>Good day,</p><p>'+escape(intro)+'</p><p>Best regards,</p><strong>The '+escape(company)+' team</strong><br>'+escape(brand.address)+
-    '<p><a href="https://t-hawthorne.com/onwatch/">Open OnWatch</a></p></div>'
-  const from=env.ONWATCH_EMAIL_FROM||'Automatic Alert <no-reply@t-hawthorne.com>'
+    '<p><a href="https://onwatchops.com/onwatch/">Open OnWatch</a></p></div>'
+  const from=env.ONWATCH_EMAIL_FROM||'Automatic Alert <no-reply@onwatchops.com>'
   const response=await fetch('https://api.resend.com/emails',{
     method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'onwatch-'+(item.pilot?'test-':'level5-')+report.id},
     body:JSON.stringify({from,to:recipients,subject,text,html,...(attachments.length?{attachments}:{})}),
