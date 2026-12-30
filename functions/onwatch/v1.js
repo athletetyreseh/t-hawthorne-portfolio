@@ -18,14 +18,14 @@ export async function onRequestPost({env,request,waitUntil}){
     const key=bearer.slice(7)
     const deviceDigest=device?.digest||await memberDigest(db,key)
     const profileAccount=device?await profileSession(request,db):key.startsWith('owm_')
-    const result=await workspace(db,device?.digest||key,payload,{deviceDigest,profileAccount})
+    const result=await workspace(db,device?.digest||key,payload,{deviceDigest,profileAccount,mailOwner:env.ONWATCH_OWNER_TEST==='yes'?env.OWNER_EMAIL:null})
     if(env.LIFE&&['credential','access'].includes(payload.op)){
       try{
         const site=await provision(env.LIFE,result.site)
         if(site.enabled)await syncCertifications(env,result.site,site.id,db)
       }catch{result.certificationSyncPending=true}
     }
-    if(env.ONWATCH_EMAIL_FROM&&env.RESEND_API_KEY&&waitUntil&&(!payload.op||payload.op==='sync')){
+    if((env.ONWATCH_OWNER_TEST==='yes'||env.ONWATCH_EMAIL_FROM&&env.RESEND_API_KEY)&&waitUntil&&(!payload.op||payload.op==='sync')){
       const send=async()=>{
         if(result.id&&result.site)return deliverReportAlerts(env,db,result.site,result.id)
         // Unchanged polls omit membership metadata, so resolve it on authenticated retries.

@@ -857,7 +857,8 @@ function draw(){
  }
  const levels=['Routine','Important','Urgent']
  if(data.role==='Site manager'){
-   const panel=el(main,'details');el(panel,'summary','Email recipients')
+   if(data.mailPilot)el(main,'p','Test mode · Report PDFs go only to the verified owner. Client delivery is paused.')
+   const panel=el(main,'details');el(panel,'summary',data.mailPilot?'Saved recipients · paused':'Email recipients')
    el(panel,'small','Recipients by priority for '+data.site+'. Level 5 report alerts use the Urgent list.')
    const boxes=levels.map(level=>input(panel,level,null,data.routing?.[level]||''))
    for(let box of boxes){box.type='email';box.multiple=true;box.placeholder='Separate addresses with commas'}
@@ -871,7 +872,7 @@ function draw(){
  if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
  let a=el(list,'details');a.dataset.reportId=r.id;el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
  el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
- if(r.reportEmail)el(a,'p','Level 5 email · '+r.reportEmail)
+ if(r.reportEmail)el(a,'p','Report email · '+r.reportEmail)
  if(r.authorId===data.id)button(a,'Use as draft',()=>reportEditor(r))
  const evidence=Array.isArray(r.evidence)?r.evidence:[]
  for(const f of evidence){

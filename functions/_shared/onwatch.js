@@ -109,6 +109,9 @@ export async function workspace(db,token,q,control={}){
   const {id:uid,name,role,rights}=user,manager=role==='Site manager'
   if(control.linkedDigest)need(!manager)
   const can=r=>rights.includes(r)
+  const mailPilot=!!control.mailOwner&&['Block 23','CityScape'].includes(site)&&!!await sql(
+    "SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE m.site=? AND o.email=? AND m.enabled=1 AND m.role='Site manager'",
+    site,control.mailOwner).first()
   const op=q.op||'sync'
   const records=new Map()
   const key=(kind,id)=>encode([kind,id])
@@ -181,7 +184,7 @@ export async function workspace(db,token,q,control={}){
         const matched=categories().find(row=>row.name+' · '+row.code===category)
         const severity=matched?.level??(Object.hasOwn(configured||{},category)?configured[category]:5)
         const recipients=get('routing','site')?.body[matched?.level===5?'Urgent':priority]
-        if(recipients)put('reportMail',report.id,{report:report.id,level:matched?.level===5?'Level 5':priority,recipients,stamp:Date.now(),state:'Pending'})
+        if(recipients||mailPilot)put('reportMail',report.id,{report:report.id,pilot:mailPilot,level:matched?.level===5?'Level 5':priority,recipients:mailPilot?'':recipients,stamp:Date.now(),state:'Pending'})
         put('report',report.id,{...report,priority,site,owner:name,filedPosition:get('profile',uid)?.body.position||role,authorId:uid,...(category?{severity}:{})})
         put('activity','report/'+report.id,[report.id,Date.now(),name,'reports','Report submitted'])
       }
@@ -439,7 +442,7 @@ export async function workspace(db,token,q,control={}){
     result.joinCode=get('joinCode','active')?.body.code||''
     result.joins=[...records.values()].filter(r=>r.kind==='joinRequest'&&r.body.status==='Pending').map(({id,body})=>({id,name:body.name,login:body.login}))
   }
-  if(manager){result.staff=staff;result.routing=get('routing','site')?.body||{}}
+  if(manager){result.mailPilot=mailPilot;result.staff=staff;result.routing=get('routing','site')?.body||{}}
   const counts=new Map()
   for(const {kind,id,owner,body} of records.values()){
     if(kind==='training'){
@@ -449,7 +452,7 @@ export async function workspace(db,token,q,control={}){
     }else if(kind==='report'){
       if(owner===uid||can('reports')){
         const delivery=get('reportMail',id)?.body
-        result.reports.push(delivery?{...body,reportEmail:delivery.state}:body)
+        result.reports.push(delivery?{...body,reportEmail:delivery.error||delivery.state}:body)
       }
       if(body.state!=='Archived')counts.set(body.template,(counts.get(body.template)||0)+1)
     }else if(kind==='activity'){

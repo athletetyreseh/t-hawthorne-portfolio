@@ -1,3 +1,4 @@
+import {sendNotice} from '../_shared/report-notice.js'
 import {setup,hash,reply} from '../_shared/onwatch.js'
 import {watchDb,remember} from '../_shared/onwatch-device.js'
 
@@ -84,7 +85,7 @@ export async function accounts({env,request},verifiedOwner=''){
       await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
       return setCookie(reply({}),cookie,'',0)
     }
-    if(['signup','login','join','pair','claim','create','joinCompany','createCompany'].includes(op)){
+    if(['signup','login','join','pair','claim','create','joinCompany','createCompany','testReportMail'].includes(op)){
       const k=await hash((request.headers.get('CF-Connecting-IP')||'test')+op+Math.floor(now/600000))
       await db.batch([sql('INSERT INTO ow_limits VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1',k,now+600000)])
       check((await sql('SELECT n FROM ow_limits WHERE k=?',k).first()).n<=25,429,'Try again in ten minutes.')
@@ -152,6 +153,19 @@ export async function accounts({env,request},verifiedOwner=''){
     if(!a&&op==='list')return reply({google})
     check(a)
     const owner=a.login.startsWith('owner:')&&!!a.email&&a.email===env.OWNER_EMAIL?.toLowerCase()
+    if(op==='testReportMail'){
+      check(owner&&env.ONWATCH_OWNER_TEST==='yes')
+      const report={id:crypto.randomUUID(),template:'Block 23 DAR',owner:'Test Officer',filedPosition:'Security Officer',
+        'Incident type':'Information report',Description:'Synthetic delivery test. No incident occurred.'}
+      const brand=await sql(`SELECT c.name,c.address,b.logo,s.label,a.address AS location
+        FROM ow_company_sites s JOIN ow_companies c ON c.id=s.company
+        JOIN ow_company_accounts ca ON ca.company=c.id AND ca.account=? AND ca.role='Admin'
+        LEFT JOIN ow_report_brand b ON b.company=c.id
+        LEFT JOIN ow_report_site a ON a.site=s.site WHERE s.site='Block 23'`,a.id).first()
+      const result=await sendNotice(env,db,'Block 23',report,{label:'Block 23',name:'OnWatch',...brand,enabled:true},
+        {stamp:Date.now(),pilot:true},[env.OWNER_EMAIL])
+      return reply(result,result.error?503:200)
+    }
     const companyAccess=id=>sql('SELECT c.id,c.name,c.address,ca.role FROM ow_companies c JOIN ow_company_accounts ca ON ca.company=c.id WHERE ca.account=? AND c.id=?',a.id,id).first()
     // Associate the two existing workspaces with company metadata while keeping
     // their site identifiers, report history and membership credentials intact.
@@ -230,7 +244,7 @@ export async function accounts({env,request},verifiedOwner=''){
           site.address=(await sql('SELECT address FROM ow_report_site WHERE site=?',site.site).first())?.address||''
         }
       }
-      return reply({name:a.name,sites,pending,owner,companies})
+      return reply({name:a.name,sites,pending,owner,companies,mailTest:owner&&env.ONWATCH_OWNER_TEST==='yes'})
     }
     if(op==='transfer'){
       check(/^[a-zA-Z0-9_-]{43}$/.test(q.challenge))

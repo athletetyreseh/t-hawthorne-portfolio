@@ -287,3 +287,27 @@ test('Report PDFs use the selected site and company and paginate long narratives
     {name:'Example Security',label:'Test',address:'Phoenix'},Date.now())
  assert.ok((await PDFDocument.load(pdf)).getPageCount()>1)
 })
+
+test('Owner pilot sends a single PDF to the verified owner even with client routing configured',async()=>{
+ const {deliverReportAlerts}=await import('../functions/_shared/onwatch-report-mail.js')
+ const db=localDB(),site='Block 23',mailOwner='owner@example.invalid'
+ const {key}=await bootstrap(db,site,'Lead',mailOwner)
+ const manager=await workspace(db,key,{op:'routing',routing:{Routine:'client@example.invalid',Important:'',Urgent:''}})
+ const report={id:crypto.randomUUID(),site,state:'New',form:0,template:'Daily activity report',Description:'Test narrative'}
+ await workspace(db,key,{op:'sync',reports:[report]},{mailOwner})
+ const env={ONWATCH_OWNER_TEST:'yes',OWNER_EMAIL:mailOwner,RESEND_API_KEY:'synthetic'}
+ const original=globalThis.fetch,sent=[]
+ try{
+   globalThis.fetch=async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({id:'test-id'})}
+   await deliverReportAlerts(env,db,site,manager.id)
+   await deliverReportAlerts(env,db,site,manager.id)
+ }finally{globalThis.fetch=original}
+ assert.equal(sent.length,1)
+ assert.deepEqual(sent[0].to,[mailOwner])
+ assert.equal(sent[0].bcc,undefined)
+ assert.equal(sent[0].cc,undefined)
+ assert.match(sent[0].from,/no-reply@/)
+ assert.match(sent[0].subject,/^\[TEST\]/)
+ assert.equal(Buffer.from(sent[0].attachments[0].content,'base64').subarray(0,5).toString(),'%PDF-')
+ assert.equal((await workspace(db,key,{})).reports[0].reportEmail,'Sent')
+})

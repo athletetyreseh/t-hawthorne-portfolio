@@ -1,51 +1,45 @@
-import {reportPDF} from './report-pdf.js'
+import {sendNotice} from './report-notice.js'
 export async function deliverReportAlerts(env,db,site,member){
-  if(!env.RESEND_API_KEY||!env.ONWATCH_EMAIL_FROM)return
+  const pilot=env.ONWATCH_OWNER_TEST==='yes'&&['Block 23','CityScape'].includes(site)
+  if(pilot){
+    if(!env.OWNER_EMAIL||!await db.prepare("SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE m.site=? AND o.email=? AND m.enabled=1 AND m.role='Site manager'").bind(site,env.OWNER_EMAIL).first())return
+  }else if(!env.RESEND_API_KEY||!env.ONWATCH_EMAIL_FROM)return
   const [pending]=await db.batch([db.prepare(`SELECT q.id,q.body,r.body AS submission FROM ow_records q
     JOIN ow_records r ON r.site=q.site AND r.id=q.id AND r.kind='report'
     WHERE q.site=? AND q.kind='reportMail' AND r.owner=?
-    AND json_extract(q.body,'$.state')='Pending'
+    AND json_extract(q.body,'$.state')='Pending' AND COALESCE(json_extract(q.body,'$.pilot'),0)=?
     AND json_extract(q.body,'$.stamp')>?
     AND COALESCE(json_extract(q.body,'$.attempted'),0)<?
-    ORDER BY q.stamp LIMIT 3`).bind(site,member,Date.now()-82800000,Date.now()-60000)])
+    ORDER BY q.stamp LIMIT 3`).bind(site,member,pilot?1:0,Date.now()-82800000,Date.now()-60000)])
   for(const row of pending.results){
     const item=JSON.parse(row.body)
+    if(Boolean(item.pilot)!==pilot)continue
+    if(JSON.parse(row.submission).evidence?.some(file=>!file.size))continue
     const attempted=JSON.stringify({...item,attempted:Date.now()})
     const [claim]=await db.batch([db.prepare(`UPDATE ow_records SET body=? WHERE
       site=? AND kind='reportMail' AND id=? AND body=?`).bind(attempted,site,row.id,row.body)])
     if(!claim.meta.changes)continue
+    let outcome
     try{
-      const number='OW-'+row.id.slice(0,8).toUpperCase()
-      const attachments=[]
       const exists=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ow_company_sites'").first()
-      if(exists){
-        const brand=await db.prepare(`SELECT c.name,c.address,b.logo,s.label,a.address AS location
-          FROM ow_company_sites s JOIN ow_companies c ON c.id=s.company
-          JOIN ow_report_brand b ON b.company=c.id AND b.enabled=1
-          LEFT JOIN ow_report_site a ON a.site=s.site WHERE s.site=?`).bind(site).first()
-        if(brand){
-          const report=JSON.parse(row.submission)
-          brand.position=report.filedPosition
-          attachments.push({filename:number+'.pdf',content:await reportPDF(db,site,report,brand,item.stamp)})
-        }
-      }
-      const response=await fetch('https://api.resend.com/emails',{
-        method:'POST',
-        headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'onwatch-level5-'+row.id},
-        body:JSON.stringify({
-          ...(attachments.length?{attachments}:{}),
-          from:env.ONWATCH_EMAIL_FROM,to:item.recipients.split(', '),
-          subject:'OnWatch · '+(item.level||'Level 5')+' report '+number,
-          text:'A report was filed at '+site+'. Sign in to OnWatch and search for '+number+' to view the report.\n\nhttps://t-hawthorne.com/onwatch/',
-        }),
-        signal:AbortSignal.timeout(6000),
-      })
-      if(!response.ok)continue
-      await db.batch([db.prepare(`UPDATE ow_records SET body=? WHERE
-        site=? AND kind='reportMail' AND id=? AND body=?`)
-        .bind(JSON.stringify({...item,state:'Sent',sent:Date.now()}),site,row.id,attempted)])
+      const brand=exists?await db.prepare(`SELECT c.name,c.address,b.logo,b.enabled,s.label,a.address AS location
+        FROM ow_company_sites s JOIN ow_companies c ON c.id=s.company
+        LEFT JOIN ow_report_brand b ON b.company=c.id
+        LEFT JOIN ow_report_site a ON a.site=s.site WHERE s.site=?`).bind(site).first():null
+      const info=brand||{label:site,name:'OnWatch'}
+      if(pilot)info.enabled=true
+      const recipients=pilot?[env.OWNER_EMAIL]:item.recipients.split(', ')
+      outcome=await sendNotice(env,db,site,JSON.parse(row.submission),info,item,recipients)
     }catch{
-      // Leave the record pending for the author's next sync within the retry window.
+      outcome={error:'Could not prepare or send report'}
     }
+    const updated=outcome.id?{...item,state:'Sent',error:null,providerId:outcome.id,sent:Date.now()}:
+      {...JSON.parse(attempted),error:outcome.error}
+    await db.batch([
+      db.prepare("UPDATE ow_records SET body=? WHERE site=? AND kind='reportMail' AND id=? AND body=?")
+        .bind(JSON.stringify(updated),site,row.id,attempted),
+      db.prepare('UPDATE ow_versions SET version=version+1 WHERE site=? AND changes()>0 AND ?=1')
+        .bind(site,updated.state!==item.state||updated.error!==item.error?1:0)
+    ])
   }
 }

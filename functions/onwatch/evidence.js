@@ -1,10 +1,11 @@
+import {deliverReportAlerts} from '../_shared/onwatch-report-mail.js'
 import {memberDigest,resolveDevice,watchDb} from '../_shared/onwatch-device.js'
 import {reply,hash} from '../_shared/onwatch.js'
 
 const MAX=8*1024*1024, CHUNK=512*1024
 const failure=status=>reply({error:status===409?'File already stored or workspace changed':status===413?'Maximum file size is 8 MiB':'File unavailable'},status)
 const schema='CREATE TABLE IF NOT EXISTS ow_evidence(site TEXT, report TEXT, file TEXT, part INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(site,report,file,part))'
-export async function onRequest({request,env}){
+export async function onRequest({request,env,waitUntil}){
   const url=new URL(request.url), origin=request.headers.get('origin')
   const device=request.headers.get("Authorization")==="Device"?await resolveDevice(request,env):null
   const token=request.headers.get('authorization')?.match(/^Bearer (\S{24,256})$/)?.[1]
@@ -50,6 +51,9 @@ export async function onRequest({request,env}){
     writes.push(sql("UPDATE ow_records SET body=? WHERE site=? AND kind='report' AND id=?",JSON.stringify(report),row.site,id),
       sql('INSERT INTO ow_audit VALUES(?,?,?,?,?)',row.site,row.id,Date.now(),'evidence',id+'/'+file))
     await db.batch(writes)
+    if(waitUntil&&report.evidence.every(file=>file.size)){
+      waitUntil(deliverReportAlerts(env,db,row.site,row.owner).catch(()=>{}))
+    }
     return reply({stored:true})
   }catch(e){return failure(/constraint/i.test(String(e))?409:503)}
 }

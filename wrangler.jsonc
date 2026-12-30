@@ -3,6 +3,7 @@
   "pages_build_output_dir": "./portfolio-site",
   "compatibility_date": "2026-06-01",
   "vars": {
+    "ONWATCH_OWNER_TEST": "yes",
     "OWNER_EMAIL": "athletetyreseh@gmail.com",
     "CF_ACCESS_TEAM_DOMAIN": "curly-cell-b79d.cloudflareaccess.com",
     "CF_ACCESS_AUD": "1f9796f47689debf6a880b70d807067624842dba53aa77d07826a955ae942589,998a390133dfb428644d4e1c661daeeac7f18184034d222ea554ca6ad466045d",

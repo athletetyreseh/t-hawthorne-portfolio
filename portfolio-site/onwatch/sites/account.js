@@ -122,6 +122,12 @@ async function render() {
   const companies = account.companies || [];
   if (screen === 'companies') {
     title.textContent = 'Companies';
+    if(account.mailTest){
+      button(panel,'Send test PDF to my email',async()=>{
+        await api('testReportMail');
+        status.textContent='Email provider accepted the test. Check your owner inbox.';
+      });
+    }
     button(actions,'Back to my sites',()=>go('sites'));
     const setup = add(panel,'details');
     add(setup,'summary','Set up a company');
