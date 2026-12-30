@@ -206,6 +206,16 @@ test('Company onboarding keeps company and site access independent',async()=>{
  const owner=await call('list',{},admin)
  assert.equal(owner.sites[0].siteLabel,'HQ')
  assert.equal(owner.sites[0].companyId,company)
+ const site=owner.sites[0].site
+ const item={client:'Example Client',contact:'Test',address:'10 Example Way'}
+ await call('property',{company,site,item},worker,403)
+ await call('property',{company,site:'Not assigned',item},admin,403)
+ await call('property',{company,site,item:{...item,clientLogo:'javascript:void(0)'}},admin,400)
+ await call('property',{company,site,item},admin)
+ const saved=(await call('list',{},admin)).sites[0]
+ assert.equal(saved.property.client,item.client)
+ assert.equal(saved.address,item.address)
+ assert.deepEqual((await call('list',{},worker)).sites,[])
 })
 
 test('One personal profile follows a linked account across sites and devices',async()=>{

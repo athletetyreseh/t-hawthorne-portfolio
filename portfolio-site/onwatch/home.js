@@ -33,6 +33,7 @@ function homeHeader(change){
  siteButton.setAttribute('aria-label','Change site · '+data.site)
  siteButton.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.2-5.2L17.5 2.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L8.2 19.8 3 21ZM15 5l4 4"/></svg>')
  header.querySelector('a').hidden=true
+ if(['Reports','My reports','Create report'].includes(tab))return
  const on=data.lastClock?.value.startsWith('Clocked in')
  const clock=button(header,on?'Clock out':'Clock in',()=>{
    if(confirm((on?'Clock out of ':'Clock in at ')+data.site+' now?'))

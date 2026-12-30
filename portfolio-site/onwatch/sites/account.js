@@ -183,16 +183,72 @@ async function render() {
         pdf.type='checkbox';
         pdf.style.width='auto';
         pdf.checked=company.pdf;
-        for(const site of sites.filter(s=>s.companyId===company.id)){
-          const location=add(card,'form');
-          const field=add(add(location,'label',site.siteLabel+' · report address'),'input');
-          field.value=site.address;
-          field.maxLength=250;
-          add(location,'button','Save site address');
-          location.onsubmit=run(async()=>{
-            await api('reportAddress',{company:company.id,site:site.site,address:field.value});
-            status.textContent='Site address saved.';
-          });
+        const properties=sites.filter(s=>s.companyId===company.id)
+        const portfolio=add(card,'section')
+        add(portfolio,'h3','Clients & properties')
+        const groups=new Map()
+        const clients=new Map(properties.filter(s=>s.property?.client).map(s=>[s.property.client,s.property.clientLogo]))
+        const fields={client:'Client company',account:'Property account number',address:'Property & report address',contact:'Main contact',position:'Title',phone:'Phone',email:'Email',positions:'Site positions'}
+        async function save(site,item){
+          await api('property',{company:company.id,site:site.site,item})
+        }
+        if(properties.length){
+          const file=add(add(portfolio,'label','Import property profiles (.json)'),'input')
+          file.type='file';file.accept='.json'
+          button(portfolio,'Review import',async()=>{
+            if(!file.files.length)throw Error('Select a property file first.')
+            const bundle=JSON.parse(await file.files[0].text())
+            if(bundle.company!==company.name)throw Error('Select the matching company.')
+            const rows=properties.filter(s=>Object.hasOwn(bundle.properties,s.siteLabel))
+            if(!rows.length)throw Error('No matching properties in your sites.')
+            if(!confirm('Replace client details and report addresses for '+rows.map(s=>s.siteLabel+' — '+bundle.properties[s.siteLabel].client).join(', ')+'?'))return
+            for(const site of rows)await save(site,bundle.properties[site.siteLabel])
+            await render()
+          })
+        }
+        for(const site of properties){
+          const item={...site.property,address:site.address}
+          const group=item.client||'Unassigned'
+          if(!groups.has(group)){
+            const section=add(portfolio,'section')
+            groups.set(group,section)
+            add(section,'h4',group)
+          }
+          const detail=add(groups.get(group),'details')
+          const summary=add(detail,'summary',site.siteLabel)
+          const form=add(detail,'form')
+          const inputs={}
+          for(const [key,label] of Object.entries(fields)){
+            const input=inputs[key]=add(add(form,'label',label),'input')
+            input.value=item[key]||'';input.maxLength=250
+            if(key==='email')input.type='email'
+            if(key==='client'){
+              input.required=true
+              const choices=add(form,'datalist');choices.id='clients-'+site.id;input.setAttribute('list',choices.id)
+              for(const name of clients.keys())add(choices,'option',name).value=name
+            }
+          }
+          for(const [key,label] of [['clientLogo','Client logo'],['propertyLogo','Property image']]){
+            const preview=add(summary,'img');preview.alt=label;preview.style.cssText='width:48px;height:40px;object-fit:contain;vertical-align:middle;margin-left:10px'
+            function display(value){item[key]=value||'';preview.hidden=!value;if(value)preview.src=value}
+            display(item[key])
+            if(key==='clientLogo')inputs.client.onchange=()=>display(clients.get(inputs.client.value))
+            const upload=add(add(form,'label',label),'input');upload.type='file';upload.accept='image/jpeg,image/png'
+            upload.onchange=run(async()=>{
+              if(!upload.files.length)return
+              const image=await createImageBitmap(upload.files[0])
+              const ratio=Math.min(1,420/image.width,300/image.height)
+              const canvas=document.createElement('canvas');canvas.width=image.width*ratio;canvas.height=image.height*ratio
+              const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height)
+              display(canvas.toDataURL('image/jpeg',0.8))
+            })
+            button(form,'Remove '+label.toLowerCase(),()=>{display('');upload.value=''})
+          }
+          add(form,'button','Save property').className='primary'
+          form.onsubmit=run(async()=>{
+            for(const [key,input] of Object.entries(inputs))item[key]=input.value
+            await save(site,item);await render()
+          })
         }
         add(entry,'button','Save company information').className = 'primary';
         entry.onsubmit = run(async()=>{

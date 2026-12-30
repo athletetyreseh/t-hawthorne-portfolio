@@ -12,6 +12,7 @@ const permissions = {
 }
 const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
+  'CREATE TABLE IF NOT EXISTS ow_properties (company TEXT, site TEXT, body TEXT NOT NULL, PRIMARY KEY(company,site))',
   'CREATE TABLE IF NOT EXISTS ow_report_brand (company TEXT PRIMARY KEY, logo TEXT, enabled INTEGER)',
   'CREATE TABLE IF NOT EXISTS ow_report_site (site TEXT PRIMARY KEY, address TEXT)',
   'CREATE TABLE IF NOT EXISTS ow_links (account TEXT, site TEXT, member TEXT UNIQUE, PRIMARY KEY(account,site))',

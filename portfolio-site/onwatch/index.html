@@ -59,14 +59,14 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=9">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=10">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=8"></script>
+<script defer src="/onwatch/settings.js?v=9"></script>
 <script src="/onwatch/report-editor.js?v=6"></script>
 <script src="/onwatch/navigation.js?v=4"></script>
-<script src="/onwatch/home.js?v=16"></script>
+<script src="/onwatch/home.js?v=17"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -111,7 +111,7 @@ if(choices)for(let v of choices)el(x,'option',v)
 if(value)x.value=value
 return x}
 let pending=false,editing=false
-main.addEventListener('input',()=>{editing=true})
+main.addEventListener('input',e=>{if(!e.target.closest('.history-options,.report-history form'))editing=true})
 main.addEventListener('change',()=>{editing=true})
 async function api(payload={},background=false){
  if(!token||document.querySelector('.report-editor[open]'))return
@@ -640,7 +640,7 @@ function draw(){
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
    const destination=can('reports')?'Reports':'My reports'
-   if(tab===destination){const filter=main.querySelector('[data-report-filter]');if(filter){filter.value='';filter.oninput()}}else change(destination)
+   if(tab===destination){const filter=main.querySelector('[data-report-filter]');if(filter)main.querySelector('.history-options button').click()}else change(destination)
    if(tab!==destination)return
    const details=[...main.querySelectorAll('[data-report-id]')].find(item=>item.dataset.reportId===id)
    if(details){details.open=true;details.scrollIntoView({block:'nearest'});details.querySelector('summary').focus({preventScroll:true})}
@@ -830,6 +830,7 @@ function draw(){
  }
  if(tab.endsWith('reports')||tab==='Reports'){
  button(main,'＋ Create report',()=>reportEditor()).className='primary'
+ const archive=el(main,'section');archive.className='report-history'
  if(can('operations')){
    const settings=el(main,'details')
    el(settings,'summary','Incident categories')
@@ -885,12 +886,38 @@ function draw(){
      if(boxes.every(box=>box.reportValidity()))api({op:'routing',routing:Object.fromEntries(levels.map((level,i)=>[level,boxes[i].value]))})
    })
  }
- let q=input(main,'Find a report'),list=el(main,'div')
- function show(){list.replaceChildren()
- for(let r of data.reports){
- if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
- let a=el(list,'details');a.dataset.reportId=r.id;el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
- el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
+ const heading=el(archive,'h2','Previous reports')
+ const form=el(archive,'form')
+ const q=input(form,'Smart search');q.type='search';q.placeholder='Officer, ID, incident, location or narrative'
+ const submit=el(form,'button','Filter');submit.className='primary'
+ const options=el(archive,'div');options.className='history-options'
+ const reports=[...data.reports].sort((a,b)=>(b.submitted||b.updated)-(a.submitted||a.updated))
+ const choices=key=>[...new Set(reports.map(r=>r[key]).filter(Boolean))].sort()
+ const template=input(options,'Template',['All templates',...new Set([...choices('template'),...reportSpecs.filter((_,i)=>i!==5||data.site==='CityScape').map(t=>t[0]),...(data.tools.forms||[]).filter(t=>!t.archived).map(t=>t.id)])])
+ const start=input(options,'From'),end=input(options,'Through')
+ start.type=end.type='date'
+ const state=input(options,'Status',['All statuses',...choices('state')])
+ const clear=button(options,'Clear filters',()=>{q.value=start.value=end.value='';template.selectedIndex=state.selectedIndex=0;show()})
+ const list=el(archive,'div')
+ function show(){
+ list.replaceChildren()
+ const terms=q.value.toLowerCase().trim().split(/\s+/)
+ if(start.value&&end.value&&start.value>end.value){el(list,'p','Choose an end date on or after the start.');return}
+ for(const r of reports){
+ const day=String(r['Date & time']||r.Date||'').slice(0,10)
+ const when=day.match(/^\d{4}-\d{2}-\d{2}$/)?day:(r.submitted||r.updated)?new Date(r.submitted||r.updated).toLocaleDateString('sv-SE'):''
+ if(start.value&&when<start.value||end.value&&(!when||when>end.value)||template.selectedIndex&&template.value!==r.template||state.selectedIndex&&state.value!==r.state)continue
+ const id='OW-'+r.id.slice(0,8).toUpperCase()
+ const text=[id,data.site,when,Number(r.form)===0?'DAR':'',...Object.values(r).filter(v=>typeof v==='string'&&!v.startsWith('data:'))].join(' ').toLowerCase()
+ if(!terms.every(term=>text.includes(term)))continue
+ const a=el(list,'details');a.dataset.reportId=r.id
+ const summary=el(a,'summary')
+ el(summary,'strong',id+' · '+r.template)
+ el(summary,'small',[when,r.owner,r.state].filter(Boolean).join(' · '))
+ const brief=[r['Incident type'],r.Location,r.Description||r.Narrative||r.Notes].filter(Boolean).join(' · ')
+ if(brief)el(a,'p',brief.slice(0,550))
+ const full=el(a,'details');el(full,'summary','Full report & actions')
+ {const a=full
  if(r.reportEmail)el(a,'p','Report email · '+r.reportEmail)
  if(r.authorId===data.id)button(a,'Use as draft',()=>reportEditor(r))
  const evidence=Array.isArray(r.evidence)?r.evidence:[]
@@ -929,7 +956,13 @@ function draw(){
  if(can('review')&&evidence.some(f=>!f.size))el(a,'p','Approval is available after all attachments arrive. Close this report and refresh to check.')
  if(can('review')){let s=input(a,'Review status',['New','Verification','Job pending','Approved','Archived'],r.state);if(evidence.some(f=>!f.size))s.querySelectorAll('option').forEach(o=>o.disabled=o.value==='Approved');button(a,'Save',()=>api({op:'review',id:r.id,state:s.value,previous:r.state}))}
  }}
- q.dataset.reportFilter=true;q.oninput=show;show()
+ heading.textContent='Previous reports · '+list.childElementCount
+ if(!list.childElementCount)el(list,'p',reports.length?'No matching reports. Try clearing filters.':'No submitted reports for this site yet.')
+ }
+ q.dataset.reportFilter=true;q.oninput=show
+ form.onsubmit=e=>{e.preventDefault();show()}
+ start.onchange=end.onchange=template.onchange=state.onchange=show
+ show()
  }
  if(tab==='Analytics'&&can('reports'))pivot()
  else if(tab==='Analytics'){

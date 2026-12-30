@@ -89,9 +89,9 @@ export async function accounts({env,request},verifiedOwner=''){
       return await session(id,setCookie(redirect('/onwatch/sites/'),stateCookie,'',0))
     }
     const raw=await request.text()
-    check(raw.length<80000,400)
+    check(raw.length<300000,400)
     const q=JSON.parse(raw),op=q.op
-    check(op==='mobileSites'||raw.length<(op==='companyDetails'?150000:4096),400)
+    check(op==='property'||raw.length<80000&&(op==='mobileSites'||raw.length<(op==='companyDetails'?150000:4096)),400)
     const digest=await hash(cookieValue(request,cookie))
     if(op==='logout'){
       await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
@@ -215,6 +215,26 @@ export async function accounts({env,request},verifiedOwner=''){
       await db.batch([sql("INSERT INTO ow_company_accounts VALUES(?,?,'Member') ON CONFLICT DO NOTHING",company.id,a.id)])
       return reply({})
     }
+    if(op==='property'){
+      const access=await companyAccess(q.company)
+      check(access?.role==='Admin')
+      check(await sql('SELECT site FROM ow_company_sites WHERE site=? AND company=?',q.site,q.company).first())
+      const item={}
+      for(const key of ['client','contact','position','phone','email','account','positions','address']){
+        const value=q.item?.[key]??''
+        check(typeof value==='string'&&value.length<=250&&!/[\x00-\x1f]/.test(value),400,'Check property details.')
+        item[key]=value.trim()
+      }
+      check(item.client,400,'Enter a client name.')
+      for(const key of ['clientLogo','propertyLogo']){
+        const logo=q.item[key]||''
+        check(typeof logo==='string'&&logo.length<=140000&&(!logo||/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(logo)),400,'Use a smaller PNG or JPEG logo.')
+        item[key]=logo
+      }
+      await db.batch([sql('INSERT OR REPLACE INTO ow_properties VALUES(?,?,?)',q.company,q.site,JSON.stringify(item)),
+        sql('INSERT OR REPLACE INTO ow_report_site VALUES(?,?)',q.site,item.address)])
+      return reply({})
+    }
     if(op==='reportAddress'){
       const access=await companyAccess(q.company)
       check(access?.role==='Admin'&&typeof q.address==='string'&&q.address.length<=250,403)
@@ -260,6 +280,8 @@ export async function accounts({env,request},verifiedOwner=''){
         company.pdf=!!brand?.enabled
         company.logo=brand?.logo||''
         for(const site of sites.filter(s=>s.companyId===company.id)){
+          const record=await sql('SELECT body FROM ow_properties WHERE company=? AND site=?',company.id,site.site).first()
+          site.property=JSON.parse(record?.body||'{}')
           site.address=(await sql('SELECT address FROM ow_report_site WHERE site=?',site.site).first())?.address||''
         }
       }
