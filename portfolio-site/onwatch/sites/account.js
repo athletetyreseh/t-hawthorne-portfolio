@@ -1,0 +1,167 @@
+const panel = document.querySelector('#panel');
+const actions = document.querySelector('#actions');
+const title = document.querySelector('#title');
+const identity = document.querySelector('#identity');
+const status = document.querySelector('output');
+const params = new URLSearchParams(location.search);
+let screen = params.has('manage') ? 'manage' : 'sites';
+if (location.hash.startsWith('#android=')) {
+  const challenge = location.hash.slice(9);
+  if (/^[a-zA-Z0-9_-]{43}$/.test(challenge)) {
+    sessionStorage.setItem('owAndroidHandoff', JSON.stringify({challenge,expires:Date.now()+900000}));
+  }
+  history.replaceState(null,'',location.pathname+location.search);
+}
+sessionStorage.removeItem('owChallenge');
+function androidChallenge() {
+  const pending = JSON.parse(sessionStorage.getItem('owAndroidHandoff') || 'null');
+  if (pending?.expires > Date.now()) return pending.challenge;
+  sessionStorage.removeItem('owAndroidHandoff');
+}
+async function api(op,fields={}) {
+  const response = await fetch('/onwatch/account',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({op,...fields}),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'Try again.');
+  return result;
+}
+function add(parent,tag,text='') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  parent.append(element);
+  return element;
+}
+function run(fn) {
+  return async event => {
+    event?.preventDefault();
+    status.textContent = '';
+    const element = event?.submitter || event?.currentTarget;
+    if (element?.tagName === 'BUTTON') element.disabled = true;
+    try { await fn(); }
+    catch (error) { status.textContent = error.message; }
+    finally { if (element?.tagName === 'BUTTON') element.disabled = false; }
+  };
+}
+function button(parent,label,fn,className='') {
+  const control = add(parent,'button',label);
+  control.type = 'button';
+  control.className = className;
+  control.onclick = run(fn);
+  return control;
+}
+function link(parent,label,url) {
+  const anchor = add(parent,'a',label);
+  anchor.href = url;
+  return anchor;
+}
+function form(parent,label,op,fields,collapsed=false) {
+  if (collapsed) {
+    parent = add(parent,'details');
+    add(parent,'summary',label);
+  }
+  const entry = add(parent,'form');
+  for (const [name,hint] of Object.entries(fields)) {
+    const input = add(add(entry,'label',hint),'input');
+    input.name = name;
+    input.required = true;
+    input.maxLength = 256;
+    if (['password','key'].includes(name)) input.type = 'password';
+    input.autocomplete = name === 'password' ? (op === 'signup' ? 'new-password' : 'current-password') : name === 'login' ? 'username' : 'off';
+  }
+  add(entry,'button',label).className = 'primary';
+  entry.onsubmit = run(async () => {
+    await api(op,Object.fromEntries(new FormData(entry)));
+    if (op === 'login' || op === 'signup') screen = 'sites';
+    await render();
+  });
+}
+function go(next) {
+  screen = next;
+  return render();
+}
+async function signOut() {
+  await api('logout');
+  const device = await fetch('/onwatch/device?logout=1',{method:'POST'});
+  if (!device.ok) throw Error('Could not disconnect this browser. Try again.');
+  sessionStorage.removeItem('owAndroidHandoff');
+  location.replace('/onwatch/sites/');
+}
+async function openSite(site) {
+  await api('open',{id:site.id});
+  location.replace('/onwatch/');
+}
+async function handoff(challenge) {
+  const {code} = await api('transfer',{challenge});
+  sessionStorage.removeItem('owAndroidHandoff');
+  const anchor = link(panel,'Open OnWatch again','intent://account/return?code='+code+'#Intent;scheme=onwatch;package=com.hawthorne.onwatch;end');
+  anchor.click();
+}
+async function render() {
+  const account = await api('list');
+  panel.replaceChildren();
+  actions.replaceChildren();
+  identity.hidden = !account.name;
+  identity.textContent = account.name || '';
+  const challenge = androidChallenge();
+  if (!account.name) {
+    const creating = screen === 'signup';
+    title.textContent = creating ? 'Create an account' : 'Sign in';
+    if (account.google && !creating) button(panel,'Continue with Google',()=>location.assign('/onwatch/account?google'),'primary');
+    form(panel,creating?'Create account':'Sign in',creating?'signup':'login',creating
+      ? {name:'Full name',login:'Username',password:'Password (at least 12 characters)'}
+      : {login:'Username',password:'Password'});
+    button(actions,creating?'Back to sign-in':'Create an account',()=>go(creating?'sites':'signup'));
+    if (!creating) link(actions,'Owner sign-in','/private/onwatch-account');
+    return;
+  }
+  const sites = account.sites || [];
+  const pending = account.pending || [];
+  if (screen === 'manage') {
+    title.textContent = 'Manage site access';
+    button(actions,'Back to my sites',()=>go('sites'));
+    form(panel,'Join a site','join',{code:'Site invite code'},true);
+    form(panel,'Set up a site','create',{org:'Organization',site:'Site name'},true);
+    form(panel,'Link a site key','claim',{key:'Personal access key'},true);
+    if (account.owner) for (const name of ['Block 23','CityScape']) {
+      if (!sites.some(site=>site.site===name)) button(panel,'Add '+name,async()=>{
+        await api('create',{site:name});
+        await go('sites');
+      });
+    }
+    const security = add(panel,'details');
+    add(security,'summary','Linked devices');
+    button(security,'Disconnect linked phones',async()=>{
+      if (confirm('Revoke account sign-ins on all phones?')) {
+        await api('revoke');
+        status.textContent = 'Linked phones disconnected.';
+      }
+    });
+    return;
+  }
+  title.textContent = challenge ? 'Continue to OnWatch' : sites.length ? 'Your sites' : 'Connect to a site';
+  if (challenge && sites.length) {
+    button(panel,'Continue in OnWatch for Android',()=>handoff(challenge),'primary');
+    button(actions,'Use the website instead',()=>{
+      sessionStorage.removeItem('owAndroidHandoff');
+      return render();
+    });
+  } else {
+    for (const site of sites) {
+      const control = button(panel,'',()=>openSite(site),'site');
+      add(control,'strong',site.site);
+      add(control,'small',site.role);
+      add(control,'span','→').setAttribute('aria-hidden','true');
+    }
+    if (!sites.length && !pending.some(request=>request.status==='Pending')) {
+      form(panel,'Request site access','join',{code:'Site invite code'});
+    }
+    for (const request of pending) add(panel,'small',request.site+' · '+request.status);
+    if (pending.some(request=>request.status==='Pending')) button(actions,'Refresh requests',render);
+  }
+  button(actions,'Manage site access',()=>go('manage'));
+  button(actions,'Sign out',signOut);
+}
+run(render)();

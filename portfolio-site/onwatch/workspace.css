@@ -143,3 +143,8 @@ html.light .report-editor output {color:#733a00;background:#fff}
 html.light .report-editor canvas {background:#202020}
 html.light #prefs aside,html.light #prefs .group,html.light #prefs section {color:#15171a;background:#fff;border-color:#d6dce4}
 html.light #prefs p,html.light #prefs b {color:#353c46}
+
+#entry .account-entry {display:block;background:#f5f5f7;color:#141417;text-align:center;font-weight:650;padding:12px 18px;border-radius:14px;text-decoration:none;margin:18px 0 12px}
+#entry .account-entry:hover {background:#dedee3}
+#entry details>summary {padding:6px 0}
+#entry details #login {margin-top:14px}

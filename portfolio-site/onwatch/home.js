@@ -224,7 +224,7 @@ async function switchWorkspace(){
      }
    }
  }catch(e){status.textContent=e.message}
- button(picker,'Add or manage sites',()=>location.assign('/onwatch/sites/'))
+ button(picker,'Add or manage sites',()=>location.assign('/onwatch/sites/?manage=1'))
 }
 
 function patrolRun(route,pointName=""){
