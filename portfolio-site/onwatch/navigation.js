@@ -70,7 +70,7 @@ function connectSearch(destinations,change){
  const aliases={More:'all apps menu',Patrol:'tour checkpoint QR NFC scan',Patrols:'setup geofence tag floor routes',Shift:'break hours timekeeping',Access:'roles permissions approve guard',Directory:'staff employees people',Schedule:'roster shifts calendar','My sites':'change switch property',Analytics:'coverage heatmap trends',Settings:'preferences', 'Restricted persons':'banned trespass'}
  for(const t of destinations)add('Apps',t,appNames[t]||t,'',()=>change(t),[t,aliases[t],appKeywords[t]].join(' '))
  for(const [name,path] of availableTools())add('Site tools','Site tools',name,'More → Site tools',()=>openTool(name,path,change),name==='Access cards'?'badge QR inventory':'')
- for(const [section,tags] of [['Account','profile shortcuts'],['Workspace','sign out'],['Appearance','contrast large text'],['Access key','personal key']])
+ for(const [section,tags] of [['Account','profile shortcuts'],['Workspace','sign out'],['Appearance','contrast large text light mode theme'],['Access key','personal key']])
    add('Settings','Settings',section,'Settings → '+section,()=>settings(section),tags)
  add('Actions','Shift',data.lastClock?.value.startsWith('Clocked in')?'Clock out':'Clock in',data.lastClock?.value||'Off shift',()=>change('Shift'))
  if(data.staff)add('Actions','Reports','Email recipients','Reports → Priority routing',()=>jump('Reports','Email recipients'))

@@ -87,7 +87,7 @@ function homeDashboard(tabs,change){
  }
  const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
  for(const t of apps){
-   if(t==='Home'||t==='More'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
+   if(t==='Home'||t==='More'||t==='Patrols'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
    appButton(rail,t,appNames[t]||t,()=>change(t))
  }
  arrange()

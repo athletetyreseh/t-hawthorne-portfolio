@@ -8,7 +8,7 @@ const categories={
 function appearance(name,on){
  document.documentElement.classList.toggle(name,on)
 }
-for(const key of ['large','contrast']){
+for(const key of ['light','large','contrast']){
  try{appearance(key,localStorage.getItem('ow.'+key)==='true')}catch{}
 }
 function settings(section='Account'){
@@ -84,7 +84,7 @@ function settings(section='Account'){
    }
    if(category==='Appearance'){
      const option=group('THIS BROWSER')
-     for(const [name,label] of [['large','Larger text'],['contrast','Higher contrast labels']]){
+     for(const [name,label] of [['light','Light mode'],['large','Larger text'],['contrast','Higher contrast labels']]){
        const toggle=el(option(label),'input')
        toggle.type='checkbox';toggle.checked=document.documentElement.classList.contains(name)
        toggle.setAttribute('aria-label',label)

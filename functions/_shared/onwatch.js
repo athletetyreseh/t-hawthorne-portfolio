@@ -140,7 +140,10 @@ export async function workspace(db,token,q,control={}){
       else{
         const priority=manager?(report.priority||'Routine'):'Routine'
         check(priorities.includes(priority))
-        put('report',report.id,{...report,priority,site,owner:name,authorId:uid})
+        const category=report['Incident type']
+        const configured=get('reportSeverity','site')?.body
+        const severity=Object.hasOwn(configured||{},category)?configured[category]:5
+        put('report',report.id,{...report,priority,site,owner:name,authorId:uid,...(category?{severity}:{})})
         put('activity','report/'+report.id,[report.id,Date.now(),name,'reports','Report submitted'])
       }
       accepted.push(report.id)
@@ -235,6 +238,11 @@ export async function workspace(db,token,q,control={}){
     check(!perms.includes('review')||perms.includes('reports'))
     Object.assign(target,{role:q.role,rights:perms,enabled:q.enabled})
     writes.push(sql('UPDATE ow_members SET role=?,rights=?,enabled=? WHERE site=? AND id=?',q.role,encode(perms),+q.enabled,site,id))
+  }else if(op==='reportSeverity'){
+    need(can('operations'))
+    check(valid(q.category,250)&&!['__proto__','constructor','prototype'].includes(q.category)&&Number.isInteger(q.level)&&q.level>=1&&q.level<=5)
+    const previous=get('reportSeverity','site')?.body||{}
+    put('reportSeverity','site',{...previous,[q.category]:q.level})
   }else if(op==='routing'){
     need(manager)
     const routing={}
@@ -385,6 +393,7 @@ export async function workspace(db,token,q,control={}){
   }
   const phoenixOffset=7*3600000
   const midnight=Math.floor((Date.now()-phoenixOffset)/86400000)*86400000+phoenixOffset
+  result.reportSeverity=get('reportSeverity','site')?.body||{}
   result.today={scans:0,reports:0,hours:0}
   for(const [,stamp,,kind] of result.activity){
     if(stamp>=midnight&&stamp<midnight+86400000&&Object.hasOwn(result.today,kind))result.today[kind]++

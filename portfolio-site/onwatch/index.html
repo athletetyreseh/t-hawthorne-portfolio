@@ -47,14 +47,14 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=5">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=6">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=3"></script>
+<script defer src="/onwatch/settings.js?v=4"></script>
 <script src="/onwatch/report-editor.js?v=3"></script>
-<script src="/onwatch/navigation.js"></script>
-<script src="/onwatch/home.js?v=6"></script>
+<script src="/onwatch/navigation.js?v=2"></script>
+<script src="/onwatch/home.js?v=7"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -88,6 +88,7 @@ async function leave(){
 }
 const boardTabs=['Activity','Pass-down','Team','Visitors']
 if(['#training','#training-app'].includes(location.hash))tab='Training'
+if(location.hash==='#certifications')tab='Certifications'
 if(location.hash==='#training-app')document.body.classList.add('training-app')
 const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations','lifeops']
 function el(p,t,s=''){let x=document.createElement(t);x.textContent=s;p.append(x);return x}
@@ -120,6 +121,7 @@ async function api(payload={},background=false){
  $('#error').textContent=''
  if(result.key){let k=result.key;pending=false;await api();let out=el(main,'output','Save this personal key privately now. It appears only once. '+k);main.prepend(out);return}
  $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
+ if(result.certificationSyncPending)$('#error').textContent='Saved in OnWatch. Open LifeOps to refresh renewals.'
  if(result.unchanged)return
  if(background&&(document.querySelector('.report-editor[open]')||!safe()||tab!==sidebar||data?.revision===result.revision))return
  editing=false;document.body.classList.add('ready');$('#entry').hidden=true
@@ -575,7 +577,7 @@ function registers(){
  }
 }
 const appArt={
- Shift:13,Directory:7,'Checkpoint history':14,'Post orders':12,'Configure site':19,'Reference catalogue':21,
+ Shift:13,Directory:7,'Checkpoint history':14,'Post orders':12,'Reference catalogue':21,
  Patrol:3,'Create report':4,'Site tools':18,Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
  LifeOps:5, Activity:6, Team:7, Visitors:8, Certifications:9, Training:10,
  'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
@@ -611,7 +613,6 @@ function draw(){
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
  if(data.staff)tabs.push('Access','Reference catalogue')
- if(can('operations'))tabs.push('Configure site')
  if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
@@ -653,7 +654,7 @@ function draw(){
  if(tab==='More'){
    const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
    for(const t of [...new Set([...tabs,...boardTabs,'My sites','Settings'])]){
-     if(t!=='More'&&t!=='Home')appButton(grid,t,appNames[t]||t,()=>change(t))
+     if(t!=='More'&&t!=='Home'&&t!=='Patrols')appButton(grid,t,appNames[t]||t,()=>change(t))
    }
    button(main,'Refresh',()=>api())
    return
@@ -709,6 +710,9 @@ function draw(){
  if(tab==='Training')trainingView()
  if(data.profile)registers()
  if(tab==='Certifications'){
+    if(data.role==='Site manager'||can('lifeops'))
+      appButton(main,'LifeOps','Renewals in LifeOps',()=>change('LifeOps')).className='search-record'
+    el(main,'small','Site renewal dates are shared with LifeOps.')
     const people=data.staff?data.staff.filter(p=>p.enabled):[data]
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Phoenix'}).format(new Date())
     const kinds=['CPR','Guard Card']
@@ -788,6 +792,16 @@ function draw(){
  }
  if(tab.endsWith('reports')||tab==='Reports'){
  button(main,'＋ Create report',()=>reportEditor()).className='primary'
+ if(can('operations')){
+   const settings=el(main,'details')
+   el(settings,'summary','Report settings')
+   const category=input(settings,'Incident category',incidentOptions)
+   const level=input(settings,'Category severity',['1','2','3','4','5'])
+   const showSeverity=()=>level.value=data.reportSeverity?.[category.value]||5
+   category.onchange=showSeverity
+   showSeverity()
+   button(settings,'Save severity',()=>api({op:'reportSeverity',category:category.value,level:Number(level.value)}))
+ }
  for(const draft of Object.values(JSON.parse(localStorage.getItem('ow.drafts.'+data.id)||'{}'))){
    const item=el(main,'article')
    el(item,'strong',draft.template+' · Draft')
@@ -875,11 +889,12 @@ function draw(){
  button(a,'Save access',()=>api({op:'access',id:u.id,role:r.value,rights:rights.filter((k,i)=>grants[i].checked),enabled:enabled.checked}))
  }}
  if(tab==='Patrol'){
+   if(can('patrol'))appButton(main,'Patrols','Manage patrols',()=>change('Patrols')).className='search-record'
    for(const route of data.patrols||[])appButton(main,'Patrol',route.name+' · '+route.points.length+' checkpoints',()=>patrolRun(route)).className='search-record'
  }
  if(tab==='Patrols')patrolWorkspace()
- if(['Operations','Team','Post orders','Configure site'].includes(tab)){
- let types=tab==='Post orders'?{operations:['orders']}:tab==='Configure site'?{operations:['locations','rules','contacts','vehicles']}:tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
+ if(['Operations','Team','Post orders'].includes(tab)){
+ let types=tab==='Post orders'?{operations:['orders']}:tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
  for(let [right,names] of Object.entries(types))for(let k of names){
  if(!can(right)&&!data.tools[k])continue
  let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)

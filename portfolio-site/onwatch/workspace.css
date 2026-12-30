@@ -127,3 +127,19 @@ body.ready #workspace-search {
  .dashboard .boards[hidden] {height:0}
  body.ready.dashboard {padding-bottom:139px}
 }
+html.light {color-scheme:light;background:#f3f5f7}
+html.light body,html.light body.ready.dashboard {color:#15171a;background:#f3f5f7;color-scheme:light}
+html.light small,html.light label,html.light #sync,html.light .board-item p {color:#505660}
+html.light button,html.light input,html.light select,html.light textarea {color:#15171a;background:#e7eaf0;border-color:#cbd1da}
+html.light button.primary {color:white;background:#172132}
+html.light body.ready header h1 button,html.light .card-title,html.light .home-launch .launch-grid button {color:#15171a;background:transparent}
+html.light body.ready #workspace-search,html.light body.ready nav.dock {background:#f3f5f7;border-color:#d6dce4}
+html.light body.ready nav.dock button {background:none;color:#555d6a}
+html.light body.ready nav.dock button[aria-current] {color:#131922}
+html.light #workspace-search input,html.light #search-results,html.light .boards section,html.light .boards .card-title,html.light .metrics button,html.light .report-editor,html.light #prefs,html.light .all-apps button {color:#15171a;background:#fff;border-color:#d6dce4}
+html.light .metrics strong {color:#15171a}
+html.light .board-item {border-color:#d6dce4;background:transparent}
+html.light .report-editor output {color:#733a00;background:#fff}
+html.light .report-editor canvas {background:#202020}
+html.light #prefs aside,html.light #prefs .group,html.light #prefs section {color:#15171a;background:#fff;border-color:#d6dce4}
+html.light #prefs p,html.light #prefs b {color:#353c46}

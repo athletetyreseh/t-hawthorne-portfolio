@@ -1,5 +1,6 @@
+import { syncCertifications } from './onwatch-certifications.js';
 import {
-  memberDigest, resolveDevice,
+  memberDigest, resolveDevice, watchDb,
   remember,
 } from "../functions/_shared/onwatch-device.js";
 import { provision, siteEnv, siteAgent, validSite } from "./sites.js";
@@ -349,9 +350,9 @@ async function handle(c) {
     const member = !key
       ? await resolveDevice(req, env)
       : await one(
-          env.SCHEDULER_DB,
+          watchDb(env),
           "SELECT id,digest,site,role,rights,name FROM ow_members WHERE digest=? AND enabled=1",
-          await memberDigest(env.SCHEDULER_DB,key),
+          await memberDigest(watchDb(env),key),
         );
     check(
       member &&
@@ -362,6 +363,7 @@ async function handle(c) {
     );
     const row = await provision(env.LIFE, member.site);
     check(row?.enabled, 403);
+    await syncCertifications(env, member.site, row.id, watchDb(env));
     const result = await session(siteEnv(env, row.id).LIFE, {
       id: "member:" + member.id,
       name: member.name,
@@ -963,6 +965,7 @@ async function handle(c) {
     );
     if (replay) return unpack(replay);
     const old = id ? await get(id) : null;
+    check(!old?.id.startsWith("onwatch-cert-"), 403, "Update this renewal in OnWatch Certifications.");
     check(!old || old.kind === kind, 404);
     check(
       old ? +b.version === old.version : true,

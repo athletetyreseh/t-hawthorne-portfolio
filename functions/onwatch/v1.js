@@ -1,3 +1,5 @@
+import {provision} from '../../lifeops/sites.js'
+import {syncCertifications} from '../../lifeops/onwatch-certifications.js'
 import {memberDigest,resolveDevice,watchDb} from '../_shared/onwatch-device.js'
 import { workspace, reply } from '../_shared/onwatch.js'
 export async function onRequestPost({env,request}){
@@ -10,6 +12,15 @@ export async function onRequestPost({env,request}){
   try{
     const body=await request.text()
     if(body.length>4000000)return reply({},413)
-    return reply(await workspace(watchDb(env),device?.digest||bearer.slice(7),JSON.parse(body),{deviceDigest:device?.digest||await memberDigest(watchDb(env),bearer.slice(7))}))
+    const db=watchDb(env)
+    const payload=JSON.parse(body)
+    const result=await workspace(db,device?.digest||bearer.slice(7),payload,{deviceDigest:device?.digest||await memberDigest(db,bearer.slice(7))})
+    if(env.LIFE&&['credential','access'].includes(payload.op)){
+      try{
+        const site=await provision(env.LIFE,result.site)
+        if(site.enabled)await syncCertifications(env,result.site,site.id,db)
+      }catch{result.certificationSyncPending=true}
+    }
+    return reply(result)
   }catch(e){return reply({},e.status||((e instanceof SyntaxError||e instanceof TypeError)?400:503))}
 }

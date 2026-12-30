@@ -977,6 +977,20 @@ function Editor({
   const [entry, enter] = useState("");
   const [space, select] = useState(r.space),
     [unit, repeat] = useState(d.rule?.unit || "");
+  if (id?.startsWith("onwatch-cert-")) {
+    return (
+      <div className="shade">
+        <section className="editor" role="dialog" aria-modal="true">
+          <div className="heading">
+            <h2>{d.title}</h2>
+            <button onClick={() => show(null)}>Close</button>
+          </div>
+          <p>{d.expiration ? "Expires " + d.expiration : "No active expiration"}</p>
+          <a href="/onwatch/#certifications">Edit in OnWatch Certifications</a>
+        </section>
+      </div>
+    );
+  }
   const field = (k, type = "text", v = d[k]) => (
     <label key={k}>
       {label(k)}
