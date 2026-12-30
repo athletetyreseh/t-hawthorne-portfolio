@@ -48,6 +48,8 @@ export async function accounts({env,request},verifiedOwner=''){
       sql('CREATE TABLE IF NOT EXISTS ow_accounts(id TEXT PRIMARY KEY,login TEXT UNIQUE,name TEXT,salt TEXT,proof TEXT,email TEXT)'),
       sql('CREATE TABLE IF NOT EXISTS ow_sessions(token TEXT PRIMARY KEY,account TEXT,expires INTEGER)'),
       sql('CREATE TABLE IF NOT EXISTS ow_mobile(token TEXT PRIMARY KEY,member TEXT,expires INTEGER)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_domain_handoff(token TEXT PRIMARY KEY,account TEXT,expires INTEGER,challenge TEXT)'),
+      sql('DELETE FROM ow_domain_handoff WHERE expires<=?',now),
       sql('CREATE TABLE IF NOT EXISTS ow_pair(token TEXT PRIMARY KEY,account TEXT,expires INTEGER,challenge TEXT)'),
       sql('CREATE TABLE IF NOT EXISTS ow_companies(id TEXT PRIMARY KEY,name TEXT NOT NULL,address TEXT NOT NULL,invite TEXT UNIQUE)'),
       sql('CREATE TABLE IF NOT EXISTS ow_company_accounts(company TEXT,account TEXT,role TEXT NOT NULL,PRIMARY KEY(company,account))'),
@@ -61,6 +63,13 @@ export async function accounts({env,request},verifiedOwner=''){
         const login='owner:'+verifiedOwner
         await db.batch([sql("INSERT OR IGNORE INTO ow_accounts VALUES(?,?,?,'','',?)",crypto.randomUUID(),login,verifiedOwner.slice(0,60),verifiedOwner)])
         const {id}=await sql('SELECT id FROM ow_accounts WHERE login=?',login).first()
+        const challenge=url.searchParams.get('onwatchops')
+        if(challenge){
+          check(url.hostname==='t-hawthorne.com'&&/^[a-f0-9]{64}$/.test(challenge))
+          const code=random()
+          await db.batch([sql('INSERT INTO ow_domain_handoff VALUES(?,?,?,?)',await hash(code),id,now+120000,challenge)])
+          return redirect('https://onwatchops.com/onwatch/sites/#owner='+code)
+        }
         return await session(id,redirect('/onwatch/sites/'))
       }
       const state=cookieValue(request,'__Host-ow-state')
@@ -89,6 +98,13 @@ export async function accounts({env,request},verifiedOwner=''){
       const k=await hash((request.headers.get('CF-Connecting-IP')||'test')+op+Math.floor(now/600000))
       await db.batch([sql('INSERT INTO ow_limits VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1',k,now+600000)])
       check((await sql('SELECT n FROM ow_limits WHERE k=?',k).first()).n<=25,429,'Try again in ten minutes.')
+    }
+    if(op==='ownerHandoff'){
+      check(url.hostname==='onwatchops.com'&&/^[a-f0-9-]{72}$/.test(q.code||'')&&/^[a-f0-9-]{36}$/.test(q.verifier||''))
+      const row=await sql('DELETE FROM ow_domain_handoff WHERE token=? AND expires>? AND challenge=? RETURNING account',
+        await hash(q.code),now,await hash(q.verifier)).first()
+      check(row)
+      return await session(row.account,reply({}))
     }
     if(op==='signup'||op==='login'){
       check(typeof q.login==='string'&&/^[a-z0-9._-]{3,48}$/i.test(q.login)&&typeof q.password==='string'&&q.password.length>=12&&q.password.length<=256,400,'Choose a username and a password of at least 12 characters.')

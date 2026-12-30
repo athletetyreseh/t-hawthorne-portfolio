@@ -311,3 +311,30 @@ test('Owner pilot sends a single PDF to the verified owner even with client rout
  assert.equal(Buffer.from(sent[0].attachments[0].content,'base64').subarray(0,5).toString(),'%PDF-')
  assert.equal((await workspace(db,key,{})).reports[0].reportEmail,'Sent')
 })
+
+test('Owner domain handoff preserves memberships and rejects replay',async()=>{
+ const db=localDB(),email='owner@example.invalid',env={SCHEDULER_DB:db,OWNER_EMAIL:email}
+ await bootstrap(db,'Block 23','Owner',email)
+ const {onRequestGet}=await import('../functions/private/onwatch-account.js')
+ const verifier=crypto.randomUUID()
+ const challenge=createHash('sha256').update(verifier).digest('hex')
+ const request=new Request('https://t-hawthorne.com/private/onwatch-account?onwatchops='+challenge)
+ const handoff=await onRequestGet({env,request,data:{privateUser:{isAdmin:true,email}}})
+ assert.equal(handoff.status,303)
+ const destination=new URL(handoff.headers.get('Location'))
+ assert.equal(destination.hostname,'onwatchops.com')
+ const code=destination.hash.slice(7)
+ const call=(origin,body,cookie='')=>onRequest({env,request:new Request(origin+'/onwatch/account',{
+   method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)
+ })})
+ const origin=destination.origin
+ const command={op:'ownerHandoff',code,verifier}
+ assert.equal((await call(origin,{...command,verifier:crypto.randomUUID()})).status,403)
+ const redeemed=await call(origin,command)
+ assert.equal(redeemed.status,200)
+ const cookie=redeemed.headers.get('set-cookie').split(';')[0]
+ const account=await (await call(origin,{op:'list'},cookie)).json()
+ assert.ok(account.owner)
+ assert.equal(account.sites[0].site,'Block 23')
+ assert.equal((await call(origin,command)).status,403)
+})

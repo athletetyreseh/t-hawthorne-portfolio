@@ -12,7 +12,18 @@ if (location.hash.startsWith('#android=')) {
   }
   history.replaceState(null,'',location.pathname+location.search);
 }
+const ownerCode=location.hash.startsWith('#owner=')?location.hash.slice(7):'';
+if(ownerCode)history.replaceState(null,'',location.pathname+location.search);
 sessionStorage.removeItem('owChallenge');
+async function ownerSignIn(){
+  const verifier=crypto.randomUUID();
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+  const challenge=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
+  sessionStorage.removeItem('owOwnerRedeemed');
+  sessionStorage.setItem('owOwnerVerifier',verifier);
+  location.assign('https://t-hawthorne.com/private/onwatch-account?onwatchops='+challenge);
+}
+
 function androidChallenge() {
   const pending = JSON.parse(sessionStorage.getItem('owAndroidHandoff') || 'null');
   if (pending?.expires > Date.now()) return pending.challenge;
@@ -100,6 +111,15 @@ async function handoff(challenge) {
   anchor.click();
 }
 async function render() {
+  if(ownerCode&&!sessionStorage.getItem('owOwnerRedeemed')){
+    const verifier=sessionStorage.getItem('owOwnerVerifier');
+    sessionStorage.removeItem('owOwnerVerifier');
+    if(verifier){
+      try{await api('ownerHandoff',{code:ownerCode,verifier});}
+      catch{status.textContent='Owner sign-in expired. Please try again.';}
+    }
+    sessionStorage.setItem('owOwnerRedeemed','yes');
+  }
   const account = await api('list');
   panel.replaceChildren();
   actions.replaceChildren();
@@ -114,7 +134,10 @@ async function render() {
       ? {name:'Full name',login:'Username',password:'Password (at least 12 characters)'}
       : {login:'Username',password:'Password'});
     button(actions,creating?'Back to sign-in':'Create an account',()=>go(creating?'sites':'signup'));
-    if (!creating) link(actions,'Owner sign-in','/private/onwatch-account');
+    if (!creating){
+      if(location.hostname==='onwatchops.com')button(actions,'Owner sign-in',ownerSignIn);
+      else link(actions,'Owner sign-in','/private/onwatch-account');
+    }
     return;
   }
   const sites = account.sites || [];
