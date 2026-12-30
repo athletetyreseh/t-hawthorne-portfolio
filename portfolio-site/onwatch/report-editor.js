@@ -361,10 +361,51 @@ function reportEditor(source,selection,resume=false){
      if(type==='Yes or no')for(const choice of ['','Yes','No'])el(control,'option',choice)
      if(name==='priority')for(const priority of ['Routine','Important','Urgent'])el(control,'option',priority)
      if(control.tagName==='INPUT')control.type=({'Date & time':'datetime-local',Date:'date',Time:'time',Number:'number'})[type]||'text'
-     if(type==='Location'||type==='Incident type'){
+     if(type==='Date'||type==='Date & time'){
+       control.addEventListener('click',()=>{
+         try{control.showPicker?.()}catch{ /* Native editing remains available. */ }
+       })
+     }
+     if(type==='Incident type'){
+       const choices=siteIncidentOptions()
+       control.placeholder='Search incident types'
+       control.autocomplete='off'
+       let selected=report[name]??copy[name]??''
+       control.value=selected
+       const results=el(parent,'div')
+       results.style.cssText='max-height: min(240px,35dvh);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y'
+       results.hidden=true
+       function filterTypes(query){
+         results.replaceChildren()
+         for(const option of choices){
+           if(!option.toLowerCase().includes(query.trim().toLowerCase()))continue
+           const row=button(results,option,()=>{
+             selected=control.value=option
+             results.hidden=true
+             control.blur()
+             control.dispatchEvent(new Event('change',{bubbles:true}))
+           })
+           row.type='button'
+           row.style.cssText='display:block;width:100%;min-height:48px;text-align:left'
+         }
+         if(!results.childElementCount)el(results,'small','No matching incident types')
+         results.scrollTop=0
+         results.hidden=false
+       }
+       control.onfocus=()=>{control.select();filterTypes('')}
+       control.oninput=()=>filterTypes(control.value)
+       parent.onfocusout=event=>{
+         if(!parent.contains(event.relatedTarget)){
+           control.value=selected
+           results.hidden=true
+         }
+       }
+       item.value=()=>selected
+       return
+     }
+     if(type==='Location'){
        const list=el(parent,'datalist');list.id=crypto.randomUUID();control.setAttribute('list',list.id)
-       const choices=type==='Location'?[data.site,'Garage','Lobby','Loading bay',...(data.tools.locations||[]).map(x=>x.name)]:siteIncidentOptions()
-       for(const v of choices)el(list,'option',v)
+       for(const v of [data.site,'Garage','Lobby','Loading bay',...(data.tools.locations||[]).map(x=>x.name)])el(list,'option',v)
      }
      control.value=report[name]??copy[name]??''
      item.value=()=>control.type==='datetime-local'?control.value.replace('T',' '):control.value.trim()
