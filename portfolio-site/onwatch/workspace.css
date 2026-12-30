@@ -102,3 +102,5 @@ html {scroll-padding-bottom:175px}
 body.ready header .site-picker {display:flex;align-items:center;gap:9px;min-height:44px;text-align:left}
 .site-picker svg {flex:none;color:#a6a6aa;width:.72em;height:.72em}
 .site-picker:hover svg,.site-picker:focus-visible svg {color:white}
+
+.onwatch-brand {display:block;width:120px;height:120px;object-fit:cover;margin:0 auto 10px;border-radius:24px}
