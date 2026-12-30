@@ -129,22 +129,57 @@ function homeDashboard(tabs,change){
    if(time)el(copy,'small',new Date(time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Phoenix'}))
    el(copy,'p',message)
  }
+ if(data.tools.passdowns.length){
  const notes=panel('Pass-down','Pass-down')
  for(const p of data.tools.passdowns.slice(-6).reverse())
    row(notes,p.owner,p.text,p.stamp,'Pass-down',data.duty.find(person=>person.name===p.owner)?.photo)
- if(!data.tools.passdowns.length)el(notes,'p','No shift notes yet')
+ }
+ if(data.activity.length){
  const live=panel('Live site activity','Activity')
  for(const [,time,name,kind,text] of data.activity.slice(0,5))
    row(live,name,kind==='scans'?'Scanned · '+text:text,time,'Activity')
- if(!data.activity.length)el(live,'p','No activity yet')
+ }
+ if(data.joins?.length||data.tools.notices?.length){
  const team=panel('Team announcements','Team')
  if(data.joins?.length)button(team,'●  '+data.joins.length+' pending site requests',()=>change('Team'))
  for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,n.details,n.stamp,'Team')
- if(!data.tools.notices?.length)el(team,'p','No announcements yet')
+ }
  const visitors=data.tools.visitors.filter(v=>!v.departed)
+ if(visitors.length){
  const list=panel('Visitors · '+visitors.length,'Visitors')
  for(const v of visitors.slice(-3).reverse())row(list,v.name,'Checked in',v.arrived,'Visitors')
- if(!visitors.length)el(list,'p','No visitors on site')
+ }
+ boards.dataset.count=boards.childElementCount
+ boards.hidden=!boards.childElementCount
+}
+async function siteAccount(body){
+ const response=await fetch('/onwatch/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error||'Site access is unavailable.')
+ return result
+}
+async function assignWorkspace(member){
+ const picker=el(document.body,'dialog')
+ picker.className='report-editor'
+ picker.onclose=()=>picker.remove()
+ picker.showModal()
+ button(picker,'Close',()=>picker.close())
+ el(picker,'h2','Assign '+member.name+' to a site')
+ const status=el(picker,'output','Loading sites…')
+ try{
+   const {sites=[]}=await siteAccount({op:'list'})
+   const targets=sites.filter(site=>site.role==='Site manager'&&site.site!==data.site)
+   status.textContent=targets.length?'New assignments start with Guard access.':'Sign in with an account that manages another site.'
+   for(const target of targets)button(picker,target.site,async event=>{
+     const control=event.currentTarget
+     control.disabled=true
+     try{
+       await siteAccount({op:'assignSite',source:data.id,target:target.id,member:member.id})
+       control.textContent=target.site+' · Assigned'
+       status.textContent=member.name+' can now switch to '+target.site+'.'
+     }catch(error){status.textContent=error.message;control.disabled=false}
+   }).className='choice'
+ }catch(error){status.textContent=error.message}
 }
 async function switchWorkspace(){
  const picker=el(document.body,'dialog')
@@ -154,13 +189,8 @@ async function switchWorkspace(){
  button(picker,'Close',()=>picker.close())
  el(picker,'h2','My sites')
  const status=el(picker,'output','Loading sites…')
- const account=async body=>{
-   const response=await fetch('/onwatch/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-   if(!response.ok)throw Error('Sign in again to manage sites.')
-   return response.json()
- }
  try{
-   const {sites=[]}=await account({op:'list'})
+   const {sites=[],owner}=await siteAccount({op:'list'})
    status.textContent=sites.length?'':'Sign in to view linked sites.'
    for(const site of sites){
      const item=button(picker,site.site+' · '+site.role+(site.id===data.id?' ✓':''),async()=>{
@@ -168,7 +198,7 @@ async function switchWorkspace(){
        if(editing&&!confirm('Discard unsaved changes and switch sites?'))return
        try{
          for(const b of picker.querySelectorAll('button'))b.disabled=true
-         await account({op:'open',id:site.id})
+         await siteAccount({op:'open',id:site.id})
          location.assign('/onwatch/')
        }catch(e){
          status.textContent=e.message
@@ -176,6 +206,22 @@ async function switchWorkspace(){
        }
      })
      item.className='choice'
+   }
+   if(sites.length||owner){
+     const form=el(picker,'form')
+     const code=input(form,'Site invite code')
+     form.onsubmit=e=>e.preventDefault()
+     button(form,'Request access',async()=>{
+       if(!code.value.trim())return
+       try{await siteAccount({op:'join',code:code.value.trim()});status.textContent='Request sent to the site manager.';code.value=''}
+       catch(e){status.textContent=e.message}
+     })
+     if(owner)for(const name of ['Block 23','CityScape'])if(!sites.some(site=>site.site===name)){
+       button(picker,'Add '+name+' to my sites',async()=>{
+         try{await siteAccount({op:'create',site:name});picker.close();switchWorkspace()}
+         catch(e){status.textContent=e.message}
+       })
+     }
    }
  }catch(e){status.textContent=e.message}
  button(picker,'Add or manage sites',()=>location.assign('/onwatch/sites/'))

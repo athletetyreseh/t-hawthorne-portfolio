@@ -168,6 +168,23 @@ export async function accounts({env,request},verifiedOwner=''){
       check(member)
       return await remember(request,env,member,reply({}))
     }
+    if(op==='assignSite'){
+      const target=await sql("SELECT m.site FROM ow_links l JOIN ow_members m ON m.id=l.member WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'",a.id,q.target).first()
+      const source=await sql("SELECT m.site FROM ow_links l JOIN ow_members m ON m.id=l.member WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'",a.id,q.source).first()
+      check(target&&source&&source.site!==target.site)
+      const employee=await sql('SELECT m.name,l.account FROM ow_members m JOIN ow_links l ON l.member=m.id WHERE m.site=? AND m.id=? AND m.enabled=1',source.site,q.member).first()
+      check(employee,400,'The employee must have a linked OnWatch account.')
+      const id=crypto.randomUUID()
+      const manager="SELECT 1 FROM ow_links l JOIN ow_members m ON m.id=l.member WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'"
+      const result=await db.batch([
+        sql("INSERT INTO ow_members SELECT ?,?,?,?,'Guard','[]',1 WHERE EXISTS ("+manager+") AND EXISTS ("+manager+") AND EXISTS (SELECT 1 FROM ow_links l JOIN ow_members m ON m.id=l.member WHERE l.account=? AND m.id=? AND m.enabled=1)",
+          id,target.site,employee.name,await hash(random()),a.id,q.source,a.id,q.target,employee.account,q.member),
+        sql('INSERT INTO ow_links SELECT ?,site,id FROM ow_members WHERE id=?',employee.account,id),
+        sql('UPDATE ow_versions SET version=version+1 WHERE site=? AND EXISTS (SELECT 1 FROM ow_members WHERE id=?)',target.site,id)
+      ])
+      check(result[0].meta.changes)
+      return reply({})
+    }
     if(op==='claim'){
       const member=await sql('SELECT m.id,m.site,o.email FROM ow_members m LEFT JOIN ow_owner_links o ON o.member=m.id WHERE m.digest=? AND m.enabled=1',await hash(q.key)).first()
       if(member?.email)check(owner&&member.email===a.email)

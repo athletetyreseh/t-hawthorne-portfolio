@@ -47,14 +47,14 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=4">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=5">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=3"></script>
 <script src="/onwatch/report-editor.js?v=3"></script>
 <script src="/onwatch/navigation.js"></script>
-<script src="/onwatch/home.js?v=5"></script>
+<script src="/onwatch/home.js?v=6"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -868,6 +868,7 @@ function draw(){
  for(let u of data.staff){
  let a=el(main,'details');el(a,'summary',u.name+'   ·   '+u.role+(u.enabled?'':' · Inactive'))
  if(u.id===data.id)continue
+ if(u.enabled)button(a,'Assign to another site',()=>assignWorkspace(u))
  let r=input(a,'Role',roles,u.role),enabled=input(a,'Active site access');enabled.type='checkbox';enabled.checked=u.enabled
  let grants=rights.map(k=>{let x=input(a,k);x.type='checkbox';x.checked=u.rights.includes(k);return x})
  r.onchange=()=>grants.forEach(x=>x.checked=r.value!=='Guard')

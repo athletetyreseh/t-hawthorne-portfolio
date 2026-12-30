@@ -104,3 +104,26 @@ body.ready header .site-picker {display:flex;align-items:center;gap:9px;min-heig
 .site-picker:hover svg,.site-picker:focus-visible svg {color:white}
 
 .onwatch-brand {display:block;width:120px;height:120px;object-fit:cover;margin:0 auto 10px;border-radius:24px}
+/* Keep the fixed search surface visually flush with the bottom dock. */
+body.ready #workspace-search {
+  background:#050505;
+  padding-top:8px;
+}
+#workspace-search svg {top:22px}
+.dashboard .home-launch {margin-bottom:18px}
+.dashboard .boards {margin-bottom:6px}
+.dashboard .boards[hidden] {display:none}
+.dashboard .boards[data-count="1"] {grid-template-columns:1fr}
+.dashboard .boards[data-count="2"] {grid-template-columns:1.45fr 1fr}
+.dashboard .boards[data-count="3"] {grid-template-columns:1.45fr 1fr 1fr}
+.dashboard .boards:not([data-count="4"]) {grid-template-rows:none}
+.dashboard .boards:not([data-count="4"]) section {grid-column:auto;grid-row:auto}
+@media(max-width:740px){
+ .dashboard .boards[data-count] {grid-template-columns:1fr}
+ body.ready.dashboard {padding-bottom:150px}
+}
+@media(min-width:960px) and (min-height:760px){
+ .dashboard .boards {height:max(220px,calc(100dvh - 535px))}
+ .dashboard .boards[hidden] {height:0}
+ body.ready.dashboard {padding-bottom:139px}
+}

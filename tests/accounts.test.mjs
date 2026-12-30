@@ -89,3 +89,29 @@ test('History search limits results to the signed-in site and shared fields',asy
  await assert.rejects(workspace(db,guard,{...search,kind:'report'}),{status:400})
  await assert.rejects(workspace(db,guard,{...search,expectedMember:'other'}),{status:409})
 })
+
+test('Managers can assign linked staff only across sites they manage',async()=>{
+ const {onRequestGet}=await import('../functions/private/onwatch-account.js')
+ const db=localDB(),email='owner@example.org',env={OWNER_EMAIL:email,SCHEDULER_DB:db}
+ const origin='https://test.invalid'
+ const request=new Request(origin+'/private/onwatch-account')
+ const owner=await onRequestGet({request,env,data:{privateUser:{email,isAdmin:true}}})
+ const ownerCookie=owner.headers.get('set-cookie').split(';')[0]
+ const api=(body,cookie=ownerCookie)=>onRequest({env,request:new Request(origin+'/onwatch/account',{
+   method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)
+ })})
+ const source=(await bootstrap(db,'Block 23','Lead',email)).key
+ for(const site of ['Block 23','CityScape'])assert.equal((await api({op:'create',site})).status,200)
+ const {sites}=await (await api({op:'list'})).json()
+ const worker=(await workspace(db,source,{op:'invite',name:'Staff',role:'Guard'})).key
+ const signup=await api({op:'signup',login:'teststaff',name:'Staff',password:'synthetic password'})
+ const workerCookie=signup.headers.get('set-cookie').split(';')[0]
+ assert.equal((await api({op:'claim',key:worker},workerCookie)).status,200)
+ const member=(await workspace(db,worker,{})).id
+ const assignment={op:'assignSite',source:sites[0].id,target:sites[1].id,member}
+ assert.equal((await api(assignment,workerCookie)).status,403)
+ assert.equal((await api(assignment)).status,200)
+ assert.equal((await api(assignment)).status,409)
+ const assigned=(await (await api({op:'list'},workerCookie)).json()).sites
+ assert.deepEqual(assigned.map(({site,role})=>[site,role]),[['Block 23','Guard'],['CityScape','Guard']])
+})
