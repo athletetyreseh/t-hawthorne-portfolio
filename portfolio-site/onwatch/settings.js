@@ -94,6 +94,7 @@ function settings(section='Account'){
    if(category==='Workspace'){
      const site=group('CURRENT SITE')
      site(data.site,data.role)
+     site('Company information','Name, address and company access','Open',()=>location.assign('/onwatch/sites/?companies=1'))
      site('Connection',$('#sync').textContent,'Refresh',()=>{if(!editing){prefs.close();api()}else alert('Finish your current edit before refreshing.')})
      if(data.staff){
        const team=group('ADMINISTRATION')

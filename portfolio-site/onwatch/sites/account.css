@@ -30,3 +30,8 @@ details form { padding-top:14px }
 summary { cursor:pointer; font-weight:600; padding:4px 0 }
 output { display:block; margin-top:16px; color:#ffc28e }
 output:empty { display:none }
+
+.site-group { display:grid; gap:10px }
+.site-group h2 { margin:4px 0 0; font-size:15px; color:#bcbcc4 }
+details details { margin-top:10px }
+code { display:block; padding:10px 0; font-size:16px; user-select:all }

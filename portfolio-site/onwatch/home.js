@@ -171,15 +171,16 @@ async function assignWorkspace(member){
  const status=el(picker,'output','Loading sites…')
  try{
    const {sites=[]}=await siteAccount({op:'list'})
-   const targets=sites.filter(site=>site.role==='Site manager'&&site.site!==data.site)
-   status.textContent=targets.length?'New assignments start with Guard access.':'Sign in with an account that manages another site.'
-   for(const target of targets)button(picker,target.site,async event=>{
+   const source=sites.find(site=>site.id===data.id)
+   const targets=sites.filter(site=>source&&site.role==='Site manager'&&site.id!==source.id&&site.companyId===source.companyId)
+   status.textContent=targets.length?'New assignments start with Guard access.':'Sign in with an account that manages another site in this company.'
+   for(const target of targets)button(picker,target.siteLabel||target.site,async event=>{
      const control=event.currentTarget
      control.disabled=true
      try{
        await siteAccount({op:'assignSite',source:data.id,target:target.id,member:member.id})
-       control.textContent=target.site+' · Assigned'
-       status.textContent=member.name+' can now switch to '+target.site+'.'
+       control.textContent=(target.siteLabel||target.site)+' · Assigned'
+       status.textContent=member.name+' can now switch to '+(target.siteLabel||target.site)+'.'
      }catch(error){status.textContent=error.message;control.disabled=false}
    }).className='choice'
  }catch(error){status.textContent=error.message}
@@ -196,7 +197,7 @@ async function switchWorkspace(){
    const {sites=[]}=await siteAccount({op:'list'})
    status.textContent=sites.length?'':'Sign in to view linked sites.'
    for(const site of sites){
-     const item=button(picker,site.site+' · '+site.role+(site.id===data.id?' ✓':''),async()=>{
+     const item=button(picker,(site.siteLabel||site.site)+' · '+site.role+(site.company?' · '+site.company:'')+(site.id===data.id?' ✓':''),async()=>{
        if(site.id===data.id){picker.close();return}
        if(editing&&!confirm('Discard unsaved changes and switch sites?'))return
        try{

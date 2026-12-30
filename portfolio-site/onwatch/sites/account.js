@@ -4,7 +4,7 @@ const title = document.querySelector('#title');
 const identity = document.querySelector('#identity');
 const status = document.querySelector('output');
 const params = new URLSearchParams(location.search);
-let screen = params.has('manage') ? 'manage' : 'sites';
+let screen = params.has('companies') ? 'companies' : params.has('manage') ? 'manage' : 'sites';
 if (location.hash.startsWith('#android=')) {
   const challenge = location.hash.slice(9);
   if (/^[a-zA-Z0-9_-]{43}$/.test(challenge)) {
@@ -66,7 +66,7 @@ function form(parent,label,op,fields,collapsed=false) {
   for (const [name,hint] of Object.entries(fields)) {
     const input = add(add(entry,'label',hint),'input');
     input.name = name;
-    input.required = true;
+    input.required = name !== 'address';
     input.maxLength = 256;
     if (['password','key'].includes(name)) input.type = 'password';
     input.autocomplete = name === 'password' ? (op === 'signup' ? 'new-password' : 'current-password') : name === 'login' ? 'username' : 'off';
@@ -74,7 +74,7 @@ function form(parent,label,op,fields,collapsed=false) {
   add(entry,'button',label).className = 'primary';
   entry.onsubmit = run(async () => {
     await api(op,Object.fromEntries(new FormData(entry)));
-    if (op === 'login' || op === 'signup') screen = 'sites';
+    if (screen === 'signup') screen = 'sites';
     await render();
   });
 }
@@ -119,23 +119,61 @@ async function render() {
   }
   const sites = account.sites || [];
   const pending = account.pending || [];
+  const companies = account.companies || [];
+  if (screen === 'companies') {
+    title.textContent = 'Companies';
+    button(actions,'Back to my sites',()=>go('sites'));
+    const setup = add(panel,'details');
+    add(setup,'summary','Set up a company');
+    form(setup,'Create company','createCompany',{name:'Company name',address:'Company address (optional)'});
+    form(panel,'Join a company','joinCompany',{code:'Company invite code'},true);
+    for (const company of companies) {
+      const card = add(panel,'details');
+      add(card,'summary',company.name);
+      add(card,'p',company.address || 'Company address has not been added');
+      if (company.role === 'Admin') {
+        const settings = add(card,'details');
+        add(settings,'summary','General information');
+        const entry = add(settings,'form');
+        const name = add(add(entry,'label','Company name'),'input');
+        const address = add(add(entry,'label','Company address'),'input');
+        name.value = company.name;
+        name.required = true;
+        address.value = company.address;
+        add(entry,'button','Save company information').className = 'primary';
+        entry.onsubmit = run(async()=>{
+          await api('companyDetails',{company:company.id,name:name.value,address:address.value});
+          await render();
+          status.textContent = 'Company information saved.';
+        });
+        const invite = add(card,'div');
+        button(invite,'Generate company invite',async()=>{
+          if(!confirm('Generate a new company code? Any previous code will stop working.'))return;
+          const {code}=await api('companyInvite',{company:company.id});
+          invite.querySelector('code')?.remove();
+          add(invite,'code',code);
+          status.textContent='Share this code with people joining your company. Site access is assigned separately.';
+        },'text-link');
+        const create = add(card,'details');
+        add(create,'summary','Set up a site');
+        const siteForm = add(create,'form');
+        const site = add(add(siteForm,'label','Site name'),'input');
+        site.required = true;
+        add(siteForm,'button','Create site').className = 'primary';
+        siteForm.onsubmit = run(async()=>{
+          await api('create',{company:company.id,site:site.value});
+          await go('sites');
+        });
+      } else add(card,'p','Ask your site manager for a site invite or assignment.');
+    }
+    return;
+  }
   if (screen === 'manage') {
     title.textContent = 'Manage site access';
     button(actions,'Back to my sites',()=>go('sites'));
     form(panel,'Join a site','join',{code:'Site invite code'},true);
-    form(panel,'Set up a site','create',{org:'Organization',site:'Site name'},true);
     form(panel,'Link a site key','claim',{key:'Personal access key'},true);
-    const presets = (account.sitePresets || []).filter(name=>!sites.some(site=>site.site===name));
-    if (presets.length) {
-      const catalog = add(panel,'details');
-      add(catalog,'summary','IPSA site directory');
-      const select = add(add(catalog,'label','Site'),'select');
-      for (const name of presets) add(select,'option',name);
-      button(catalog,'Add selected site',async()=>{
-        await api('create',{site:select.value});
-        await go('sites');
-      });
-    }
+    button(actions,'Companies',()=>go('companies'));
     const security = add(panel,'details');
     add(security,'summary','Linked devices');
     button(security,'Disconnect linked phones',async()=>{
@@ -154,11 +192,22 @@ async function render() {
       return render();
     });
   } else {
+    const grouped = new Map();
     for (const site of sites) {
-      const control = button(panel,'',()=>openSite(site),'site');
-      add(control,'strong',site.site);
-      add(control,'small',site.role);
-      add(control,'span','→').setAttribute('aria-hidden','true');
+      const group = site.companyId || '';
+      if (!grouped.has(group)) grouped.set(group,[]);
+      grouped.get(group).push(site);
+    }
+    for (const entries of grouped.values()) {
+      const section=add(panel,'section');
+      section.className='site-group';
+      if (grouped.size>1||entries[0].company) add(section,'h2',entries[0].company || 'Other assigned sites');
+      for (const site of entries) {
+        const control = button(section,'',()=>openSite(site),'site');
+        add(control,'strong',site.siteLabel || site.site);
+        add(control,'small',site.role);
+        add(control,'span','→').setAttribute('aria-hidden','true');
+      }
     }
     if (!sites.length && !pending.some(request=>request.status==='Pending')) {
       form(panel,'Request site access','join',{code:'Site invite code'});
@@ -166,6 +215,7 @@ async function render() {
     for (const request of pending) add(panel,'small',request.site+' · '+request.status);
     if (pending.some(request=>request.status==='Pending')) button(actions,'Refresh requests',render);
   }
+  button(actions,companies.length?'Companies':'Set up or join a company',()=>go('companies'));
   button(actions,'Manage site access',()=>go('manage'));
   button(actions,'Sign out',signOut);
 }

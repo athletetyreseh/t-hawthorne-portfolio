@@ -4,8 +4,6 @@ import {watchDb,remember} from '../_shared/onwatch-device.js'
 const cookie='__Host-ow-account'
 const random=()=>crypto.randomUUID()+crypto.randomUUID()
 const day=86400000
-const ipsaSites=['23rd Ave WTP','Biltmore Fashion Park','Block 23','CityScape','COP Water','Dunlap WTP',
-  'Kimpton Hotel Palomar Phoenix','PV','RED Development','The Camelback Colonnade','The Grove']
 const check=(condition,status=403,message='Sign in again or check your credentials.')=>{
   if(!condition)throw Object.assign(new Error(message),{status})
 }
@@ -50,6 +48,9 @@ export async function accounts({env,request},verifiedOwner=''){
       sql('CREATE TABLE IF NOT EXISTS ow_sessions(token TEXT PRIMARY KEY,account TEXT,expires INTEGER)'),
       sql('CREATE TABLE IF NOT EXISTS ow_mobile(token TEXT PRIMARY KEY,member TEXT,expires INTEGER)'),
       sql('CREATE TABLE IF NOT EXISTS ow_pair(token TEXT PRIMARY KEY,account TEXT,expires INTEGER,challenge TEXT)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_companies(id TEXT PRIMARY KEY,name TEXT NOT NULL,address TEXT NOT NULL,invite TEXT UNIQUE)'),
+      sql('CREATE TABLE IF NOT EXISTS ow_company_accounts(company TEXT,account TEXT,role TEXT NOT NULL,PRIMARY KEY(company,account))'),
+      sql('CREATE TABLE IF NOT EXISTS ow_company_sites(site TEXT PRIMARY KEY,company TEXT NOT NULL,label TEXT NOT NULL)'),
       sql('CREATE TABLE IF NOT EXISTS ow_limits(k TEXT PRIMARY KEY,n INTEGER,expires INTEGER)'),
       ...['sessions','mobile','pair','limits'].map(t=>sql('DELETE FROM ow_'+t+' WHERE expires<=?',now))
     ])
@@ -83,7 +84,7 @@ export async function accounts({env,request},verifiedOwner=''){
       await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
       return setCookie(reply({}),cookie,'',0)
     }
-    if(['signup','login','join','pair','claim','create'].includes(op)){
+    if(['signup','login','join','pair','claim','create','joinCompany','createCompany'].includes(op)){
       const k=await hash((request.headers.get('CF-Connecting-IP')||'test')+op+Math.floor(now/600000))
       await db.batch([sql('INSERT INTO ow_limits VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1',k,now+600000)])
       check((await sql('SELECT n FROM ow_limits WHERE k=?',k).first()).n<=25,429,'Try again in ten minutes.')
@@ -103,7 +104,7 @@ export async function accounts({env,request},verifiedOwner=''){
       await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,?,?,'')",id,login,q.name.trim(),salt,proof)])
       return await session(id,reply({}))
     }
-    const memberships=account=>list(sql('SELECT m.id,m.site,m.name,m.role FROM ow_links l JOIN ow_members m ON m.id=l.member AND m.site=l.site WHERE l.account=? AND m.enabled=1 ORDER BY m.site',account))
+    const memberships=account=>list(sql('SELECT m.id,m.site,m.name,m.role,c.id AS companyId,c.name AS company,cs.label AS siteLabel FROM ow_links l JOIN ow_members m ON m.id=l.member AND m.site=l.site LEFT JOIN ow_company_sites cs ON cs.site=m.site LEFT JOIN ow_companies c ON c.id=cs.company WHERE l.account=? AND m.enabled=1 ORDER BY m.site',account))
     if(op==='mobileSites'){
       const bearer=request.headers.get('Authorization')?.match(/^Bearer (\S{24,256})$/)?.[1]
       check(bearer)
@@ -151,6 +152,48 @@ export async function accounts({env,request},verifiedOwner=''){
     if(!a&&op==='list')return reply({google})
     check(a)
     const owner=a.login.startsWith('owner:')&&!!a.email&&a.email===env.OWNER_EMAIL?.toLowerCase()
+    const companyAccess=id=>sql('SELECT c.id,c.name,c.address,ca.role FROM ow_companies c JOIN ow_company_accounts ca ON ca.company=c.id WHERE ca.account=? AND c.id=?',a.id,id).first()
+    // Associate the two existing workspaces with company metadata while keeping
+    // their site identifiers, report history and membership credentials intact.
+    if(owner&&['list','create'].includes(op)){
+      const existing=await list(sql("SELECT m.site FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE o.email=? AND m.enabled=1 AND m.role='Site manager' AND m.site IN ('Block 23','CityScape')",a.email))
+      if(existing.length){
+        const company='legacy-ipsa'
+        await db.batch([
+          sql("INSERT INTO ow_companies VALUES(?,'IPSA Security Services','',NULL) ON CONFLICT DO NOTHING",company),
+          sql("INSERT INTO ow_company_accounts VALUES(?,?,'Admin') ON CONFLICT DO NOTHING",company,a.id),
+          ...existing.map(({site})=>sql('INSERT INTO ow_company_sites VALUES(?,?,?) ON CONFLICT DO NOTHING',site,company,site))
+        ])
+      }
+    }
+    if(op==='createCompany'){
+      check(text(q.name,55)&&!q.name.includes('/')&&typeof q.address==='string'&&q.address.length<=250,400)
+      const id=crypto.randomUUID()
+      await db.batch([
+        sql('INSERT INTO ow_companies VALUES(?,?,?,NULL)',id,q.name.trim(),q.address.trim()),
+        sql("INSERT INTO ow_company_accounts VALUES(?,?,'Admin')",id,a.id)
+      ])
+      return reply({id})
+    }
+    if(op==='joinCompany'){
+      const code=String(q.code||'').trim().toUpperCase()
+      const company=await sql('SELECT id FROM ow_companies WHERE invite=?',await hash(code)).first()
+      check(company,400,'Check the company invite code.')
+      await db.batch([sql("INSERT INTO ow_company_accounts VALUES(?,?,'Member') ON CONFLICT DO NOTHING",company.id,a.id)])
+      return reply({})
+    }
+    if(op==='companyDetails'||op==='companyInvite'){
+      const company=await companyAccess(q.company)
+      check(company?.role==='Admin')
+      if(op==='companyInvite'){
+        const code=crypto.randomUUID().replaceAll('-','').slice(0,16).toUpperCase()
+        await db.batch([sql('UPDATE ow_companies SET invite=? WHERE id=?',await hash(code),company.id)])
+        return reply({code})
+      }
+      check(text(q.name,55)&&!q.name.includes('/')&&typeof q.address==='string'&&q.address.length<=250,400)
+      await db.batch([sql('UPDATE ow_companies SET name=?,address=? WHERE id=?',q.name.trim(),q.address.trim(),company.id)])
+      return reply({})
+    }
     if(op==='list'){
       if(owner){
         // A verified owner can recover memberships already registered to that email.
@@ -161,7 +204,12 @@ export async function accounts({env,request},verifiedOwner=''){
           ON CONFLICT DO NOTHING`,a.id,a.email)])
       }
       const pending=await list(sql("SELECT site,json_extract(body,'$.status') AS status FROM ow_records WHERE kind='joinRequest' AND owner=? AND json_extract(body,'$.status')!='Approved'",a.id))
-      return reply({name:a.name,sites:await memberships(a.id),pending,owner,...(owner?{sitePresets:ipsaSites}:{})})
+      const companies=await list(sql(`SELECT c.id,c.name,c.address,COALESCE(ca.role,'Site member') AS role
+        FROM ow_companies c LEFT JOIN ow_company_accounts ca ON ca.company=c.id AND ca.account=?
+        WHERE ca.account=? OR EXISTS(SELECT 1 FROM ow_company_sites cs JOIN ow_links l ON l.site=cs.site
+          JOIN ow_members m ON m.id=l.member AND m.enabled=1 WHERE cs.company=c.id AND l.account=?)
+        ORDER BY c.name`,a.id,a.id,a.id))
+      return reply({name:a.name,sites:await memberships(a.id),pending,owner,companies})
     }
     if(op==='transfer'){
       check(/^[a-zA-Z0-9_-]{43}$/.test(q.challenge))
@@ -179,9 +227,10 @@ export async function accounts({env,request},verifiedOwner=''){
       return await remember(request,env,member,reply({}))
     }
     if(op==='assignSite'){
-      const target=await sql("SELECT m.site FROM ow_links l JOIN ow_members m ON m.id=l.member WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'",a.id,q.target).first()
-      const source=await sql("SELECT m.site FROM ow_links l JOIN ow_members m ON m.id=l.member WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'",a.id,q.source).first()
+      const target=await sql("SELECT m.site,cs.company FROM ow_links l JOIN ow_members m ON m.id=l.member LEFT JOIN ow_company_sites cs ON cs.site=m.site WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'",a.id,q.target).first()
+      const source=await sql("SELECT m.site,cs.company FROM ow_links l JOIN ow_members m ON m.id=l.member LEFT JOIN ow_company_sites cs ON cs.site=m.site WHERE l.account=? AND m.id=? AND m.enabled=1 AND m.role='Site manager'",a.id,q.source).first()
       check(target&&source&&source.site!==target.site)
+      check((!source.company&&!target.company)||source.company===target.company,403,'Select another site in the same company.')
       const employee=await sql('SELECT m.name,l.account FROM ow_members m JOIN ow_links l ON l.member=m.id WHERE m.site=? AND m.id=? AND m.enabled=1',source.site,q.member).first()
       check(employee,400,'The employee must have a linked OnWatch account.')
       const id=crypto.randomUUID()
@@ -201,16 +250,31 @@ export async function accounts({env,request},verifiedOwner=''){
       check(member)
       await db.batch([sql('INSERT INTO ow_links VALUES(?,?,?)',a.id,member.site,member.id)])
     }else if(op==='create'){
-      const legacy=ipsaSites.includes(q.site)&&!q.org
-      check(legacy?owner:text(q.org,55)&&text(q.site,55)&&![q.org,q.site].some(s=>s.includes('/')))
-      const site=legacy?q.site:q.org.trim()+' / '+q.site.trim()
+      const legacy=owner&&['Block 23','CityScape'].includes(q.site)&&!q.org&&!q.company
+      check(text(q.site,55)&&!q.site.includes('/'),400)
+      let company=q.company?await companyAccess(q.company):null
+      const compatibility=legacy||(!q.company&&text(q.org,55)&&!q.org.includes('/'))
+      check(company?.role==='Admin'||compatibility,403,'Set up a company or ask a company admin to create this site.')
+      const companyWrites=[]
+      if(!company){
+        const name=legacy?'IPSA Security Services':q.org.trim()
+        const owned=await sql("SELECT c.id,c.name FROM ow_companies c JOIN ow_company_accounts ca ON ca.company=c.id WHERE ca.account=? AND ca.role='Admin' AND c.name=? COLLATE NOCASE",a.id,name).first()
+        company=owned||{id:legacy?'legacy-ipsa':crypto.randomUUID(),name}
+        if(!owned)companyWrites.push(
+          sql('INSERT INTO ow_companies VALUES(?,?,?,NULL) ON CONFLICT DO NOTHING',company.id,name,''),
+          sql("INSERT INTO ow_company_accounts VALUES(?,?,'Admin') ON CONFLICT DO NOTHING",company.id,a.id))
+      }
+      const label=q.site.trim()
+      const site=legacy?label:company.name+' / '+label
       const m=legacy&&await sql("SELECT m.id FROM ow_members m JOIN ow_owner_links o ON o.member=m.id WHERE m.site=? AND o.email=? AND m.enabled=1 AND m.role='Site manager'",site,a.email).first()
       const id=m?.id||crypto.randomUUID()
-      await db.batch([...(m?[]:[
-        sql('INSERT INTO ow_versions VALUES(?,0)',site),
+      await db.batch([...companyWrites,...(m?[]:[
+        sql('INSERT INTO ow_versions VALUES (?,0)',site),
         sql("INSERT INTO ow_members VALUES(?,?,?,?,'Site manager',?,1)",id,site,a.name,await hash(random()),JSON.stringify(['analytics','reports','review','patrol','schedule','operations'])),
         ...(legacy?[sql('INSERT INTO ow_owner_links VALUES(?,?)',id,a.email)]:[])
-      ]),sql('INSERT INTO ow_links VALUES(?,?,?)',a.id,site,id)])
+      ]),
+      sql('INSERT INTO ow_company_sites VALUES(?,?,?) ON CONFLICT DO NOTHING',site,company.id,label),
+      sql('INSERT INTO ow_links VALUES(?,?,?)',a.id,site,id)])
     }else if(op==='join'){
       const code=String(q.code).trim().toUpperCase()
       const row=await sql('SELECT site FROM ow_codes WHERE code=?',code).first()
