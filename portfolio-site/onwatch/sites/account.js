@@ -140,9 +140,44 @@ async function render() {
         name.value = company.name;
         name.required = true;
         address.value = company.address;
+        const logo=add(add(entry,'label','Report logo'),'input');
+        logo.type='file';
+        logo.accept='image/png,image/jpeg';
+        const preview=add(entry,'img');
+        preview.style.cssText='max-width:150px;background:white';
+        preview.hidden=!company.logo;
+        if(company.logo)preview.src=company.logo;
+        button(entry,'Remove logo',()=>{company.logo='';preview.hidden=true;logo.value='';});
+        const pdf=add(add(entry,'label','Attach a PDF to each routed report email'),'input');
+        pdf.type='checkbox';
+        pdf.style.width='auto';
+        pdf.checked=company.pdf;
+        for(const site of sites.filter(s=>s.companyId===company.id)){
+          const location=add(card,'form');
+          const field=add(add(location,'label',site.siteLabel+' · report address'),'input');
+          field.value=site.address;
+          field.maxLength=250;
+          add(location,'button','Save site address');
+          location.onsubmit=run(async()=>{
+            await api('reportAddress',{company:company.id,site:site.site,address:field.value});
+            status.textContent='Site address saved.';
+          });
+        }
         add(entry,'button','Save company information').className = 'primary';
         entry.onsubmit = run(async()=>{
-          await api('companyDetails',{company:company.id,name:name.value,address:address.value});
+          if(logo.files.length){
+            const image=await createImageBitmap(logo.files[0]);
+            const ratio=Math.min(1,480/image.width,240/image.height);
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(image.width*ratio));
+            canvas.height=Math.max(1,Math.round(image.height*ratio));
+            const ctx=canvas.getContext('2d');
+            ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.drawImage(image,0,0,canvas.width,canvas.height);
+            image.close();
+            company.logo=canvas.toDataURL('image/jpeg',0.84);
+          }
+          await api('companyDetails',{company:company.id,name:name.value,address:address.value,logo:company.logo,pdf:pdf.checked});
           await render();
           status.textContent = 'Company information saved.';
         });

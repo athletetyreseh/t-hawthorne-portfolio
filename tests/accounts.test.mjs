@@ -262,3 +262,28 @@ test('One personal profile follows a linked account across sites and devices',as
  assert.equal((await siteOnly.json()).profileScope,'site')
  assert.deepEqual((await workspace(db,stranger,{})).profile,{})
 })
+
+test('Preview transfer preserves mapped tags and prevents duplicate or cross-site posts',async()=>{
+ const db=localDB()
+ const {key}=await bootstrap(db,'Block 23','Manager')
+ const guard=(await workspace(db,key,{op:'invite',name:'Officer',role:'Guard'})).key
+ const point={name:'Lobby',tag:'QR1',nfc:'tag1',lat:33,lng:-112,radius:30}
+ const command={op:'importPreview',site:'Block 23',routes:[{name:'Tour',slot:0,points:[point]}],
+   notes:[{by:'Officer',stamp:1234567,text:'Check lobby'}]}
+ await assert.rejects(workspace(db,guard,command),{status:403})
+ await assert.rejects(workspace(db,key,{...command,site:'CityScape'}),{status:403})
+ const result=await workspace(db,key,command)
+ assert.deepEqual(result.patrols[0].points[0],point)
+ await assert.rejects(workspace(db,key,command),{status:409})
+ const retry=await workspace(db,key,{...command,routes:[]})
+ assert.equal(retry.tools.passdowns.length,1)
+ assert.equal(retry.tools.passdowns[0].owner,'Officer')
+})
+
+test('Report PDFs use the selected site and company and paginate long narratives',async()=>{
+ const {reportPDF}=await import('../functions/_shared/report-pdf.js')
+ const {PDFDocument}=await import('pdf-lib')
+ const pdf=await reportPDF(null,'Test',{id:'abc12345',template:'Incident',owner:'Officer',Description:'Long text '.repeat(1500),Initials:'M,10,12;L,30,40;'},
+    {name:'Example Security',label:'Test',address:'Phoenix'},Date.now())
+ assert.ok((await PDFDocument.load(pdf)).getPageCount()>1)
+})

@@ -12,6 +12,8 @@ const permissions = {
 }
 const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
+  'CREATE TABLE IF NOT EXISTS ow_report_brand (company TEXT PRIMARY KEY, logo TEXT, enabled INTEGER)',
+  'CREATE TABLE IF NOT EXISTS ow_report_site (site TEXT PRIMARY KEY, address TEXT)',
   'CREATE TABLE IF NOT EXISTS ow_links (account TEXT, site TEXT, member TEXT UNIQUE, PRIMARY KEY(account,site))',
   'CREATE TABLE IF NOT EXISTS ow_account_profiles (account TEXT PRIMARY KEY, body TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ow_codes (site TEXT PRIMARY KEY, code TEXT UNIQUE)',
@@ -178,11 +180,9 @@ export async function workspace(db,token,q,control={}){
         const configured=get('reportSeverity','site')?.body
         const matched=categories().find(row=>row.name+' · '+row.code===category)
         const severity=matched?.level??(Object.hasOwn(configured||{},category)?configured[category]:5)
-        if(matched?.level===5){
-          const recipients=get('routing','site')?.body.Urgent
-          if(recipients)put('reportMail',report.id,{report:report.id,recipients,stamp:Date.now(),state:'Pending'})
-        }
-        put('report',report.id,{...report,priority,site,owner:name,authorId:uid,...(category?{severity}:{})})
+        const recipients=get('routing','site')?.body[matched?.level===5?'Urgent':priority]
+        if(recipients)put('reportMail',report.id,{report:report.id,level:matched?.level===5?'Level 5':priority,recipients,stamp:Date.now(),state:'Pending'})
+        put('report',report.id,{...report,priority,site,owner:name,filedPosition:get('profile',uid)?.body.position||role,authorId:uid,...(category?{severity}:{})})
         put('activity','report/'+report.id,[report.id,Date.now(),name,'reports','Report submitted'])
       }
       accepted.push(report.id)
@@ -199,7 +199,7 @@ export async function workspace(db,token,q,control={}){
     const time=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Phoenix',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(stamp)
     put('activity',id,[id,stamp,name,'hours','Clocked '+(q.in?'in':'out')+' · '+time])
   }else if(op==='shortcuts'){
-    const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports','Schedule','Pass-down','Patrol','LifeOps','Live activity','Team board','Visitors','Activity log','Incident analytics','Site tools','Team access','Reference catalogue','Settings']
+    const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports','Schedule','Pass-down','Patrol','LifeOps','Live activity','Team board','Visitors','Activity log','Incident analytics','Site tools','Team access','Reference catalogue','Settings','Shift']
     check(Array.isArray(q.pins)&&q.pins.length<=3&&new Set(q.pins).size===q.pins.length&&q.pins.every(x=>choices.includes(x)))
     if((get('shortcuts',uid)?.body.revision||'')!==q.previous)fail(409)
     put('shortcuts',uid,{pins:q.pins,revision:crypto.randomUUID()})
@@ -364,9 +364,23 @@ export async function workspace(db,token,q,control={}){
       body.state=q.decision
     }
     put(kind,id,body)
-  }else if(op==='importPatrols'){
+  }else if(op==='importPatrols'||op==='importPreview'){
+    if(op==='importPreview'){
+      need(manager&&!control.agent&&q.site===site)
+      check(Array.isArray(q.notes)&&q.notes.length<=150)
+      for(const note of q.notes){
+        check(valid(note.by,120)&&valid(note.text,20000)&&Number.isSafeInteger(note.stamp)&&note.stamp>0)
+        const id='preview-'+await hash(encode([site,note.by,note.stamp,note.text]))
+        if(get('passdowns',id))continue
+        const body={id,text:note.text,owner:note.by,stamp:note.stamp,imported:true,
+          author:String(note.author||'').slice(0,120),excerpt:String(note.excerpt||'').slice(0,200)}
+        if(valid(note.dateLabel,48))body.dateLabel=note.dateLabel
+        put('passdowns',id,body)
+        writes.push(sql("UPDATE ow_records SET stamp=? WHERE site=? AND kind='passdowns' AND id=?",note.stamp,site,id))
+      }
+    }
     need(can('patrol')&&q.site===site)
-    check(Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=20)
+    check(Array.isArray(q.routes)&&(q.routes.length>0||q.notes?.length&&op==='importPreview')&&q.routes.length<=20)
     for(const route of q.routes){
       check(route&&Number.isInteger(route.slot)&&route.slot>=-1)
       const id=route.slot<0?crypto.randomUUID():'base-'+route.slot
@@ -473,7 +487,7 @@ export async function workspace(db,token,q,control={}){
     if(stamp>=midnight&&stamp<midnight+86400000&&Object.hasOwn(result.today,kind))result.today[kind]++
   }
   result.activity=result.activity.sort((a,b)=>b[1]-a[1]).slice(0,500)
-  result.tools.passdowns=result.tools.passdowns.slice(-500)
+  result.tools.passdowns=result.tools.passdowns.sort((a,b)=>a.stamp-b.stamp).slice(-500)
   result.tools.equipmentHistory=result.tools.equipmentHistory.slice(-500)
   result.tools.visitors=[...result.tools.visitors.filter(x=>x.departed).slice(-100),...result.tools.visitors.filter(x=>!x.departed)]
   result.patrols=patrols(site,get,records)

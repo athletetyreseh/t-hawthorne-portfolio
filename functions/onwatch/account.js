@@ -78,7 +78,7 @@ export async function accounts({env,request},verifiedOwner=''){
     const raw=await request.text()
     check(raw.length<80000,400)
     const q=JSON.parse(raw),op=q.op
-    check(op==='mobileSites'||raw.length<4096,400)
+    check(op==='mobileSites'||raw.length<(op==='companyDetails'?150000:4096),400)
     const digest=await hash(cookieValue(request,cookie))
     if(op==='logout'){
       await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
@@ -182,6 +182,13 @@ export async function accounts({env,request},verifiedOwner=''){
       await db.batch([sql("INSERT INTO ow_company_accounts VALUES(?,?,'Member') ON CONFLICT DO NOTHING",company.id,a.id)])
       return reply({})
     }
+    if(op==='reportAddress'){
+      const access=await companyAccess(q.company)
+      check(access?.role==='Admin'&&typeof q.address==='string'&&q.address.length<=250,403)
+      check(await sql('SELECT site FROM ow_company_sites WHERE site=? AND company=?',q.site,q.company).first())
+      await db.batch([sql('INSERT OR REPLACE INTO ow_report_site VALUES(?,?)',q.site,q.address.trim())])
+      return reply({})
+    }
     if(op==='companyDetails'||op==='companyInvite'){
       const company=await companyAccess(q.company)
       check(company?.role==='Admin')
@@ -191,7 +198,12 @@ export async function accounts({env,request},verifiedOwner=''){
         return reply({code})
       }
       check(text(q.name,55)&&!q.name.includes('/')&&typeof q.address==='string'&&q.address.length<=250,400)
-      await db.batch([sql('UPDATE ow_companies SET name=?,address=? WHERE id=?',q.name.trim(),q.address.trim(),company.id)])
+      const updates=[sql('UPDATE ow_companies SET name=?,address=? WHERE id=?',q.name.trim(),q.address.trim(),company.id)]
+      if(q.logo!==undefined){
+        check(typeof q.logo==='string'&&q.logo.length<=125000&&(!q.logo||/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(q.logo)),400)
+        updates.push(sql('INSERT OR REPLACE INTO ow_report_brand VALUES(?,?,?)',company.id,q.logo,q.pdf===true?1:0))
+      }
+      await db.batch(updates)
       return reply({})
     }
     if(op==='list'){
@@ -209,7 +221,16 @@ export async function accounts({env,request},verifiedOwner=''){
         WHERE ca.account=? OR EXISTS(SELECT 1 FROM ow_company_sites cs JOIN ow_links l ON l.site=cs.site
           JOIN ow_members m ON m.id=l.member AND m.enabled=1 WHERE cs.company=c.id AND l.account=?)
         ORDER BY c.name`,a.id,a.id,a.id))
-      return reply({name:a.name,sites:await memberships(a.id),pending,owner,companies})
+      const sites=await memberships(a.id)
+      for(const company of companies)if(company.role==='Admin'){
+        const brand=await sql('SELECT logo,enabled FROM ow_report_brand WHERE company=?',company.id).first()
+        company.pdf=!!brand?.enabled
+        company.logo=brand?.logo||''
+        for(const site of sites.filter(s=>s.companyId===company.id)){
+          site.address=(await sql('SELECT address FROM ow_report_site WHERE site=?',site.site).first())?.address||''
+        }
+      }
+      return reply({name:a.name,sites,pending,owner,companies})
     }
     if(op==='transfer'){
       check(/^[a-zA-Z0-9_-]{43}$/.test(q.challenge))

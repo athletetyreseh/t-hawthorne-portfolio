@@ -11,6 +11,21 @@ function homeHeader(change){
    el(avatar,'img').src=data.profile.photo
  }
  header.prepend(avatar)
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const brand=el(header,'div')
+   header.querySelectorAll('.identity-flash').forEach(node=>node.remove())
+   brand.className='identity-flash'
+   brand.style.cssText='position:absolute;display:flex;align-items:center;gap:10px;font-size:26px;font-weight:700;pointer-events:none;visibility:hidden'
+   brand.setAttribute('aria-hidden','true')
+   const mark=el(brand,'img')
+   mark.src='/onwatch/logo.png';mark.width=44;mark.height=44
+   el(brand,'span','OnWatch')
+   const reveal='inset(0 0% 0 0)',hidden='inset(0 100% 0 0)'
+   const timing={duration:15000,iterations:Infinity}
+   for(const node of [avatar,header.querySelector('h1')])node.animate({clipPath:[reveal,reveal,hidden,hidden,reveal],offset:[0,.78,.8,.97,1]},timing)
+   brand.style.visibility='visible'
+   brand.animate({clipPath:[hidden,hidden,reveal,reveal,hidden,hidden],offset:[0,.8,.82,.95,.97,1]},timing)
+ }
  const title=header.querySelector('h1')
  title.replaceChildren()
  const siteButton=button(title,data.site,switchWorkspace)
@@ -85,10 +100,10 @@ function homeDashboard(tabs,change){
      item.style.transform=expandedApps?'':'translate3d('+(-offset)+'px,'+(20*distance*distance)+'px,0) scale('+(1-distance*.22)+')'
    }
  }
- button(head,'Pin apps',()=>settings('Account')).className='new-report'
+
  const aliases={'Live activity':'Activity','Team board':'Team','Activity log':'Checkpoint history','Incident analytics':'Analytics','Team access':'Access'}
  const pins=(data.shortcuts?.pins||[]).map(pin=>pin==='Reports'&&!tabs.includes('Reports')?'My reports':aliases[pin]||pin)
- const apps=new Set([...pins,'Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
+ const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
  for(const t of apps){
    if(t==='Home'||t==='More'||t==='Patrols'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
    appButton(rail,t,appNames[t]||t,()=>change(t))

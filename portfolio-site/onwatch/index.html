@@ -63,10 +63,10 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=6"></script>
+<script defer src="/onwatch/settings.js?v=7"></script>
 <script src="/onwatch/report-editor.js?v=5"></script>
 <script src="/onwatch/navigation.js?v=3"></script>
-<script src="/onwatch/home.js?v=13"></script>
+<script src="/onwatch/home.js?v=14"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -668,8 +668,12 @@ function draw(){
  el(main,'h2',board?'Message board':appNames[tab]||tab)
  if(tab==='More'){
    const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
-   for(const t of [...new Set([...tabs,...boardTabs,'My sites','Settings'])]){
-     if(t!=='More'&&t!=='Home'&&t!=='Patrols')appButton(grid,t,appNames[t]||t,()=>change(t))
+   button(main,'★ Edit favorites',()=>settings('Account'))
+   const aliases={'Live activity':'Activity','Team board':'Team','Activity log':'Checkpoint history','Incident analytics':'Analytics','Team access':'Access'}
+   const favorites=(data.shortcuts?.pins||[]).map(x=>aliases[x]||x)
+   const options=[...new Set([...tabs,...boardTabs,'My sites','Settings'])]
+   for(const t of options.sort((a,b)=>Number(favorites.includes(b))-Number(favorites.includes(a)))){
+     if(t!=='More'&&t!=='Home'&&t!=='Patrols')appButton(grid,t,(favorites.includes(t)?'★ ':'')+(appNames[t]||t),()=>change(t))
    }
    button(main,'Refresh',()=>api())
    return
