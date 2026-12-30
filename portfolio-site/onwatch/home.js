@@ -190,7 +190,7 @@ async function switchWorkspace(){
  el(picker,'h2','My sites')
  const status=el(picker,'output','Loading sites…')
  try{
-   const {sites=[],owner}=await siteAccount({op:'list'})
+   const {sites=[]}=await siteAccount({op:'list'})
    status.textContent=sites.length?'':'Sign in to view linked sites.'
    for(const site of sites){
      const item=button(picker,site.site+' · '+site.role+(site.id===data.id?' ✓':''),async()=>{
@@ -207,7 +207,7 @@ async function switchWorkspace(){
      })
      item.className='choice'
    }
-   if(sites.length||owner){
+   if(sites.length){
      const form=el(picker,'form')
      const code=input(form,'Site invite code')
      form.onsubmit=e=>e.preventDefault()
@@ -216,12 +216,7 @@ async function switchWorkspace(){
        try{await siteAccount({op:'join',code:code.value.trim()});status.textContent='Request sent to the site manager.';code.value=''}
        catch(e){status.textContent=e.message}
      })
-     if(owner)for(const name of ['Block 23','CityScape'])if(!sites.some(site=>site.site===name)){
-       button(picker,'Add '+name+' to my sites',async()=>{
-         try{await siteAccount({op:'create',site:name});picker.close();switchWorkspace()}
-         catch(e){status.textContent=e.message}
-       })
-     }
+
    }
  }catch(e){status.textContent=e.message}
  button(picker,'Add or manage sites',()=>location.assign('/onwatch/sites/?manage=1'))

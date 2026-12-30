@@ -61,7 +61,7 @@ test('Membership requests, approval isolation, mobile exchange, revocation',asyn
  assert.equal((await lookup(site.key)).status,403)
  assert.equal((await call()).status,403)
 })
-test('Verified owner adds both original sites without duplicating the existing manager',async()=>{
+test('Verified owner recovers existing memberships and new accounts see only their own sites',async()=>{
  const {onRequestGet}=await import('../functions/private/onwatch-account.js')
  const db=localDB(),email='owner@example.org',env={OWNER_EMAIL:email,SCHEDULER_DB:db}
  const {key}=await bootstrap(db,'Block 23','Original',email)
@@ -71,8 +71,15 @@ test('Verified owner adds both original sites without duplicating the existing m
  assert.equal((await login({email,isAdmin:false})).status,403)
  const cookie=(await login({email,isAdmin:true})).headers.get('set-cookie').split(';')[0]
  const api=async body=>onRequest({env,request:new Request(origin+'/onwatch/account',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)})})
- for(const site of ['Block 23','CityScape'])assert.equal((await api({op:'create',site})).status,200)
+ const first=await (await api({op:'list'})).json()
+ assert.deepEqual(first.sites.map(site=>site.site),['Block 23'])
+ await bootstrap(db,'CityScape','Original',email)
  const {sites}=await (await api({op:'list'})).json()
+ assert.deepEqual((await (await api({op:'list'})).json()).sites,sites)
+ const signup=await api({op:'signup',login:'newworker',name:'New Worker',password:'synthetic example'})
+ const freshCookie=signup.headers.get('set-cookie').split(';')[0]
+ const fresh=await onRequest({env,request:new Request(origin+'/onwatch/account',{method:'POST',headers:{origin,cookie:freshCookie,'content-type':'application/json'},body:'{"op":"list"}'})})
+ assert.deepEqual((await fresh.json()).sites,[])
  assert.equal(sites.length,2)
  assert.equal(sites[0].id,before.id)
  assert.equal((await api({op:'create',site:'CityScape'})).status,409)

@@ -125,12 +125,6 @@ async function render() {
     form(panel,'Join a site','join',{code:'Site invite code'},true);
     form(panel,'Set up a site','create',{org:'Organization',site:'Site name'},true);
     form(panel,'Link a site key','claim',{key:'Personal access key'},true);
-    if (account.owner) for (const name of ['Block 23','CityScape']) {
-      if (!sites.some(site=>site.site===name)) button(panel,'Add '+name,async()=>{
-        await api('create',{site:name});
-        await go('sites');
-      });
-    }
     const security = add(panel,'details');
     add(security,'summary','Linked devices');
     button(security,'Disconnect linked phones',async()=>{

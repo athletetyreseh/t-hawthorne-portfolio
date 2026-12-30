@@ -150,6 +150,14 @@ export async function accounts({env,request},verifiedOwner=''){
     check(a)
     const owner=a.login.startsWith('owner:')&&!!a.email&&a.email===env.OWNER_EMAIL?.toLowerCase()
     if(op==='list'){
+      if(owner){
+        // A verified owner can recover memberships already registered to that email.
+        // Sites with no matching membership are never provisioned by this lookup.
+        await db.batch([sql(`INSERT INTO ow_links(account,site,member)
+          SELECT ?,m.site,m.id FROM ow_owner_links o JOIN ow_members m ON m.id=o.member
+          WHERE o.email=? AND m.enabled=1 AND m.role='Site manager'
+          ON CONFLICT DO NOTHING`,a.id,a.email)])
+      }
       const pending=await list(sql("SELECT site,json_extract(body,'$.status') AS status FROM ow_records WHERE kind='joinRequest' AND owner=? AND json_extract(body,'$.status')!='Approved'",a.id))
       return reply({name:a.name,sites:await memberships(a.id),pending,owner})
     }
