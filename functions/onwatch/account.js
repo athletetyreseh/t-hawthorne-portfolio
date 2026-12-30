@@ -4,6 +4,8 @@ import {watchDb,remember} from '../_shared/onwatch-device.js'
 const cookie='__Host-ow-account'
 const random=()=>crypto.randomUUID()+crypto.randomUUID()
 const day=86400000
+const ipsaSites=['23rd Ave WTP','Biltmore Fashion Park','Block 23','CityScape','COP Water','Dunlap WTP',
+  'Kimpton Hotel Palomar Phoenix','PV','RED Development','The Camelback Colonnade','The Grove']
 const check=(condition,status=403,message='Sign in again or check your credentials.')=>{
   if(!condition)throw Object.assign(new Error(message),{status})
 }
@@ -159,7 +161,7 @@ export async function accounts({env,request},verifiedOwner=''){
           ON CONFLICT DO NOTHING`,a.id,a.email)])
       }
       const pending=await list(sql("SELECT site,json_extract(body,'$.status') AS status FROM ow_records WHERE kind='joinRequest' AND owner=? AND json_extract(body,'$.status')!='Approved'",a.id))
-      return reply({name:a.name,sites:await memberships(a.id),pending,owner})
+      return reply({name:a.name,sites:await memberships(a.id),pending,owner,...(owner?{sitePresets:ipsaSites}:{})})
     }
     if(op==='transfer'){
       check(/^[a-zA-Z0-9_-]{43}$/.test(q.challenge))
@@ -199,7 +201,7 @@ export async function accounts({env,request},verifiedOwner=''){
       check(member)
       await db.batch([sql('INSERT INTO ow_links VALUES(?,?,?)',a.id,member.site,member.id)])
     }else if(op==='create'){
-      const legacy=['Block 23','CityScape'].includes(q.site)&&!q.org
+      const legacy=ipsaSites.includes(q.site)&&!q.org
       check(legacy?owner:text(q.org,55)&&text(q.site,55)&&![q.org,q.site].some(s=>s.includes('/')))
       const site=legacy?q.site:q.org.trim()+' / '+q.site.trim()
       const m=legacy&&await sql("SELECT m.id FROM ow_members m JOIN ow_owner_links o ON o.member=m.id WHERE m.site=? AND o.email=? AND m.enabled=1 AND m.role='Site manager'",site,a.email).first()

@@ -1,5 +1,7 @@
+import {incidentCatalog} from './incident-catalog.js'
 import {patrols,savePatrol} from './patrols.js'
 import { topics, trainingChange } from './training.js'
+export const noticeCategories=['Announcement','Be on the lookout','Procedure change','General message','Weather alert','Emergency']
 const grants = ['analytics','reports','review','patrol','schedule','operations']
 const roles = ['Guard','Supervisor','Site manager']
 const priorities = ['Routine','Important','Urgent']
@@ -110,6 +112,11 @@ export async function workspace(db,token,q,control={}){
     writes.push(sql('INSERT OR REPLACE INTO ow_records VALUES(?,?,?,?,?,?)',site,kind,id,owner,stamp,encode(body)))
     records.set(key(kind,id),{kind,id,owner,stamp,body})
   }
+  const categories=()=>{
+    const overrides=get('incidentCatalog','site')?.body||{}
+    const levels=get('reportSeverity','site')?.body||{}
+    return incidentCatalog.map(base=>({...base,level:levels[base.name+' · '+base.code]||base.level,...overrides[base.id]}))
+  }
   let issued
   const id=q.id
   if(op==='sync'){
@@ -142,7 +149,12 @@ export async function workspace(db,token,q,control={}){
         check(priorities.includes(priority))
         const category=report['Incident type']
         const configured=get('reportSeverity','site')?.body
-        const severity=Object.hasOwn(configured||{},category)?configured[category]:5
+        const matched=categories().find(row=>row.name+' · '+row.code===category)
+        const severity=matched?.level??(Object.hasOwn(configured||{},category)?configured[category]:5)
+        if(matched?.level===5){
+          const recipients=get('routing','site')?.body.Urgent
+          if(recipients)put('reportMail',report.id,{report:report.id,recipients,stamp:Date.now(),state:'Pending'})
+        }
         put('report',report.id,{...report,priority,site,owner:name,authorId:uid,...(category?{severity}:{})})
         put('activity','report/'+report.id,[report.id,Date.now(),name,'reports','Report submitted'])
       }
@@ -160,7 +172,7 @@ export async function workspace(db,token,q,control={}){
     const time=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Phoenix',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(stamp)
     put('activity',id,[id,stamp,name,'hours','Clocked '+(q.in?'in':'out')+' · '+time])
   }else if(op==='shortcuts'){
-    const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports']
+    const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports','Schedule','Pass-down','Patrol','LifeOps','Live activity','Team board','Visitors','Activity log','Incident analytics','Site tools','Team access','Reference catalogue','Settings']
     check(Array.isArray(q.pins)&&q.pins.length<=3&&new Set(q.pins).size===q.pins.length&&q.pins.every(x=>choices.includes(x)))
     if((get('shortcuts',uid)?.body.revision||'')!==q.previous)fail(409)
     put('shortcuts',uid,{pins:q.pins,revision:crypto.randomUUID()})
@@ -182,10 +194,11 @@ export async function workspace(db,token,q,control={}){
     const item={id:itemId,label:old?.label||label,type,holder,by:name,stamp:Date.now(),revision:crypto.randomUUID()}
     put('equipment',itemId,item)
     put('equipmentHistory',item.revision,{...item,event:!old?'Added':holder?'Issued to '+holder:'Returned by '+old.holder})
-  }else if(op==='profile'||op==='restriction'||op==='removeRestriction'){
-    const personal=op==='profile'
-    need(personal||can('operations'))
-    const kind=personal?'profile':'restricted',target=personal?uid:id
+  }else if(['profile','staffProfile','restriction','removeRestriction'].includes(op)){
+    const personal=op==='profile'||op==='staffProfile'
+    if(op==='staffProfile')need(manager&&staff.some(member=>member.id===id&&member.enabled))
+    else need(personal||can('operations'))
+    const kind=personal?'profile':'restricted',target=op==='profile'?uid:id
     check(uuid(target))
     const old=get(kind,target)?.body
     if((old?.revision||'')!==q.previous)fail(409)
@@ -200,7 +213,8 @@ export async function workspace(db,token,q,control={}){
       const item={id:target,name:q.name.trim(),revision:crypto.randomUUID(),photo}
       if(personal){
         check(typeof q.email==='string'&&q.email.length<=254&&typeof q.phone==='string'&&q.phone.length<=50)
-        Object.assign(item,{email:q.email,phone:q.phone})
+        check(q.position===undefined||typeof q.position==='string'&&q.position.length<=100)
+        Object.assign(item,{email:q.email,phone:q.phone,position:q.position?.trim()??old?.position??''})
       }else{
         check(typeof q.notes==='string'&&q.notes.length<=8000)
         Object.assign(item,{notes:q.notes,by:name,stamp:Date.now()})
@@ -238,6 +252,20 @@ export async function workspace(db,token,q,control={}){
     check(!perms.includes('review')||perms.includes('reports'))
     Object.assign(target,{role:q.role,rights:perms,enabled:q.enabled})
     writes.push(sql('UPDATE ow_members SET role=?,rights=?,enabled=? WHERE site=? AND id=?',q.role,encode(perms),+q.enabled,site,id))
+  }else if(op==='incidentCategory'){
+    need(can('operations'))
+    const current=categories().find(row=>row.id===id)
+    const item=q.item
+    check(current&&item&&valid(item.code,24)&&valid(item.name,120)&&valid(item.parent,80)&&
+      Number.isInteger(item.level)&&item.level>=1&&item.level<=5&&typeof item.visible==='boolean')
+    check(!categories().some(row=>row.id!==id&&row.code.toLowerCase()===item.code.trim().toLowerCase()))
+    if(typeof q.previous!=='string'||JSON.stringify(JSON.parse(q.previous))!==JSON.stringify(current))fail(409)
+    const group=item.group??current.group??''
+    const checklist=item.checklist??current.checklist??[]
+    check(typeof group==='string'&&group.length<=80)
+    check(Array.isArray(checklist)&&checklist.length<=20&&checklist.every(question=>valid(question,120)))
+    const overrides=get('incidentCatalog','site')?.body||{}
+    put('incidentCatalog','site',{...overrides,[id]:{id,code:item.code.trim(),name:item.name.trim(),parent:item.parent.trim(),level:item.level,visible:item.visible,group:group.trim(),checklist:checklist.map(question=>question.trim())}})
   }else if(op==='reportSeverity'){
     need(can('operations'))
     check(valid(q.category,250)&&!['__proto__','constructor','prototype'].includes(q.category)&&Number.isInteger(q.level)&&q.level>=1&&q.level<=5)
@@ -325,7 +353,9 @@ export async function workspace(db,token,q,control={}){
     if(kind==='forms')check(Array.isArray(x.fields)&&x.fields.length>0&&x.fields.length<=75&&x.fields.every(f=>valid(f.label,80)&&typeof f.required==='boolean'&&['Text','Number','Notes','Yes or no','Photo','Signature','Incident type','Location','Drawing','Date','Time'].includes(f.type)))
     if(kind==='routes')check(x.version&&Array.isArray(x.points)&&x.points.length>0&&x.points.length<=150&&x.points.every(p=>valid(p.tag)&&valid(p.name))&&new Set(x.points.map(p=>p.tag)).size===x.points.length)
     if(kind==='checkpoints')check(valid(x.tag)&&valid(x.name))
-    if(kind==='notices'){item.revision=crypto.randomUUID();item.likes=old?.body.likes||[]}
+    if(kind==='notices'){item.revision=crypto.randomUUID();item.likes=old?.body.likes||[]
+      item.category=item.category==='BOLO'?'Be on the lookout':item.category||'Announcement'
+      check(noticeCategories.includes(item.category))}
     if(kind==='shifts'){
       check(staff.some(s=>s.enabled&&s.name===x.assigned))
       const span=shiftSpan(item)
@@ -364,7 +394,10 @@ export async function workspace(db,token,q,control={}){
     }else if(kind==='credentials'){
       if(manager||id===uid)result.credentials[id]=body
     }else if(kind==='report'){
-      if(owner===uid||can('reports'))result.reports.push(body)
+      if(owner===uid||can('reports')){
+        const delivery=get('reportMail',id)?.body
+        result.reports.push(delivery?{...body,reportEmail:delivery.state}:body)
+      }
       if(body.state!=='Archived')counts.set(body.template,(counts.get(body.template)||0)+1)
     }else if(kind==='activity'){
       result.activity.push(body)
@@ -393,6 +426,8 @@ export async function workspace(db,token,q,control={}){
   }
   const phoenixOffset=7*3600000
   const midnight=Math.floor((Date.now()-phoenixOffset)/86400000)*86400000+phoenixOffset
+  result.incidentCategories=categories()
+  if(manager)result.staffProfiles=Object.fromEntries(staff.filter(member=>member.enabled).map(member=>[member.id,get('profile',member.id)?.body||{}]))
   result.reportSeverity=get('reportSeverity','site')?.body||{}
   result.today={scans:0,reports:0,hours:0}
   for(const [,stamp,,kind] of result.activity){

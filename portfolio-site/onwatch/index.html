@@ -63,14 +63,15 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=4"></script>
-<script src="/onwatch/report-editor.js?v=3"></script>
-<script src="/onwatch/navigation.js?v=2"></script>
-<script src="/onwatch/home.js?v=9"></script>
+<script defer src="/onwatch/settings.js?v=5"></script>
+<script src="/onwatch/report-editor.js?v=5"></script>
+<script src="/onwatch/navigation.js?v=3"></script>
+<script src="/onwatch/home.js?v=11"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
-let token='',data,tab='Home'
+let token='',data,tab='Home',noticeFilter='All categories'
+const noticeCategories=['Announcement','Be on the lookout','Procedure change','General message','Weather alert','Emergency']
 const auth=t=>t==='device'?'Device':'Bearer '+t
 async function resume(){
  try{
@@ -807,13 +808,33 @@ function draw(){
  button(main,'＋ Create report',()=>reportEditor()).className='primary'
  if(can('operations')){
    const settings=el(main,'details')
-   el(settings,'summary','Report settings')
-   const category=input(settings,'Incident category',incidentOptions)
-   const level=input(settings,'Category severity',['1','2','3','4','5'])
-   const showSeverity=()=>level.value=data.reportSeverity?.[category.value]||5
-   category.onchange=showSeverity
-   showSeverity()
-   button(settings,'Save severity',()=>api({op:'reportSeverity',category:category.value,level:Number(level.value)}))
+   el(settings,'summary','Incident categories')
+   const filter=input(settings,'Find by code, description or parent')
+   const categories=data.incidentCategories||[]
+   const parents=input(settings,'Parent category filter',['All parents',...new Set(categories.map(row=>row.parent))])
+   const groups=input(settings,'Region or group filter',['All groups',...new Set(categories.map(row=>row.group).filter(Boolean))])
+   const list=el(settings,'div')
+   const renderCategories=()=>{
+     list.replaceChildren()
+     for(const category of categories){
+       if(parents.value!=='All parents'&&parents.value!==category.parent)continue
+       if(groups.value!=='All groups'&&groups.value!==category.group)continue
+       if(![category.code,category.name,category.parent].join(' ').toLowerCase().includes(filter.value.trim().toLowerCase()))continue
+       const row=el(list,'details')
+       el(row,'summary',category.code+' · '+category.name+' · Level '+category.level)
+       const code=input(row,'Code',null,category.code),name=input(row,'Description',null,category.name)
+       const parent=input(row,'Parent category',null,category.parent)
+       const group=input(row,'Region or group',null,category.group||'')
+       const checklist=el(el(row,'label','Checklist questions, one per line'),'textarea')
+       checklist.value=(category.checklist||[]).join('\n')
+       const level=input(row,'Priority level',['1','2','3','4','5'],String(category.level))
+       const visible=input(row,'Show in report forms');visible.type='checkbox';visible.checked=category.visible
+       el(row,'p','Level 5 sends an email to this site’s Urgent report recipients when delivery is configured.')
+       button(row,'Save category',()=>api({op:'incidentCategory',id:category.id,previous:JSON.stringify(category),
+         item:{code:code.value,name:name.value,parent:parent.value,level:Number(level.value),visible:visible.checked,group:group.value,checklist:checklist.value.split('\n').map(line=>line.trim()).filter(Boolean)}}))
+     }
+   }
+   filter.oninput=parents.onchange=groups.onchange=renderCategories;renderCategories()
  }
  for(const draft of Object.values(JSON.parse(localStorage.getItem('ow.drafts.'+data.id)||'{}'))){
    const item=el(main,'article')
@@ -832,7 +853,7 @@ function draw(){
  const levels=['Routine','Important','Urgent']
  if(data.role==='Site manager'){
    const panel=el(main,'details');el(panel,'summary','Email recipients')
-   el(panel,'small','Recipients by priority for '+data.site+'. Email delivery is off.')
+   el(panel,'small','Recipients by priority for '+data.site+'. Level 5 report alerts use the Urgent list.')
    const boxes=levels.map(level=>input(panel,level,null,data.routing?.[level]||''))
    for(let box of boxes){box.type='email';box.multiple=true;box.placeholder='Separate addresses with commas'}
    button(panel,'Save recipients',()=>{
@@ -845,6 +866,7 @@ function draw(){
  if(!JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()))continue
  let a=el(list,'details');a.dataset.reportId=r.id;el(a,'summary',r.template+'   ·   '+r.owner+'   ·   '+r.state)
  el(a,'small','OW-'+r.id.slice(0,8).toUpperCase())
+ if(r.reportEmail)el(a,'p','Level 5 email · '+r.reportEmail)
  if(r.authorId===data.id)button(a,'Use as draft',()=>reportEditor(r))
  const evidence=Array.isArray(r.evidence)?r.evidence:[]
  for(const f of evidence){
@@ -875,7 +897,7 @@ function draw(){
  if(data.role==='Site manager'){
     const level=input(a,'Priority',levels,r.priority||'Routine')
     const recipients=el(a,'p')
-    const preview=()=>recipients.textContent=(data.routing?.[level.value]||'No recipients configured')+' · Email off'
+    const preview=()=>recipients.textContent=(data.routing?.[level.value]||'No recipients configured')+''
     level.onchange=preview;preview()
     button(a,'Save priority',()=>api({op:'priority',id:r.id,priority:level.value,previous:r.priority||'Routine'}))
  }
@@ -895,7 +917,19 @@ function draw(){
  for(let u of data.staff){
  let a=el(main,'details');el(a,'summary',u.name+'   ·   '+u.role+(u.enabled?'':' · Inactive'))
  if(u.id===data.id)continue
- if(u.enabled)button(a,'Assign to another site',()=>assignWorkspace(u))
+ if(u.enabled){
+   button(a,'Assign to another site',()=>assignWorkspace(u))
+   const profile=data.staffProfiles?.[u.id]||{}
+   const details=el(a,'details');el(details,'summary','Edit site profile')
+   const getPhoto=photoEditor(details,profile,true)
+   const display=input(details,'Display name',null,profile.name||u.name)
+   const email=input(details,'Contact email',null,profile.email||'');email.type='email'
+   const phone=input(details,'Phone',null,profile.phone||'');phone.type='tel'
+   const position=input(details,'Position',null,profile.position||'')
+   button(details,'Save profile',()=>{
+     if(email.reportValidity())api({op:'staffProfile',id:u.id,previous:profile.revision||'',name:display.value,email:email.value,phone:phone.value,position:position.value,photo:getPhoto()})
+   })
+ }
  let r=input(a,'Role',roles,u.role),enabled=input(a,'Active site access');enabled.type='checkbox';enabled.checked=u.enabled
  let grants=rights.map(k=>{let x=input(a,k);x.type='checkbox';x.checked=u.rights.includes(k);return x})
  r.onchange=()=>grants.forEach(x=>x.checked=r.value!=='Guard')
@@ -912,10 +946,19 @@ function draw(){
  if(!can(right)&&!data.tools[k])continue
  let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)
  if(k==='notices'||tab==='Post orders')a.open=true
+ if(k==='notices'){
+   const category=input(a,'Filter by category',['All categories',...noticeCategories],noticeFilter)
+   category.onchange=event=>{event.stopPropagation();noticeFilter=category.value;editing=false;draw()}
+ }
  if(can(right)&&k!=='checkpoints'){let name=input(a,'Reference'),assigned=input(a,'Assigned to'),details=input(a,'Details')
- button(a,'Save',()=>api({op:'save',kind:k,item:{id:name.value,name:name.value,assigned:assigned.value,details:details.value,state:'Active'}}))}
+ const category=k==='notices'?input(a,'Message category',noticeCategories,'General message'):null
+ button(a,k==='notices'?'Publish':'Save',()=>api({op:'save',kind:k,item:{id:category?crypto.randomUUID():name.value,name:name.value,assigned:assigned.value,details:details.value,state:'Active',...(category?{category:category.value}:{})}}))}
  for(let t of [...(data.tools[k]||[])].reverse()){
-   if(k==='notices')el(a,'small',t.owner)
+   if(k==='notices'){
+     const category=t.category==='BOLO'?'Be on the lookout':t.category||'Announcement'
+     if(noticeFilter!=='All categories'&&noticeFilter!==category)continue
+     el(a,'small',category+' · '+t.owner)
+   }
    el(a,'p',[t.name||t.id,t.assigned,t.details].join('   ·   '))
    if(t.acknowledgedBy)el(a,'small',t.acknowledgedBy.length?'Acknowledged by '+t.acknowledgedBy.join(', '):'No acknowledgments yet')
    if((k==='orders'||k==='notices')&&!t.seen)button(a,'Acknowledge',()=>api({op:'advance',kind:k,id:t.id,previous:t.state||'Active'}))

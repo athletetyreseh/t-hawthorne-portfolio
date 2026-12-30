@@ -45,7 +45,7 @@ function settings(section='Account'){
      account('Certifications','CPR and Guard Card','View',()=>go('Certifications'))
      if(data.shortcuts){
        const shortcuts=group('HOME SHORTCUTS · UP TO THREE')
-       const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports']
+       const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports','Schedule','Pass-down','Patrol','LifeOps','Live activity','Team board','Visitors','Activity log','Incident analytics','Site tools','Team access','Reference catalogue','Settings'].filter(name=>!['Team access','Reference catalogue'].includes(name)||data.staff).filter(name=>name!=='Incident analytics'||data.rights.includes('analytics')).filter(name=>name!=='LifeOps'||data.staff||data.rights.includes('lifeops'))
        const selected=choices.map(name=>{
          const check=el(shortcuts(name),'input');check.type='checkbox';check.checked=data.shortcuts.pins.includes(name);check.setAttribute('aria-label',name)
          check.onchange=()=>{if(selected.filter(x=>x.checked).length>3){check.checked=false;alert('Remove another shortcut first.')}}

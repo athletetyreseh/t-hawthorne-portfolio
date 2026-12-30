@@ -290,6 +290,9 @@ const incidentOptions=[
   "HOUSEKEEPING \u00b7 77",
   "CityScape Dispatch Report \u00b7 N/A"
 ]
+function siteIncidentOptions(){
+ return data.incidentCategories?.filter(category=>category.visible).map(category=>category.name+' · '+category.code)||incidentOptions
+}
 function reportEditor(source,selection,resume=false){
  const dialog=el(document.body,'dialog')
  dialog.className='report-editor'
@@ -360,7 +363,7 @@ function reportEditor(source,selection,resume=false){
      if(control.tagName==='INPUT')control.type=({'Date & time':'datetime-local',Date:'date',Time:'time',Number:'number'})[type]||'text'
      if(type==='Location'||type==='Incident type'){
        const list=el(parent,'datalist');list.id=crypto.randomUUID();control.setAttribute('list',list.id)
-       const choices=type==='Location'?[data.site,'Garage','Lobby','Loading bay',...(data.tools.locations||[]).map(x=>x.name)]:incidentOptions
+       const choices=type==='Location'?[data.site,'Garage','Lobby','Loading bay',...(data.tools.locations||[]).map(x=>x.name)]:siteIncidentOptions()
        for(const v of choices)el(list,'option',v)
      }
      control.value=report[name]??copy[name]??''
@@ -378,11 +381,27 @@ function reportEditor(source,selection,resume=false){
      const type=/photo$/i.test(name)?'Photo':/^(Signature|Initials)$/.test(name)?'Signature':name.startsWith('Draw ')?'Drawing':name.endsWith('?')?'Yes or no':/Description|notes|statement|details/i.test(name)?'Notes':name
      field(name,type,spec.startsWith('*'),name,false)
    }
+   const checklist=el(form,'section')
+   let checklistCategory
+   function refreshChecklist(){
+     const choice=controls.find(item=>item.name==='Incident type')?.value()
+     if(choice===checklistCategory)return
+     checklistCategory=choice
+     checklist.replaceChildren()
+     const category=data.incidentCategories?.find(item=>item.name+' · '+item.code===choice)
+     for(const [index,question] of (category?.checklist||[]).entries()){
+       const answer=el(el(checklist,'label',question),'textarea')
+       answer.name='Checklist '+(index+1)+' · '+question
+       answer.value=report[answer.name]||copy[answer.name]||''
+     }
+   }
    field('Attach files','Files',false,'Attachments',false)
    function refresh(){for(const c of controls)c.parent.hidden=!c.enabled()}
-   form.onchange=refresh;form.onsubmit=e=>e.preventDefault();refresh()
+   form.onchange=()=>{refresh();refreshChecklist()};form.onsubmit=e=>e.preventDefault();refresh();refreshChecklist()
    function collect(validate){
      files.clear()
+     for(const name of Object.keys(report))if(name.startsWith('Checklist '))delete report[name]
+     for(const answer of checklist.querySelectorAll('textarea'))report[answer.name]=answer.value.trim()
      for(const old of report.evidence||[])delete report[old.field]
      report.evidence=[]
      for(const c of controls){
@@ -472,7 +491,7 @@ function reportEditor(source,selection,resume=false){
    const match=s=>terms.every(word=>s.toLowerCase().includes(word))
    for(const t of templates){
      if(match(t.name+(t.form===0?' DAR':'')))button(choices,t.name,()=>begin(t)).className='choice'
-     if(query.value.trim()&&[0,1,7].includes(t.form))for(const type of incidentOptions.filter(match))
+     if(query.value.trim()&&[0,1,7].includes(t.form))for(const type of siteIncidentOptions().filter(match))
        button(choices,t.name+' → '+type,()=>begin(t,{'Incident type':type})).className='choice'
    }
  }

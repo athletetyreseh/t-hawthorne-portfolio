@@ -125,6 +125,17 @@ async function render() {
     form(panel,'Join a site','join',{code:'Site invite code'},true);
     form(panel,'Set up a site','create',{org:'Organization',site:'Site name'},true);
     form(panel,'Link a site key','claim',{key:'Personal access key'},true);
+    const presets = (account.sitePresets || []).filter(name=>!sites.some(site=>site.site===name));
+    if (presets.length) {
+      const catalog = add(panel,'details');
+      add(catalog,'summary','IPSA site directory');
+      const select = add(add(catalog,'label','Site'),'select');
+      for (const name of presets) add(select,'option',name);
+      button(catalog,'Add selected site',async()=>{
+        await api('create',{site:select.value});
+        await go('sites');
+      });
+    }
     const security = add(panel,'details');
     add(security,'summary','Linked devices');
     button(security,'Disconnect linked phones',async()=>{

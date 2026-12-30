@@ -79,7 +79,7 @@ function connectSearch(destinations,change){
    const template={name,form,fields}
    const start=values=>reportEditor(null,{template,values})
    add('Report forms','Create report',name,'Create report',()=>start({}),form===0?'DAR':'')
-   if([0,1,7].includes(form))for(const type of incidentOptions){
+   if([0,1,7].includes(form))for(const type of siteIncidentOptions()){
      add('Report forms','Create report',name+' → '+type,'Incident type',()=>start({'Incident type':type}),form===0?'DAR':'')
    }
  }

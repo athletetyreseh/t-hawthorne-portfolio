@@ -85,7 +85,10 @@ function homeDashboard(tabs,change){
      item.style.transform=expandedApps?'':'translate3d('+(-offset)+'px,'+(20*distance*distance)+'px,0) scale('+(1-distance*.22)+')'
    }
  }
- const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
+ button(head,'Pin apps',()=>settings('Account')).className='new-report'
+ const aliases={'Live activity':'Activity','Team board':'Team','Activity log':'Checkpoint history','Incident analytics':'Analytics','Team access':'Access'}
+ const pins=(data.shortcuts?.pins||[]).map(pin=>pin==='Reports'&&!tabs.includes('Reports')?'My reports':aliases[pin]||pin)
+ const apps=new Set([...pins,'Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
  for(const t of apps){
    if(t==='Home'||t==='More'||t==='Patrols'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
    appButton(rail,t,appNames[t]||t,()=>change(t))

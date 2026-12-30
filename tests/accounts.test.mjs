@@ -122,3 +122,50 @@ test('Managers can assign linked staff only across sites they manage',async()=>{
  const assigned=(await (await api({op:'list'},workerCookie)).json()).sites
  assert.deepEqual(assigned.map(({site,role})=>[site,role]),[['Block 23','Guard'],['CityScape','Guard']])
 })
+
+test('Incident settings and staff profiles stay site scoped',async()=>{
+ const db=localDB()
+ const {key}=await bootstrap(db,'Block 23','Lead')
+ const other=(await bootstrap(db,'CityScape','Other')).key
+ const user=(await workspace(db,key,{op:'invite',role:'Guard',name:'Officer'})).key
+ const {id:member}=await workspace(db,user,{})
+ const profile={op:'staffProfile',id:member,previous:'',name:'Officer Display',phone:'5550100',email:'officer@example.invalid'}
+ await assert.rejects(workspace(db,other,profile),{status:403})
+ await assert.rejects(workspace(db,user,profile),{status:403})
+ const edited=await workspace(db,key,profile)
+ assert.equal(edited.staffProfiles[member].name,'Officer Display')
+ const own=await workspace(db,user,{})
+ assert.equal(own.profile.email,'officer@example.invalid')
+ assert.equal(own.staffProfiles,undefined)
+ const category=edited.incidentCategories[0]
+ const change={op:'incidentCategory',id:category.id,previous:JSON.stringify(category),item:{...category,level:4,checklist:['Gate closed?']}}
+ await assert.rejects(workspace(db,user,change),{status:403})
+ const changed=await workspace(db,key,change)
+ assert.equal(changed.incidentCategories[0].level,4)
+ await assert.rejects(workspace(db,key,change),{status:409})
+ assert.equal((await workspace(db,other,{})).incidentCategories[0].level,5)
+})
+
+test('Level five report email sends once and keeps report details in OnWatch',async()=>{
+ const {deliverReportAlerts}=await import('../functions/_shared/onwatch-report-mail.js')
+ const db=localDB()
+ const {key}=await bootstrap(db,'Block 23','Manager')
+ const manager=await workspace(db,key,{op:'routing',routing:{Routine:'',Important:'',Urgent:'manager@example.test'}})
+ const category=manager.incidentCategories[0]
+ const report={id:crypto.randomUUID(),site:'Block 23',state:'New',form:0,template:'Daily activity report',
+   'Incident type':category.name+' · '+category.code,Description:'This narrative stays in OnWatch.'}
+ await workspace(db,key,{op:'sync',reports:[report]})
+ const sent=[]
+ const savedFetch=globalThis.fetch
+ globalThis.fetch=async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({id:'synthetic'})}
+ try{
+   const env={RESEND_API_KEY:'synthetic',ONWATCH_EMAIL_FROM:'reports@example.test'}
+   await deliverReportAlerts(env,db,'CityScape',manager.id)
+   await deliverReportAlerts(env,db,'Block 23',manager.id)
+   await deliverReportAlerts(env,db,'Block 23',manager.id)
+ }finally{globalThis.fetch=savedFetch}
+ assert.equal(sent.length,1)
+ assert.deepEqual(sent[0].to,['manager@example.test'])
+ assert.ok(!sent[0].text.includes(report.Description))
+ assert.equal((await workspace(db,key,{})).reports[0].reportEmail,'Sent')
+})
