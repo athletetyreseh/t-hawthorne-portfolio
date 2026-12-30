@@ -13,6 +13,7 @@ const permissions = {
 const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
   'CREATE TABLE IF NOT EXISTS ow_links (account TEXT, site TEXT, member TEXT UNIQUE, PRIMARY KEY(account,site))',
+  'CREATE TABLE IF NOT EXISTS ow_account_profiles (account TEXT PRIMARY KEY, body TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ow_codes (site TEXT PRIMARY KEY, code TEXT UNIQUE)',
 
   'CREATE TABLE IF NOT EXISTS ow_owner_links (member TEXT PRIMARY KEY, email TEXT NOT NULL)',
@@ -87,11 +88,17 @@ export async function workspace(db,token,q,control={}){
   }
   if(q.op==='sync'&&q.since===member.version&&!q.activity?.length&&!q.reports?.length)return {unchanged:true,revision:member.version}
   const {site}=member
-  const [version,members,rows]=await db.batch([
+  const readSite=()=>db.batch([
     sql('SELECT version FROM ow_versions WHERE site=?',site),
     sql('SELECT id,name,role,rights,enabled,digest=? AS self FROM ow_members WHERE site=?',digest,site),
-    sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site)
+    sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site),
+    sql('SELECT l.account,p.body FROM ow_links l LEFT JOIN ow_account_profiles p ON p.account=l.account WHERE l.member=?',member.id)
   ])
+  const [version,members,rows,linked]=await readSite().catch(async error=>{
+    if(!String(error).includes('no such table'))throw error
+    await setup(db)
+    return readSite()
+  })
   const rev=version.results[0].version
   if(control.expected!==undefined && control.expected!==rev)fail(409)
   const staff=members.results.map(x=>({...x,rights:JSON.parse(x.rights),enabled:!!x.enabled}))
@@ -105,6 +112,26 @@ export async function workspace(db,token,q,control={}){
   const key=(kind,id)=>encode([kind,id])
   for(const row of rows.results)records.set(key(row.kind,row.id),{...row,body:JSON.parse(row.body)})
   const get=(kind,id)=>records.get(key(kind,id))
+  const membership=linked.results[0]
+  const link=membership&&(control.profileAccount===true||control.profileAccount===membership.account)?membership:null
+  let personalProfile=link?.body?JSON.parse(link.body):get('profile',uid)?.body||{}
+  if(link&&!link.body){
+    // Recover existing site profiles for this account without modifying the source records.
+    const [legacy]=await db.batch([sql(`SELECT m.name,r.body FROM ow_links l
+      JOIN ow_members m ON m.id=l.member AND m.site=l.site AND m.enabled=1
+      LEFT JOIN ow_records r ON r.site=l.site AND r.kind='profile' AND r.id=l.member
+      WHERE l.account=?
+      ORDER BY COALESCE((SELECT MAX(a.stamp) FROM ow_audit a WHERE a.site=l.site AND
+        ((a.action='profile' AND a.actor=l.member) OR (a.action='staffProfile' AND a.target=l.member))),r.stamp,0) DESC,l.rowid`,link.account)])
+    const profiles=legacy.results.filter(row=>row.body).map(row=>JSON.parse(row.body))
+    personalProfile={}
+    for(const field of ['name','phone','email','photo','position']){
+      const value=profiles.find(profile=>profile[field])?.[field]
+      if(value)personalProfile[field]=value
+    }
+    personalProfile.name??=legacy.results[0]?.name||name
+    if(profiles[0]?.revision)personalProfile.revision=profiles[0].revision
+  }
   const writes=[],accepted=[]
   const put=(kind,id,body)=>{
     const old=get(kind,id),owner=old?.owner||uid,stamp=old?.stamp||Date.now()
@@ -200,7 +227,8 @@ export async function workspace(db,token,q,control={}){
     else need(personal||can('operations'))
     const kind=personal?'profile':'restricted',target=op==='profile'?uid:id
     check(uuid(target))
-    const old=get(kind,target)?.body
+    const ownAccount=op==='profile'&&link
+    const old=ownAccount?personalProfile:get(kind,target)?.body
     if((old?.revision||'')!==q.previous)fail(409)
     if(op==='removeRestriction'){
       need(old)
@@ -219,7 +247,18 @@ export async function workspace(db,token,q,control={}){
         check(typeof q.notes==='string'&&q.notes.length<=8000)
         Object.assign(item,{notes:q.notes,by:name,stamp:Date.now()})
       }
-      put(kind,target,item)
+      if(ownAccount){
+        personalProfile=item
+        writes.push(sql('INSERT INTO ow_account_profiles VALUES(?,?) ON CONFLICT(account) DO UPDATE SET body=excluded.body',link.account,encode(item)))
+        writes.push(sql('UPDATE ow_versions SET version=version+1 WHERE site<>? AND site IN (SELECT site FROM ow_links WHERE account=?)',site,link.account))
+      }
+      if(!ownAccount)put(kind,target,item)
+      if(op==='staffProfile'){
+        // An account without a saved personal profile may still use legacy details.
+        writes.push(sql(`UPDATE ow_versions SET version=version+1 WHERE site<>? AND site IN
+          (SELECT site FROM ow_links WHERE account=(SELECT account FROM ow_links WHERE member=?))
+          AND NOT EXISTS (SELECT 1 FROM ow_account_profiles WHERE account=(SELECT account FROM ow_links WHERE member=?))`,site,target,target))
+      }
     }
   }else if(op==='joinCode'){
     need(manager&&!control.agent)
@@ -377,7 +416,7 @@ export async function workspace(db,token,q,control={}){
   }
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
-    profile:get('profile',uid)?.body||{},directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
+    profile:link?personalProfile:get('profile',uid)?.body||{},profileScope:link?'account':'site',directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
   result.shortcuts=get('shortcuts',uid)?.body||{pins:['Equipment'],revision:''}
   result.duty=[]
   const duty=new Map()

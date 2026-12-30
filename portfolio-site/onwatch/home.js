@@ -3,7 +3,7 @@ function homeHeader(change){
  const header=$('header')
  header.querySelector('.site-avatar')?.remove()
  header.querySelector('.shift-action')?.remove()
- const avatar=button(header,initials(data.name),()=>change('Profile'))
+ const avatar=button(header,initials(data.profile?.name||data.name),()=>change('Profile'))
  avatar.className='site-avatar'
  avatar.setAttribute('aria-label','My profile')
  if(data.profile?.photo){

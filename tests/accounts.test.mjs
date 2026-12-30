@@ -207,3 +207,58 @@ test('Company onboarding keeps company and site access independent',async()=>{
  assert.equal(owner.sites[0].siteLabel,'HQ')
  assert.equal(owner.sites[0].companyId,company)
 })
+
+test('One personal profile follows a linked account across sites and devices',async()=>{
+ const db=localDB(),origin='https://test.invalid'
+ const life={prepare(query){
+   const statement=db.prepare(query)
+   return Object.assign(statement,{run:()=>db.batch([statement])})
+ }}
+ const env={SCHEDULER_DB:db,LIFE:life}
+ await life.prepare("CREATE TABLE credentials(hash TEXT PRIMARY KEY,id TEXT,name TEXT,spaces TEXT,scopes TEXT,expires INTEGER,kind TEXT,revoked INTEGER DEFAULT 0)").run()
+ const {key:first}=await bootstrap(db,'First site','First name')
+ const {key:second}=await bootstrap(db,'Second site','Second name')
+ const {key:stranger}=await bootstrap(db,'Unrelated company','Other manager')
+ const save=(name,phone='',email='',photo='',previous='')=>({op:'profile',name,phone,email,photo,previous})
+ await workspace(db,first,save('Existing name','5550100'))
+ await workspace(db,second,save('Existing name','','test@example.invalid'))
+ let cookie=''
+ const account=async(op,fields={})=>{
+   const res=await onRequest({env,request:new Request(origin+'/onwatch/account',{
+     method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({op,...fields})
+   })})
+   assert.equal(res.status,200,op)
+   return res
+ }
+ cookie=(await account('signup',{name:'Member',login:'profilemember',password:'synthetic password'})).headers.get('set-cookie').split(';')[0]
+ for(const key of [first,second])await account('claim',{key})
+ const {sites}=await (await account('list')).json()
+ const browserCookie=(await account('open',{id:sites[0].id})).headers.get('set-cookie').split(';')[0]
+ const verifier='synthetic profile verifier',challenge=createHash('sha256').update(verifier).digest('base64url')
+ const pair=await (await account('transfer',{challenge})).json()
+ const mobile=(await (await account('pair',{...pair,verifier})).json()).sites[1].key
+ const call=(auth,fields={},status=200)=>onRequestPost({env,request:new Request(origin+'/onwatch/v1',{
+   method:'POST',headers:{origin,cookie:cookie+'; '+browserCookie,authorization:auth},body:JSON.stringify(fields)
+ })}).then(async res=>{assert.equal(res.status,status);return res.json()})
+ const desktop=await call('Device')
+ const phone=await call('Bearer '+mobile)
+ assert.deepEqual(desktop.profile,phone.profile)
+ assert.equal(desktop.profileScope,'account')
+ assert.equal(phone.profile.phone,'5550100')
+ assert.equal(phone.profile.email,'test@example.invalid')
+ const photo='data:image/jpeg;base64,AAAA'
+ const edited=await call('Device',save('Shared name','5550123','new@example.invalid',photo,desktop.profile.revision))
+ const refreshed=await call('Bearer '+mobile,{op:'sync',since:phone.revision})
+ assert.deepEqual(refreshed.profile,edited.profile)
+ await call('Bearer '+mobile,save('Stale name','','','',phone.profile.revision),409)
+ const cleared=await call('Bearer '+mobile,save('Shared name','','','',edited.profile.revision))
+ assert.deepEqual((await call('Device')).profile,cleared.profile)
+ assert.equal(cleared.profile.phone,'')
+ assert.equal(cleared.profile.photo,'')
+ assert.equal((await call('Bearer '+first)).profile.phone,'5550100')
+ const siteOnly=await onRequestPost({env,request:new Request(origin+'/onwatch/v1',{
+   method:'POST',headers:{origin,cookie:browserCookie,authorization:'Device'},body:'{}'
+ })})
+ assert.equal((await siteOnly.json()).profileScope,'site')
+ assert.deepEqual((await workspace(db,stranger,{})).profile,{})
+})

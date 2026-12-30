@@ -93,3 +93,13 @@ export async function memberDigest(db,key){
   if(!row)throw Object.assign(new Error('Sign in again'),{status:403})
   return row.digest
 }
+
+// A remembered site credential alone does not grant access to an account profile.
+export async function profileSession(request,db){
+  const cookie=request.headers.get('Cookie')?.split(';').map(part=>part.trim())
+    .find(part=>part.startsWith('__Host-ow-account='))?.slice('__Host-ow-account='.length)
+  if(!cookie)return null
+  const row=await db.prepare('SELECT account FROM ow_sessions WHERE token=? AND expires>?')
+    .bind(await hash(cookie),Date.now()).first()
+  return row?.account||null
+}

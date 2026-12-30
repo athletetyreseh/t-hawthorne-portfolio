@@ -1,7 +1,7 @@
 import {deliverReportAlerts} from '../_shared/onwatch-report-mail.js'
 import {provision} from '../../lifeops/sites.js'
 import {syncCertifications} from '../../lifeops/onwatch-certifications.js'
-import {memberDigest,resolveDevice,watchDb} from '../_shared/onwatch-device.js'
+import {memberDigest,profileSession,resolveDevice,watchDb} from '../_shared/onwatch-device.js'
 import { workspace, reply } from '../_shared/onwatch.js'
 export async function onRequestPost({env,request,waitUntil}){
   const origin=request.headers.get('Origin')
@@ -15,7 +15,10 @@ export async function onRequestPost({env,request,waitUntil}){
     if(body.length>4000000)return reply({},413)
     const db=watchDb(env)
     const payload=JSON.parse(body)
-    const result=await workspace(db,device?.digest||bearer.slice(7),payload,{deviceDigest:device?.digest||await memberDigest(db,bearer.slice(7))})
+    const key=bearer.slice(7)
+    const deviceDigest=device?.digest||await memberDigest(db,key)
+    const profileAccount=device?await profileSession(request,db):key.startsWith('owm_')
+    const result=await workspace(db,device?.digest||key,payload,{deviceDigest,profileAccount})
     if(env.LIFE&&['credential','access'].includes(payload.op)){
       try{
         const site=await provision(env.LIFE,result.site)

@@ -66,7 +66,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script defer src="/onwatch/settings.js?v=6"></script>
 <script src="/onwatch/report-editor.js?v=5"></script>
 <script src="/onwatch/navigation.js?v=3"></script>
-<script src="/onwatch/home.js?v=12"></script>
+<script src="/onwatch/home.js?v=13"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -523,6 +523,7 @@ function registers(){
  if(tab==='Profile'){
    button(main,'Your assigned sites',switchWorkspace)
    const p=data.profile
+   if(data.profileScope==='account')el(main,'small','Your profile follows your account across assigned sites.')
    const getPhoto=photoEditor(main,p,true)
    const box=el(main,'article')
    const name=input(box,'Display name',null,p.name||data.name),phone=input(box,'Phone',null,p.phone),email=input(box,'Email',null,p.email)
