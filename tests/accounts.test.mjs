@@ -338,3 +338,20 @@ test('Owner domain handoff preserves memberships and rejects replay',async()=>{
  assert.equal(account.sites[0].site,'Block 23')
  assert.equal((await call(origin,command)).status,403)
 })
+
+test('Configured providers use the new domain and reject mismatched state',async()=>{
+ const env={SCHEDULER_DB:localDB()}
+ const endpoint='https://onwatchops.com/onwatch/account'
+ for(const provider of ['google','microsoft','apple']){
+   env['OW_'+provider.toUpperCase()+'_ID']='test-client'
+   env['OW_'+provider.toUpperCase()+'_SECRET']='synthetic'
+   const start=await onRequest({env,request:new Request(endpoint+'?'+provider)})
+   assert.equal(start.status,303)
+   const url=new URL(start.headers.get('location'))
+   assert.equal(url.searchParams.get('redirect_uri'),endpoint)
+   assert.ok(url.searchParams.get('nonce'))
+   const cookie=start.headers.get('set-cookie').split(';')[0]
+   const request=provider==='apple'?new Request(endpoint,{method:'POST',headers:{cookie,origin:'https://appleid.apple.com'},body:new URLSearchParams({code:'fake',state:'incorrect'})}):new Request(endpoint+'?code=fake&state=incorrect',{headers:{cookie}})
+   assert.equal((await onRequest({env,request})).status,403)
+ }
+})

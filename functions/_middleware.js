@@ -2,13 +2,23 @@
 // and its required application endpoints on the OnWatch hostname.
 export function onRequest({request,next}){
   const url=new URL(request.url)
+  const path=url.pathname
+  if(['t-hawthorne.com','www.t-hawthorne.com'].includes(url.hostname)&&
+    ['GET','HEAD'].includes(request.method)&&['/onwatch','/onwatch/','/onwatch/sites/','/onwatch/sites'].includes(path)){
+    url.hostname='onwatchops.com'
+    return Response.redirect(url,302)
+  }
   if(!['onwatchops.com','www.onwatchops.com'].includes(url.hostname))return next()
   if(url.hostname==='www.onwatchops.com'||url.pathname==='/'){
     url.hostname='onwatchops.com'
     if(url.pathname==='/')url.pathname='/onwatch/'
     return Response.redirect(url,308)
   }
-  const path=url.pathname
+  if(['GET','HEAD'].includes(request.method)&&(path.startsWith('/private/')||path.startsWith('/badges/'))){
+    url.hostname='t-hawthorne.com'
+    return Response.redirect(url,307)
+  }
+  if(/^\/tools\/(th-operations-scheduler|guard-rotation|shift-scheduler|fire-drill-training)\//.test(path))return next()
   if(path==='/onwatch'||path.startsWith('/onwatch/')||
     path.startsWith('/lifeops/api/v1/')||path.startsWith('/officer-schedule/'))return next()
   return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}})

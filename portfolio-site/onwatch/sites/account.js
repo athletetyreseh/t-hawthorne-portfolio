@@ -129,7 +129,9 @@ async function render() {
   if (!account.name) {
     const creating = screen === 'signup';
     title.textContent = creating ? 'Create an account' : 'Sign in';
-    if (account.google && !creating) button(panel,'Continue with Google',()=>location.assign('/onwatch/account?google'),'primary');
+    for(const provider of account.providers||[]){
+      button(panel,'Continue with '+provider.title,()=>location.assign('/onwatch/account?'+provider.key),'primary');
+    }
     form(panel,creating?'Create account':'Sign in',creating?'signup':'login',creating
       ? {name:'Full name',login:'Username',password:'Password (at least 12 characters)'}
       : {login:'Username',password:'Password'});

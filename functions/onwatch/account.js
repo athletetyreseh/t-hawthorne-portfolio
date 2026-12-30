@@ -1,3 +1,4 @@
+import {loginProviders,authenticateProvider} from '../_shared/onwatch-login.js'
 import {sendNotice} from '../_shared/report-notice.js'
 import {setup,hash,reply} from '../_shared/onwatch.js'
 import {watchDb,remember} from '../_shared/onwatch-device.js'
@@ -27,8 +28,14 @@ export async function accounts({env,request},verifiedOwner=''){
   const db=watchDb(env),url=new URL(request.url),now=Date.now()
   const sql=(s,...args)=>db.prepare(s).bind(...args)
   const list=async stmt=>(await db.batch([stmt]))[0].results
-  const google=!!(env.OW_GOOGLE_ID&&env.OW_GOOGLE_SECRET)
+  const providers=loginProviders(env)
+  const google=providers.some(p=>p.key==='google')
   const callback=url.origin+'/onwatch/account'
+  const stateCookie='__Host-ow-state'
+  const applePost=request.method==='POST'&&request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')&&
+    request.headers.get('Origin')==='https://appleid.apple.com'
+  const state=cookieValue(request,stateCookie)
+  const provider=providers.find(p=>url.searchParams.has(p.key))?.key
   const session=async(account,res)=>{
     const token=random()
     await db.batch([sql('INSERT INTO ow_sessions VALUES(?,?,?)',await hash(token),account,now+30*day)])
@@ -36,12 +43,13 @@ export async function accounts({env,request},verifiedOwner=''){
   }
   try{
     const get=request.method==='GET'
-    check(get?(google||verifiedOwner):request.method==='POST'&&request.headers.get('Content-Type')?.startsWith('application/json')&&
+    check(get||applePost?(providers.length||verifiedOwner):request.method==='POST'&&request.headers.get('Content-Type')?.startsWith('application/json')&&
       (request.headers.get('Origin')===url.origin||(!request.headers.has('Origin')&&request.headers.get('X-OnWatch')==='Android')))
-    if(get&&!verifiedOwner&&url.searchParams.has('google')){
-      const state=random()
-      const query=new URLSearchParams({client_id:env.OW_GOOGLE_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,prompt:'select_account'})
-      return setCookie(redirect('https://accounts.google.com/o/oauth2/v2/auth?'+query),'__Host-ow-state',state,600)
+    if(get&&!verifiedOwner&&provider){
+      const start=await authenticateProvider(request,env,callback,provider)
+      const response=redirect(start.location)
+      response.headers.append('Set-Cookie',stateCookie+'='+start.cookie+'; Path=/; Secure; HttpOnly; SameSite='+(provider==='apple'?'None':'Lax')+'; Max-Age=600')
+      return response
     }
     await setup(db)
     await db.batch([
@@ -57,7 +65,7 @@ export async function accounts({env,request},verifiedOwner=''){
       sql('CREATE TABLE IF NOT EXISTS ow_limits(k TEXT PRIMARY KEY,n INTEGER,expires INTEGER)'),
       ...['sessions','mobile','pair','limits'].map(t=>sql('DELETE FROM ow_'+t+' WHERE expires<=?',now))
     ])
-    if(get){
+    if(get||applePost){
       if(verifiedOwner){
         check(verifiedOwner===env.OWNER_EMAIL?.toLowerCase())
         const login='owner:'+verifiedOwner
@@ -72,18 +80,13 @@ export async function accounts({env,request},verifiedOwner=''){
         }
         return await session(id,redirect('/onwatch/sites/'))
       }
-      const state=cookieValue(request,'__Host-ow-state')
-      check(state&&state===url.searchParams.get('state')&&url.searchParams.has('code'))
-      const token=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
-        client_id:env.OW_GOOGLE_ID,client_secret:env.OW_GOOGLE_SECRET,code:url.searchParams.get('code'),redirect_uri:callback,grant_type:'authorization_code'
-      })}).then(r=>r.json())
-      check(token.access_token)
-      const user=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token}}).then(r=>r.json())
-      check(user.sub&&user.email_verified===true&&user.email)
-      const login=user.email.toLowerCase()===env.OWNER_EMAIL?.toLowerCase()?'owner:'+user.email.toLowerCase():'google:'+user.sub
-      await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,'','',?) ON CONFLICT(login) DO UPDATE SET email=excluded.email",crypto.randomUUID(),login,(user.name||user.email).slice(0,60),user.email.toLowerCase())])
-      const {id}=await sql('SELECT id FROM ow_accounts WHERE login=?',login).first()
-      return await session(id,setCookie(redirect('/onwatch/sites/'),'__Host-ow-state','',0))
+      const method=state.split('.')[0]
+      check(state&&providers.some(p=>p.key===method)&&applePost===(method==='apple'))
+      const user=await authenticateProvider(request,env,callback,method,state).catch(()=>null)
+      check(user)
+      await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,'','',?) ON CONFLICT(login) DO UPDATE SET email=excluded.email",crypto.randomUUID(),user.login,user.name,user.email)])
+      const {id}=await sql('SELECT id FROM ow_accounts WHERE login=?',user.login).first()
+      return await session(id,setCookie(redirect('/onwatch/sites/'),stateCookie,'',0))
     }
     const raw=await request.text()
     check(raw.length<80000,400)
@@ -166,7 +169,7 @@ export async function accounts({env,request},verifiedOwner=''){
       return reply({sites})
     }
     const a=await sql('SELECT a.* FROM ow_accounts a JOIN ow_sessions s ON a.id=s.account WHERE s.token=? AND s.expires>?',digest,now).first()
-    if(!a&&op==='list')return reply({google})
+    if(!a&&op==='list')return reply({google,providers})
     check(a)
     const owner=a.login.startsWith('owner:')&&!!a.email&&a.email===env.OWNER_EMAIL?.toLowerCase()
     if(op==='testReportMail'){
