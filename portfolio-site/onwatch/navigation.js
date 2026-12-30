@@ -23,6 +23,7 @@ function drawDock(tabs,change){
  ]
  for(const [route,name,path] of icons){
    const b=button(nav,name,()=>change(route))
+   b.title=name;b.setAttribute('aria-label',name);b.textContent=''
    b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>')
    if(tab===route||route==='More'&&!['Home',report,'Patrol'].includes(tab))b.setAttribute('aria-current','page')
    if(route==='Home'&&data.joins?.length)el(b,'sup',data.joins.length)

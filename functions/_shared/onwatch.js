@@ -156,7 +156,9 @@ export async function workspace(db,token,q,control={}){
     check(Array.isArray(activity)&&Array.isArray(reports)&&activity.length+reports.length<=80)
     for(const event of activity){
       check(uuid(event.id)&&['hours','scans'].includes(event.kind)&&valid(event.text,250)&&Number.isSafeInteger(event.time))
-      if(!get('activity',event.id))put('activity',event.id,[event.id,event.time,name,event.kind,event.text])
+      const actor=typeof personalProfile.name==='string'&&personalProfile.name.trim()||name
+      const text=event.kind==='scans'&&actor!==name?event.text.replace(/^\[Officer\] [^·]+ · /,''):event.text
+      if(!get('activity',event.id))put('activity',event.id,[event.id,event.time,actor,event.kind,text])
     }
     for(const report of reports){
       need(report.site===site)

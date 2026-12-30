@@ -36,6 +36,10 @@ export function savePatrol({q,site,records,get,put,check,fail,valid,uuid}){
  const points=x.points.map(p=>{
   check(p&&valid(p.name)&&valid(p.tag))
   const point={name:p.name.trim(),tag:p.tag.trim()}
+  if(p.visitPhotos!=null){
+   check(Number.isInteger(p.visitPhotos)&&p.visitPhotos>=0&&p.visitPhotos<=2)
+   point.visitPhotos=p.visitPhotos
+  }
   for(const [field,max] of [['nfc',250],['floor',36],['note',1000],['photo',18000]]){
    if(p[field]!=null&&p[field]!==''){check(valid(p[field],max));point[field]=p[field].trim()}
   }

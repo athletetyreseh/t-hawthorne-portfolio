@@ -47,6 +47,24 @@ function homeHeader(change){
 function initials(name){
  return String(name||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()
 }
+function activityDetails(who,kind,text){
+ const legacy=kind==='scans'&&text.match(/^\[Officer\] ([^·]+) · (.+)$/)
+ const message=legacy?legacy[2]:text
+ const method=kind==='scans'?message.match(/ · (QR|NFC)$/)?.[1]:''
+ return {who:legacy?legacy[1].trim():who,message,method}
+}
+function scanBadge(parent,method){
+ if(!method)return
+ const badge=el(parent,'span')
+ const path=method==='NFC'
+   ?'M11 6H28Q35 6 35 13V35Q35 42 28 42H11Q4 42 4 35V13Q4 6 11 6ZM12 33V15L27 33V15M39 18Q43 24 39 30M43 15Q49 24 43 33'
+   :'M5 5H19V19H5ZM12 11V13M29 5H43V19H29ZM36 11V13M5 29H19V43H5ZM12 35V37M28 28H34V35H43V43M43 28H42M28 42H33'
+ badge.innerHTML='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>'
+ badge.className='scan-method'
+ badge.setAttribute('role','img')
+ badge.setAttribute('aria-label',method+' scan')
+ badge.title=method+' scan'
+}
 function homeDashboard(tabs,change){
  const launch=el(main,'section')
  launch.className='home-launch'
@@ -136,26 +154,31 @@ function homeDashboard(tabs,change){
    el(heading,'span','↗')
    return card
  }
- function row(card,name,message,time,target,photo){
+ function row(card,name,message,time,target,photo,method){
    const line=button(card,'',()=>change(target))
    line.className='board-item'
-   const avatar=el(line,'span',initials(name))
-   avatar.className='site-avatar'
-   if(photo){avatar.replaceChildren();el(avatar,'img').src=photo}
+   if(method)scanBadge(line,method)
+   else{
+     const avatar=el(line,'span',initials(name))
+     avatar.className='site-avatar'
+     if(photo){avatar.replaceChildren();el(avatar,'img').src=photo}
+   }
    const copy=el(line,'div')
    el(copy,'strong',name)
    if(time)el(copy,'small',new Date(time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Phoenix'}))
    el(copy,'p',message)
  }
  if(data.tools.passdowns.length){
- const notes=panel('Pass-down','Pass-down')
- for(const p of data.tools.passdowns.slice(-6).reverse())
+ const notes=panel('Pass-down','Pass-down');notes.classList.add('primary-feed')
+ for(const p of data.tools.passdowns.slice(-10).reverse())
    row(notes,p.owner,p.text,p.stamp,'Pass-down',data.duty.find(person=>person.name===p.owner)?.photo)
  }
  if(data.activity.length){
- const live=panel('Live site activity','Activity')
- for(const [,time,name,kind,text] of data.activity.slice(0,5))
-   row(live,name,kind==='scans'?'Scanned · '+text:text,time,'Activity')
+ const live=panel('Live site activity','Activity');live.classList.add('primary-feed')
+ for(const [,time,name,kind,text] of data.activity.slice(0,10)){
+   const entry=activityDetails(name,kind,text)
+   row(live,entry.who,kind==='scans'?'Scanned · '+entry.message:entry.message,time,'Activity',null,entry.method)
+ }
  }
  if(data.joins?.length||data.tools.notices?.length){
  const team=panel('Team announcements','Team')
@@ -281,10 +304,20 @@ function patrolRun(route,pointName=""){
    if(i<0||/^ONWATCH-(UNPAIRED-|\d+-\d+$)/.test(code)||(!nfc&&code.startsWith('UID:'))){
      status.textContent='No matching checkpoint on this patrol.';return
    }
-   if(progress[i]?.synced){status.textContent='Already scanned · '+route.points[i].name;return}
+   if(progress[i]?.synced){status.textContent='Already scanned · '+route.points[i].name;status.classList.add('scan-duplicate');navigator.vibrate?.([135,105,135]);return}
+   status.classList.remove("scan-duplicate")
+   const point=route.points[i]
+   const name=point.name.trim().toLowerCase()
+   const block23=String(data.site).trim().toLowerCase()==='block 23'
+   const defaultPhotos=block23&&(point.tag==='1045'||name==='loading dock compactor')?1:
+     block23&&(point.tag==='958'||name==='exterior washington st 958'||name==='exterior jefferson st 957')?2:0
+   if(!progress[i]&&(point.visitPhotos??defaultPhotos)>0){
+     status.textContent='This checkpoint requires photos. Complete it in OnWatch Android.'
+     return
+   }
    busy=true
    try{
-     progress[i]??={id:crypto.randomUUID(),kind:'scans',time:Date.now(),text:route.name+' · '+route.points[i].name}
+     progress[i]??={id:crypto.randomUUID(),kind:'scans',time:Date.now(),text:(route.name+' · '+route.points[i].name).slice(0,244)+' · '+(nfc?'NFC':'QR')}
      localStorage.setItem(key,JSON.stringify(progress))
      const response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},body:JSON.stringify({expectedMember:data.id,op:'sync',activity:[progress[i]]})})
      if(!response.ok)throw Error()
@@ -296,30 +329,62 @@ function patrolRun(route,pointName=""){
    }catch{status.textContent='Scan pending. Retry when connected.'}
    finally{busy=false;render()}
  }
+ const stage=document.createElement('div')
+ stage.className='nfc-stage';stage.hidden=true;video.after(stage)
+ scanBadge(stage,'NFC')
+ let generation=0,readerStop
+ function switchMode(nfc){
+   generation++
+   readerStop?.abort()
+   camera?.getTracks().forEach(t=>t.stop())
+   camera=null;video.hidden=true;video.srcObject=null
+   stage.hidden=!nfc
+   status.classList.remove('scan-duplicate')
+   status.textContent=''
+   return generation
+ }
+ stop.signal.addEventListener('abort',()=>switchMode(false),{once:true})
  if('BarcodeDetector' in window&&navigator.mediaDevices){
-   button(panel,'Scan QR',async()=>{
-     if(camera)return
+   const qrButton=button(panel,'Scan QR',async()=>{
+     const run=switchMode(false)
      try{
        const detector=new BarcodeDetector({formats:['qr_code']})
-       camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
-       if(stop.signal.aborted){close();return}
+       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
+       if(run!==generation){stream.getTracks().forEach(t=>t.stop());return}
+       camera=stream
        video.hidden=false;video.srcObject=camera;await video.play()
-       while(panel.open){
+       let previous=''
+       while(panel.open&&run===generation){
          const [match]=await detector.detect(video)
-         if(match&&panel.open)await accept(match.rawValue.trim())
-         await new Promise(resolve=>setTimeout(resolve,650))
+         if(run!==generation)return
+         const code=match?.rawValue.trim()||''
+         if(code&&code!==previous)await accept(code)
+         previous=code
+         await new Promise(resolve=>setTimeout(resolve,350))
        }
-     }catch{camera?.getTracks().forEach(t=>t.stop());camera=null;status.textContent='Camera unavailable. Check QR support and permissions.'}
+     }catch{if(run===generation){switchMode(false);status.textContent='Camera unavailable. Check QR support and permissions.'}}
    })
+   scanBadge(qrButton,'QR')
  }
- if('NDEFReader' in window)button(panel,'Scan NFC',async()=>{
-   try{
-     const reader=new NDEFReader()
-     reader.onreading=e=>accept('UID:'+e.serialNumber.replaceAll(':','').toUpperCase(),true)
-     await reader.scan({signal:stop.signal})
-     status.textContent='Hold your phone near the tag.'
-   }catch{status.textContent='Check NFC permissions.'}
- })
+ if('NDEFReader' in window){
+   const nfcButton=button(panel,'Scan NFC',async()=>{
+     const run=switchMode(true)
+     readerStop=new AbortController()
+     try{
+       const reader=new NDEFReader()
+       reader.onreading=e=>{
+         if(run!==generation)return
+         const uid='UID:'+e.serialNumber.replaceAll(':','').toUpperCase()
+         const record=e.message.records.find(r=>r.recordType==='text')
+         const value=record?new TextDecoder().decode(record.data).trim():''
+         accept(route.points.some(p=>(p.nfc||p.tag)===uid)?uid:value||uid,true)
+       }
+       await reader.scan({signal:readerStop.signal})
+       if(run===generation)status.textContent='Hold your phone near the tag.'
+     }catch{if(run===generation)status.textContent='Check NFC permissions.'}
+   })
+   scanBadge(nfcButton,'NFC')
+ }
  if(!('BarcodeDetector' in window)&&!('NDEFReader' in window))status.textContent='Use OnWatch Android for camera or NFC scanning on this device.'
  button(panel,'Retry pending',async()=>{
    for(const [index,event] of Object.entries(progress))if(!event.synced)await accept(route.points[index].nfc||route.points[index].tag,true)

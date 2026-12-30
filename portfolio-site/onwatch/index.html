@@ -59,14 +59,14 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=7">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=9">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=7"></script>
+<script defer src="/onwatch/settings.js?v=8"></script>
 <script src="/onwatch/report-editor.js?v=6"></script>
-<script src="/onwatch/navigation.js?v=3"></script>
-<script src="/onwatch/home.js?v=14"></script>
+<script src="/onwatch/navigation.js?v=4"></script>
+<script src="/onwatch/home.js?v=16"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -278,6 +278,12 @@ function patrolWorkspace(){
   const nfc=field('NFC value','nfc')
   parent=el(area,'details');el(parent,'summary','Floor & instructions');parent.open=!!(old.floor||old.note)
   const floor=field('Floor or level','floor',36),note=field('Inspection instructions','note',1000)
+  const photoLabel=el(area,'label','Required photos per visit')
+  const photoRule=el(photoLabel,'select')
+  for(const [value,caption] of [['','Site default'],['0','No patrol photo'],['1','One patrol photo'],['2','West and east photos']]){
+   el(photoRule,'option',caption).value=value
+  }
+  photoRule.value=String(old.visitPhotos??'')
   const loc=el(area,'details');loc.open=!!old.radius;el(loc,'summary','Location check')
   el(loc,'p','Optional. The guard needs an accurate position within the radius to complete a scan. Use scan only if indoor GPS is unreliable.')
   const inputs=['lat','lng','radius'].map((key,k)=>input(loc,['Latitude','Longitude','Radius in meters · 20–1,000'][k],null,String(old[key]??'')))
@@ -285,6 +291,8 @@ function patrolWorkspace(){
   const error=el(area,'p');error.role='alert'
   button(area,'Save checkpoint',()=>{
    const p={...old,name:name.value.trim(),tag:tag.value.trim(),nfc:nfc.value.trim(),floor:floor.value.trim(),note:note.value.trim()}
+   if(photoRule.value==='')delete p.visitPhotos
+   else p.visitPhotos=Number(photoRule.value)
    if(!p.name||!p.tag){error.textContent='Enter a checkpoint name and tag.';return}
    if(route.points.some((other,j)=>i!==j&&[other.tag,other.nfc].some(t=>t&&(t===p.tag||t===p.nfc)))){error.textContent='This tag is already used on this patrol.';return}
    const coords=inputs.map(x=>x.value.trim())
@@ -684,7 +692,12 @@ function draw(){
      button(main,data.lastClock?.value.startsWith('Clocked in')?'Clock out':'Clock in',()=>$('.shift-action').click())
    }
    for(const [,stamp,who,kind,value] of data.activity){
-     if(kind===(tab==='Shift'?'hours':'scans'))el(main,'article',who+' · '+new Date(stamp).toLocaleString()+' · '+value)
+     if(kind===(tab==='Shift'?'hours':'scans')){
+       const entry=activityDetails(who,kind,value)
+       const line=el(main,'article')
+       scanBadge(line,entry.method)
+       el(line,'span',entry.who+' · '+new Date(stamp).toLocaleString()+' · '+entry.message)
+     }
    }
  }
  if(tab==='Directory')for(const name of data.directory)personRow(main,name)
@@ -807,7 +820,13 @@ function draw(){
  if(tab==='Templates')builder()
  if(tab==='Activity'){
  if(!data.activity.length)el(main,'small','No shared activity yet.')
- for(let [id,time,name,kind,text] of data.activity){let a=el(main,'article');el(a,'small',name+' · '+new Date(time).toLocaleString());el(a,'div',text)}
+ for(const [,time,name,kind,text] of data.activity){
+   const entry=activityDetails(name,kind,text)
+   const a=el(main,'article')
+   scanBadge(a,entry.method)
+   el(a,'small',entry.who+' · '+new Date(time).toLocaleString())
+   el(a,'div',entry.message)
+ }
  }
  if(tab.endsWith('reports')||tab==='Reports'){
  button(main,'＋ Create report',()=>reportEditor()).className='primary'

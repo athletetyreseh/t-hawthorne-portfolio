@@ -107,6 +107,8 @@ function settings(section='Account'){
  for(const [name,path] of Object.entries(categories)){
    const link=button(side,name,()=>show(name))
    link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>')
+   const palette=['#61afff','#bc93ff','#64dec2','#ffac63','#ff839d','#91d46a','#ffda70','#83dafa']
+   link.querySelector('svg').style.stroke=palette[links.length%palette.length]
    links.push(link)
  }
  show(typeof section==='string'?section:'Account')

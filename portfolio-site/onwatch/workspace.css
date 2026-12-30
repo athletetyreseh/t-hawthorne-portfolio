@@ -148,3 +148,28 @@ html.light #prefs p,html.light #prefs b {color:#353c46}
 #entry .account-entry:hover {background:#dedee3}
 #entry details>summary {padding:6px 0}
 #entry details #login {margin-top:14px}
+
+
+.dashboard .home-launch {margin-bottom:8px}
+body.ready.dashboard header {padding-bottom:6px}
+.home-launch .orbit {padding-block:2px 8px}
+.home-launch .orbit .launch-icon {width:clamp(50px,6vw,76px)}
+.dashboard .metrics {gap:8px;margin-bottom:10px}
+.dashboard .metrics button {padding:8px 14px}
+.dashboard .metrics strong {font-size:21px}
+.dashboard .boards {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.dashboard .boards section {grid-row:auto;grid-column:auto}
+.dashboard .boards[data-count="1"] section {grid-column:1/-1}
+.dashboard .boards .primary-feed {max-height:clamp(320px,68vh,850px)}
+.scan-method {display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:#26334a;color:#b9d6ff;font-weight:700;margin-right:6px}
+.report-editor output.scan-duplicate {color:#fff;background:#a72332}
+@media(max-width:740px){.dashboard .boards {grid-template-columns:1fr}}
+.scan-method svg {width:84%;height:84%}
+button .scan-method {vertical-align:middle;margin:0 0 0 8px;background:none;color:inherit;width:26px;height:26px}
+.nfc-stage:not([hidden]) {display:grid;place-items:center;background:black;border-radius:22px;height:min(42vh,360px)}
+.nfc-stage .scan-method {width:min(42vw,28vh,188px);height:auto;aspect-ratio:1;background:none;color:white}
+body.ready nav.dock {justify-content:center;gap:clamp(2px,3vw,24px)}
+body.ready nav.dock button {width:56px;height:48px;justify-content:center;align-items:center;border-radius:30px}
+body.ready nav.dock button[aria-current] {background:#242424}
+html.light body.ready nav.dock button[aria-current] {background:#e4e7eb}
+body.ready nav.dock button svg {width:23px;height:23px}
