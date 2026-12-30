@@ -44,29 +44,35 @@ function homeDashboard(tabs,change){
  const rail=el(launch,'div')
  let lastTime=0,offset=0,pausedUntil=0
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let held=false
  function slide(now){
    if(!rail.isConnected)return
    const elapsed=Math.min(50,now-lastTime)
    lastTime=now
-   if(!expandedApps&&!reduced.matches&&!document.hidden&&!rail.matches(':hover,:focus-within')&&!document.querySelector('dialog[open]')&&now>pausedUntil&&rail.scrollWidth>rail.clientWidth){
+   if(!expandedApps&&!reduced.matches&&!document.hidden&&!held&&!rail.matches(':focus-visible')&&!rail.querySelector(':focus-visible')&&!document.querySelector('dialog[open]')&&now>=pausedUntil&&rail.scrollWidth>rail.clientWidth){
      offset+=elapsed*.026
-     if(offset>=1){
-       rail.scrollLeft+=Math.floor(offset)
-       offset%=1
-       const step=rail.children[1].offsetLeft-rail.firstChild.offsetLeft
-       if(rail.scrollLeft>=step){
-         const remaining=rail.scrollLeft-step
-         rail.append(rail.firstChild)
-         rail.scrollLeft=remaining
-       }
-       curve()
+     const step=rail.children[1].offsetLeft-rail.firstChild.offsetLeft
+     while(step>0&&offset>=step){
+       rail.append(rail.firstChild)
+       offset-=step
      }
+     curve()
    }
    requestAnimationFrame(slide)
  }
- for(const event of ['touchstart','touchmove','wheel','pointerdown'])rail.addEventListener(event,()=>pausedUntil=performance.now()+5000,{passive:true})
+ function release(){
+   held=false
+   pausedUntil=performance.now()+1000
+ }
+ rail.addEventListener('pointerdown',()=>{held=true})
+ rail.addEventListener('pointerup',release,{passive:true})
+ rail.addEventListener('pointerleave',()=>{if(held)release()})
+ rail.addEventListener('pointercancel',release,{passive:true})
+ rail.addEventListener('wheel',release,{passive:true})
+ rail.addEventListener('touchend',release,{passive:true})
  requestAnimationFrame(slide)
  function arrange(){
+   if(expandedApps)offset=0
    rail.className=expandedApps?'launch-grid expanded':'launch-grid orbit'
    expand.textContent=expandedApps?'↙':'↗'
    expand.setAttribute('aria-expanded',expandedApps)
@@ -75,8 +81,8 @@ function homeDashboard(tabs,change){
  function curve(){
    const center=rail.clientWidth/2
    for(const item of rail.children){
-     const distance=Math.min(1,Math.abs(item.offsetLeft+item.offsetWidth/2-rail.scrollLeft-center)/Math.max(1,center))
-     item.style.transform=expandedApps?'':'translateY('+Math.round(20*distance*distance)+'px) scale('+(1-distance*.22)+')'
+     const distance=Math.min(1,Math.abs(item.offsetLeft+item.offsetWidth/2-rail.scrollLeft-offset-center)/Math.max(1,center))
+     item.style.transform=expandedApps?'':'translate3d('+(-offset)+'px,'+(20*distance*distance)+'px,0) scale('+(1-distance*.22)+')'
    }
  }
  const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
@@ -85,7 +91,13 @@ function homeDashboard(tabs,change){
    appButton(rail,t,appNames[t]||t,()=>change(t))
  }
  arrange()
- rail.onscroll=curve
+ rail.onscroll=()=>{
+   if(expandedApps)return
+   if(!rail.scrollLeft)return
+   offset+=rail.scrollLeft
+   rail.scrollLeft=0
+   curve()
+ }
  const observer=new ResizeObserver(()=>{if(rail.isConnected)curve();else observer.disconnect()})
  observer.observe(rail)
  const metrics=el(main,'section')
