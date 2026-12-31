@@ -416,7 +416,7 @@ function pivot(){
      if(style.selectedIndex===1)td.style.background='linear-gradient(to right,#21405b '+100*v/peak+'%,transparent 0)'
      if([2,3,4].includes(style.selectedIndex))td.style.background='rgba(75,145,200,'+(.06+.6*v/bound)+')'
     }
-    td.tabIndex=0;td.onclick=()=>{detail.replaceChildren();el(detail,'h2','Matching reports');for(let x of find(r,c))el(detail,'article',x.Date+' · '+x.Reporter+' · '+x.source.template+' · OW-'+x.source.id.slice(0,8).toUpperCase());detail.scrollIntoView()}
+    td.tabIndex=0;td.onclick=()=>{detail.replaceChildren();el(detail,'h2','Matching reports');for(let x of find(r,c))el(detail,'article',x.Date+' · '+x.Reporter+' · '+x.source.template+' · '+(x.source['TrackTik number']?'TrackTik #'+x.source['TrackTik number']:'OW-'+x.source.id.slice(0,8).toUpperCase()));detail.scrollIntoView()}
     td.onkeydown=e=>{if(e.key==='Enter')td.click()}
    }
   }
@@ -909,7 +909,7 @@ function draw(){
  const day=String(r['Date & time']||r.Date||'').slice(0,10)
  const when=day.match(/^\d{4}-\d{2}-\d{2}$/)?day:(r.submitted||r.updated)?new Date(r.submitted||r.updated).toLocaleDateString('sv-SE'):''
  if(start.value&&when<start.value||end.value&&(!when||when>end.value)||template.selectedIndex&&template.value!==r.template||state.selectedIndex&&state.value!==r.state)continue
- const id='OW-'+r.id.slice(0,8).toUpperCase()
+ const id=r['TrackTik number']?'TrackTik #'+r['TrackTik number']:'OW-'+r.id.slice(0,8).toUpperCase()
  const text=[id,data.site,when,Number(r.form)===0?'DAR':'',...Object.values(r).filter(v=>typeof v==='string'&&!v.startsWith('data:'))].join(' ').toLowerCase()
  if(!terms.every(term=>text.includes(term)))continue
  const a=el(list,'details');a.dataset.reportId=r.id
