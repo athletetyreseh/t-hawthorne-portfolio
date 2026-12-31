@@ -210,7 +210,7 @@
  .owStyled #app #scheduleTable .shift-row>td.selcol::after{
    content:"";position:absolute;top:-.5px;left:-.5px;z-index:6;pointer-events:none;
    width:calc(var(--group-width,0px) - 1px);height:calc(var(--group-height,0px) - 1px);
-   background:linear-gradient(to bottom,rgb(var(--shift-tint) / 0),rgb(var(--shift-tint) / .18));
+   background:linear-gradient(to bottom,rgb(var(--shift-tint) / 0),rgb(var(--shift-tint) / .36));
  }
  .owStyled #app #scheduleTable .shift-row td.selcol + .first{box-shadow:inset 3px 0 #c88b59!important}
 }
