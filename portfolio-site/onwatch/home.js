@@ -310,6 +310,7 @@ function patrolRun(route,pointName=""){
  let camera,busy=false
  function close(){
    stop.abort()
+   video.clearTorch?.()
    camera?.getTracks().forEach(track=>track.stop())
    panel.remove()
  }
@@ -372,6 +373,7 @@ function patrolRun(route,pointName=""){
  function switchMode(nfc){
    generation++
    readerStop?.abort()
+   video.clearTorch?.()
    camera?.getTracks().forEach(t=>t.stop())
    camera=null;video.hidden=true;video.srcObject=null
    stage.hidden=!nfc
@@ -389,6 +391,7 @@ function patrolRun(route,pointName=""){
        if(run!==generation){stream.getTracks().forEach(t=>t.stop());return}
        camera=stream
        video.hidden=false;video.srcObject=camera;await video.play()
+    if(video.srcObject)mountScanTorch(video,true)
        let previous=''
        while(panel.open&&run===generation){
          const [match]=await detector.detect(video)

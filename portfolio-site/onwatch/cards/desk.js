@@ -60,6 +60,7 @@ async function refresh(message = '') {
   }
 }
 function stopCamera() {
+  body.querySelector("video")?.clearTorch?.()
   stream?.getTracks().forEach(track => track.stop())
   stream = null
 }
@@ -170,6 +171,7 @@ $('#scan').onclick = async () => {
     if (!video.isConnected) {camera.getTracks().forEach(t => t.stop()); return}
     stream = video.srcObject = camera
     await video.play()
+    if(video.srcObject)mountScanTorch(video,false)
     while (video.isConnected && modal.open) {
       const [code] = await detector.detect(video)
       if (code && video.isConnected && modal.open) window.scanCard(code.rawValue)
