@@ -210,7 +210,39 @@
  .owStyled #app #scheduleTable .shift-row>td.selcol::after{
    content:"";position:absolute;top:-.5px;left:-.5px;z-index:6;pointer-events:none;
    width:calc(var(--group-width,0px) - 1px);height:calc(var(--group-height,0px) - 1px);
-   background:rgb(var(--shift-tint) / .33);
+   background:rgb(var(--shift-tint) / .18);
  }
  .owStyled #app #scheduleTable .shift-row td.selcol + .first{box-shadow:inset 3px 0 #c88b59!important}
+}
+
+/* Scale the scheduler workspace while keeping app navigation full size. */
+@media screen {
+ .owAndroidScheduler{--ow-head:calc(46px + env(safe-area-inset-top))}
+ .owAndroidScheduler body:has(#app){--ow-gap:14px}
+ .owAndroidScheduler #owTop:before{height:14px}
+ .owAndroidScheduler #owTop .owAvatar{width:32px;height:32px}
+ .owAndroidScheduler #owTop .owProfileToggle{
+   position:relative;width:44px;height:44px;padding:0;color:#fff
+ }
+ .owAndroidScheduler #owTop .owProfileToggle svg{
+   position:absolute;right:2px;bottom:3px;width:15px;height:15px;padding:2px;
+   border-radius:50%;background:#222;box-sizing:border-box;
+   fill:none;stroke:currentColor;stroke-width:1.8
+ }
+ .owAndroidScheduler #owTop:not(.owHeaderExpanded)>:not(.owProfileToggle){display:none}
+ .owAndroidScheduler #app.app{
+   zoom:var(--ow-workspace-zoom,.55);
+   height:calc((100dvh - var(--ow-head) - var(--ow-foot) - var(--ow-gap)) / var(--ow-workspace-zoom,.55))!important;
+   margin-top:calc(var(--ow-gap) / var(--ow-workspace-zoom,.55));
+ }
+ .owAndroidScheduler #app :is(.toolstrip,.top,.tabs){touch-action:pan-x pan-y}
+ .owAndroidScheduler #owBottom svg{width:24px;height:24px}
+ .owAndroidScheduler #owBottom a{flex:0 1 80px}
+ .owAndroidScheduler #owBottom a:last-child:before{width:56px;height:36px}
+}
+@media screen {
+ .owAndroidScheduler #owTop>a.owAvatar{display:none}
+ .owAndroidScheduler #owTop .owProfileToggle .owAvatar{display:flex;align-items:center}
+ .owAndroidScheduler .officer-admin-button{bottom:calc(var(--ow-foot) + 8px)}
+ .owAndroidScheduler .officer-admin-panel{bottom:calc(var(--ow-foot) + 54px)}
 }

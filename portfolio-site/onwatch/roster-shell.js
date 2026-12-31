@@ -49,6 +49,50 @@
    }
  }
  const gear=header.querySelector('button')
+ const workspace=document.getElementById('app')
+ if(workspace&&navigator.userAgent.includes('OnWatchAndroid')){
+   root.classList.add('owAndroidScheduler')
+   const avatar=header.querySelector('.owAvatar')
+   const toggle=document.createElement('button')
+   toggle.type='button'
+   toggle.className='owProfileToggle'
+   toggle.setAttribute('aria-label','Expand scheduler header')
+   toggle.setAttribute('aria-expanded','false')
+   avatar.before(toggle)
+   const portrait=document.createElement('span')
+   portrait.className='owAvatar'
+   toggle.append(portrait)
+   const syncPortrait=()=>portrait.replaceChildren(...Array.from(avatar.childNodes,n=>n.cloneNode(true)))
+   syncPortrait()
+   new MutationObserver(syncPortrait).observe(avatar,{childList:true,subtree:true,attributes:true})
+   toggle.insertAdjacentHTML('beforeend',svg('M13 3H21V11M21 3L12 12M11 21H3V13M3 21L12 12'))
+   toggle.onclick=()=>{
+     const expanded=header.classList.toggle('owHeaderExpanded')
+     toggle.setAttribute('aria-expanded',String(expanded))
+     toggle.setAttribute('aria-label',expanded?'Collapse scheduler header':'Expand scheduler header')
+   }
+
+   let zoom=.55,startDistance=0,startZoom=zoom
+   const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY)
+   function pinch(event){
+     if(event.touches.length!==2){startDistance=0;return}
+     const span=distance(event.touches)
+     if(!startDistance){
+       if(!event.target.closest('.toolstrip,.top,.tabs')||span<=0)return
+       startDistance=span
+       startZoom=zoom
+     }
+     if(event.cancelable)event.preventDefault()
+     zoom=Math.min(1.35,Math.max(.4,startZoom*span/startDistance))
+     root.style.setProperty('--ow-workspace-zoom',String(zoom))
+     window.dispatchEvent(new Event('resize'))
+   }
+   workspace.addEventListener('touchstart',pinch,{passive:false})
+   workspace.addEventListener('touchmove',pinch,{passive:false})
+   workspace.addEventListener('touchend',()=>{startDistance=0})
+   workspace.addEventListener('touchcancel',()=>{startDistance=0})
+ }
+
  gear.innerHTML=svg('M10 2h4l.7 2.6 2.1.9 2.4-1.3 2.7 3-1.4 2.2.9 2.1 2.1.6v3l-2.8.6-1 1.9.9 2.1-3 2.3-2.1-1.5-2.2.5-.7 2.4h-3L9 21l-2.2-.8-2.2 1-2.3-3 1.4-2.1-.6-2L.5 13v-3l2.7-.7 1-2-1-2.1 3-2.1 2 1.5L10 4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0')
  const menu=document.createElement('div')
  menu.id='owOptions';menu.hidden=true
@@ -103,9 +147,10 @@ document.addEventListener('DOMContentLoaded',()=>{
      if(!anchor)continue
      let last=header
      while(last.nextElementSibling?.matches('tr[data-row]'))last=last.nextElementSibling
+     const scale=Number(getComputedStyle(table.closest('#app')).zoom)||1
      const origin=anchor.getBoundingClientRect()
      const end=last.getBoundingClientRect()
-     groups.push([anchor,end.right-origin.left,end.bottom-origin.top])
+     groups.push([anchor,(end.right-origin.left)/scale,(end.bottom-origin.top)/scale])
    }
    for(const [anchor,width,height] of groups){
      anchor.style.setProperty('--group-width',width+'px')

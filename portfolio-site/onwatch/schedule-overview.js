@@ -1,5 +1,15 @@
 function scheduleOverview(){
  const site=data.site,manager=data.operationsView==='manager'
+ const photos={'block 23':'block-23.jpg','cityscape':'cityscape.jpg'}
+ const photo=photos[String(site).trim().toLowerCase()]
+ if(photo){
+   const banner=el(main,'div')
+   banner.className='scheduleSiteBanner'
+   const image=el(banner,'img')
+   image.src='/onwatch/'+photo
+   image.alt=''
+   el(banner,'strong',site)
+ }
  const layout=el(main,'div');layout.className='scheduleChoices'
  function choice(title,href,path,label){
    const a=el(layout,'a');a.href=href
