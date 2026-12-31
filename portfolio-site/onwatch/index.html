@@ -104,6 +104,10 @@ async function leave(){
 }
 const boardTabs=['Activity','Pass-down','Team','Visitors']
 if(['#training','#training-app'].includes(location.hash))tab='Training'
+if(location.hash==='#profile')tab='Profile'
+if(location.hash==='#patrol')tab='Patrol'
+if(location.hash==='#more')tab='More'
+if(location.hash==='#report')tab='ReportLanding'
 if(location.hash==='#certifications')tab='Certifications'
 if(location.hash==='#training-app')document.body.classList.add('training-app')
 const roles=['Guard','Supervisor','Site manager'],rights=['analytics','reports','review','patrol','schedule','operations','lifeops']
@@ -634,6 +638,12 @@ function draw(){
  tabs.push('Operations');if(can('operations'))tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
  if(data.staff)tabs.push('Access','Reference catalogue')
+ if(tab==='ReportLanding')tab=can('reports')?'Reports':'My reports'
+ if(location.hash==='#appearance'){
+   history.replaceState(null,'',location.pathname)
+   addEventListener('load',()=>settings('Appearance'),{once:true})
+   if(document.readyState==='complete')settings('Appearance')
+ }
  if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{

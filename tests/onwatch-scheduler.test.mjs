@@ -39,3 +39,11 @@ test('live TH state and history use identical owner scope, rejecting unrelated s
    assert.deepEqual(await r.json(),await (await read(c)).json())
  }
 })
+test('Both scheduler layouts use the OnWatch shell and open shifts render hours',async()=>{
+ for(const path of ['', 'officers/']){
+   const html=await (await onRequest(await ctx(path))).text()
+   assert.ok(html.includes('/onwatch/roster-shell.css'))
+   assert.ok(html.includes('/onwatch/roster-shell.js'))
+   if(!path)assert.ok(html.includes("if(a.status==='open')return `${hr}<span"))
+ }
+})

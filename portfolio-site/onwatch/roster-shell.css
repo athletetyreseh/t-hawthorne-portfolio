@@ -1,0 +1,53 @@
+:root{--ow-head:calc(72px + env(safe-area-inset-top));--ow-foot:calc(58px + env(safe-area-inset-bottom));--ow-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#owTop,#owBottom,#owOptions{box-sizing:border-box;font:600 14px var(--ow-font);color:#fafafa;position:relative;z-index:30}
+#owTop{height:var(--ow-head);display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top) clamp(14px,3vw,48px) 0;background:linear-gradient(180deg,#000 0%,#000 30%,#000d 70%,transparent);isolation:isolate}
+#owTop:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#000,transparent);opacity:.3;pointer-events:none}
+#owTop a,#owBottom a,#owOptions a{color:inherit;text-decoration:none;display:flex;align-items:center}
+#owTop [hidden],#owOptions[hidden]{display:none}
+#owTop .owAvatar{background:#242426;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden}
+#owTop img{width:100%;height:100%;object-fit:cover}
+#owTop .owSite{font-size:clamp(18px,2.1vw,26px);letter-spacing:-.04em;font-weight:700;gap:9px;overflow:hidden;white-space:nowrap}
+#owTop .owSite svg{width:17px;stroke:#aaa;fill:none;stroke-width:1.6;flex:none}
+#owTop .owSpacer{flex:1}
+#owTop .owSwitch{border-radius:24px;background:#242426;white-space:nowrap;padding:10px 16px;font-size:13px}
+#owTop button{background:none;box-shadow:none;border:0;padding:10px;display:grid;place-items:center;cursor:pointer;color:#999;width:44px;height:44px}
+#owTop button svg{width:22px;fill:currentColor;fill-rule:evenodd}
+#owOptions{position:fixed;top:calc(var(--ow-head) - 5px);right:16px;background:#1c1c1e;border:1px solid #383838;padding:12px;border-radius:18px;box-shadow:0 18px 45px #0009;z-index:60}
+#owOptions :is(label,a){display:flex;align-items:center;gap:8px;padding:12px;cursor:pointer;color:#fff}
+#owOptions input{width:18px;height:18px;accent-color:#56dcb6}
+#owBottom{position:fixed;inset:auto 0 0;display:flex;align-items:center;justify-content:center;height:var(--ow-foot);padding-bottom:env(safe-area-inset-bottom);background:#050505;border-top:1px solid #252525}
+#owBottom a{width:min(24vw,200px);height:48px;justify-content:center;color:#aaa}
+#owBottom svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;fill:none}
+#owBottom a:last-child svg,#owBottom a:hover svg{color:white;background:#242424;border-radius:50px;padding:8px 22px;box-sizing:content-box}
+@media screen{
+ body:has(#app){background:#000}
+ body #app.app{height:calc(100dvh - var(--ow-head) - var(--ow-foot))!important;border:0}
+ body .officer-app{padding-top:0;padding-bottom:calc(var(--ow-foot) + 26px)}
+ body .titlebar,.masthead-logo{display:none!important}
+ html.owDark{color-scheme:dark;--bg:#000;--bar:#151515;--ink:#fafafa;--muted:#aaa;--line:#303032;--panel:#161617;--panel-2:#202021;--blue:#68dfc1;--grid:#333;--darkgrid:#444;--head1:#242424;--head2:#191919;--blank:#121213;--open:#71252c;--th-ink:#fafafa;--th-surface:#171718;--th-line:#393939;--th-success:#68dfc1}
+ .owDark body,.owDark #app{background:#000!important;color:#eee;font-family:var(--ow-font)}
+ .owDark #app :is(.toolstrip,.top,.subbar,.tabs,.footer,.wm,.date-strip,.gridwrap,.guardwrap,.openwrap,.group,.icons,.info,.wm-actions,.wm-tabs,.panel){background:#141415!important;border-color:#303032!important;color:#eee!important}
+ .owDark #app .toolstrip{flex:none;height:40px;padding:3px 10px;gap:5px;overflow-x:auto;background:#090909!important}
+ .owDark #app :is(button,.tab,.foottab,.wm-tab,.icon,.navbtn,.page,input,select,.lookup),.owDark .modal :is(input,select,textarea,button){background:#262628!important;color:#f2f2f2!important;border:1px solid #39393c!important;border-radius:7px;box-shadow:none!important;font-family:var(--ow-font)}
+ .owDark #app .toolbtn{min-width:32px;height:31px;flex:none}
+ .owDark #app .toolbtn img{filter:grayscale(1) brightness(1.6)}
+ .owDark #app :is(.tab,.wm-tab,.foottab).active,.owDark #app button:hover,.owDark .mode-button.active{background:#fafafa!important;color:#101010!important}
+ .owDark #app :is(td,th){border-color:#353537!important;color:#eee;background:#1a1a1b}
+ .owDark #app :is(th,.site-title,.site-row td,.bottom-hours td,.postcell,.timecell,.typecell,.rowselect){background:#242426!important;color:#eee!important}
+ .owDark #app .cell.assigned{background:#19191b!important}
+ .owDark #app .cell :is(.timepiece,.name,.cell-position,.status-label){color:inherit!important;background:transparent!important;border:none!important}
+ .owDark #app .cell-hours{color:#fff;background:#0005;border-radius:4px;padding:1px 4px}
+ .owDark #app .cell:is(.open,.sick){background:#72242e!important;color:#fff!important}
+ .owDark #app .cell.pto{background:#533e19!important;color:#ffe5a4!important}
+ .owDark #app .cell.training{background:#183751!important;color:#bce7ff!important}
+ .owDark #app .cell:is(.selected,.multiselected,.dragselect){background:#123d35!important;color:white!important;outline-color:#6be4c0}
+ .owDark :is(.modal,.modalbody,.modalactions,.ctx,.drop,.flags-menu,.sd-section,.shiftcard,.open-card,.available-card,.schedule-card,.history-panel,.overtime-card,.schedule-toolbar,.schedule-masthead,.whole-schedule-card,.site-table-scroll,.site-schedule-head,.officer-picker-panel,.view-mode-panel,.control-bar,dialog){background:#161617!important;color:#f5f5f5!important;border-color:#303032!important;box-shadow:none}
+ .owDark :is(.schedule-card,.history-panel,.overtime-card,.whole-schedule-card,.modal,dialog){border-radius:18px}
+ .owDark .officer-app :is(.hero,.schedule-masthead){background:#000!important}
+ .owDark .officer-app :is(h1,h2,h3,em,.week-label strong,.guard-name){font-family:var(--ow-font);color:#fafafa;font-style:normal;letter-spacing:-.035em}
+ .owDark .officer-app :is(.icon-button,.secondary-button,.mode-button:not(.active),.guard-cell,.day-head,.table-shift,.shift-card,.hour-tile,.request-item){background:#232325!important;color:#eee!important;border-color:#363638!important}
+ .owDark .officer-app :is(.primary-button,.is-today){background:#10392f!important;color:#71e4c2!important}
+ .owDark .officer-app #syncStatus{color:#aaa}
+}
+@media(max-width:600px){:root{--ow-head:calc(60px + env(safe-area-inset-top))}#owTop{gap:7px}#owTop .owSwitch{padding:9px;font-size:11px}#owTop .owAvatar{height:34px;width:34px}#owBottom a:last-child svg{padding:7px 16px}}
+@media print{#owTop,#owOptions,#owBottom{display:none!important}}

@@ -33,6 +33,19 @@ const deny=()=>new Response('Scheduler access required',{status:403,headers:{'Ca
 export async function onRequest(ctx){
  const {request,env}=ctx,url=new URL(request.url)
  const path=url.pathname.slice('/onwatch/scheduler/'.length)
+ if(path==='identity'&&request.method==='GET'){
+   const m=await resolveDevice(request,env)
+   const headers={'Cache-Control':'private, no-store'}
+   if(!m)return Response.json({},{headers})
+   const db=watchDb(env),account=await profileSession(request,db)
+   const row=await db.prepare(`SELECT COALESCE(p.body,r.body) AS body FROM ow_members m
+     LEFT JOIN ow_links l ON l.member=m.id AND l.account=?
+     LEFT JOIN ow_account_profiles p ON p.account=l.account
+     LEFT JOIN ow_records r ON r.site=m.site AND r.kind='profile' AND r.id=m.id
+     WHERE m.id=? AND m.enabled=1`).bind(account,m.id).first()
+   const profile=JSON.parse(row?.body||'{}')
+   return Response.json({name:profile.name||m.name,site:m.site,photo:profile.photo||'',manage:await operator(ctx)},{headers})
+ }
  const officer=path.startsWith('officers/')
  const asset=officer?path.slice(9):path
  if(!officer&&!await operator(ctx)){
@@ -59,9 +72,11 @@ export async function onRequest(ctx){
  let body=(await src.text()).replaceAll('/tools/th-operations-scheduler/api/','/onwatch/scheduler/api/')
  if(asset==='officer-requests.js')body=body.replace('/officer-schedule/','/onwatch/scheduler/officers/')
  if(!asset){
-   const back='<a href="/onwatch/" style="color:inherit;text-decoration:none;font-weight:700">‹ OnWatch</a>'
-   body=body.replace('<span>TH Operations Scheduler</span>',back+'<span>Operations Scheduler</span><a style="color:inherit" href="officers/">Officer schedule ↗</a>')
-     .replace('<header class="hero">',back+'<header class="hero">').replace('../assets/th-logo-mark.png','/onwatch/logo.png')
+   body=body.replace('../assets/th-logo-mark.png','/onwatch/logo.png')
+     .replace('alt="Tyrese Hawthorne"','alt="OnWatch"')
+     .replace('vs.hours&&a.name)',"vs.hours&&(a.name||a.status==='open'))")
+     .replace("if(a.status==='open')return `<span", "if(a.status==='open')return `${hr}<span")
+     .replace('</head>','<link rel="stylesheet" href="/onwatch/roster-shell.css"><script src="/onwatch/roster-shell.js"></script></head>')
      .replace('</head>','<style>#aiControl,#aiControlPanel,#downloadJson,#copyBlock23Png,#copyCityscapePng{display:none!important}</style></head>')
  }
  return new Response(body,{headers})
