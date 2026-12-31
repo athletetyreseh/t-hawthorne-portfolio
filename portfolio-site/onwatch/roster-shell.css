@@ -78,3 +78,127 @@
  .owStyled #app .top .date-strip input{width:100%!important;min-width:0}
  .owStyled #app .top .wm-actions button.paperbtn{min-width:32px;background:#fff!important;border-color:#ddd!important;color:#222!important;padding:2px}
 }
+
+/* The management workspace uses one neutral surface from the controls to the grid. */
+@media screen{
+ .owStyled #app{
+   --bg:#f3f3f4;--bar:#f4f4f5;--grid:#d7d7da;--darkgrid:#c5c5c9;
+   --head1:#303033;--head2:#303033;--post:#fafafa;--blank:#eeeef0;
+   background:#f5f5f6!important;
+ }
+ .owStyled #app .top .wm{
+   flex:0 0 348px;min-width:348px;align-self:center;gap:0;
+   padding:0!important;border:1px solid #c9c9cd!important;
+   border-radius:10px;background:#f6f6f7!important;
+ }
+ .owStyled #app .top .wm .wm-tabs{
+   display:flex;align-items:end;gap:2px;padding:5px 6px 0;
+   background:#eaeaec!important;border-bottom:1px solid #c9c9cd;
+   border-radius:9px 9px 0 0;
+ }
+ .owStyled #app .top .wm .wm-tab{
+   min-height:28px;height:28px;margin-bottom:-1px;padding:0 12px;
+   border:1px solid transparent!important;border-bottom:0!important;
+   border-radius:7px 7px 0 0!important;background:transparent!important;
+   color:#55555a!important;box-shadow:none!important;
+ }
+ .owStyled #app .top .wm .wm-tab.active{
+   border-color:#c9c9cd!important;background:#f6f6f7!important;color:#202023!important;
+ }
+ .owStyled #app .top .wm .find-control{
+   min-height:24px;margin:0 0 3px auto;padding:2px 7px;
+   background:transparent!important;border-color:transparent!important;color:#49494e!important;
+ }
+ .owStyled #app .top .wm .date-strip{
+   padding:7px 8px 4px;gap:5px;height:auto;
+   background:#f6f6f7!important;border:0!important;box-shadow:none!important;
+ }
+ .owStyled #app .top .wm .date-strip input{
+   height:30px;min-height:30px;margin:0!important;border:1px solid #d4d4d8!important;
+   background:#fff!important;color:#242426!important;box-shadow:none!important;
+ }
+ .owStyled #app .top .wm .date-strip button{
+   height:30px;min-height:30px;background:transparent!important;
+   border:1px solid #d4d4d8!important;border-radius:7px!important;
+ }
+ .owStyled #app .top .wm .wm-actions{
+   width:auto;min-height:36px;gap:5px;padding:2px 8px 7px;
+   background:#f6f6f7!important;
+ }
+ .owStyled #app .top .wm .wm-actions button{
+   height:28px;min-height:28px;border-radius:6px;background:#fff!important;
+   border-color:#d4d4d8!important;
+ }
+ .owStyled #app .top .wm #saveStatus{
+   min-width:0;flex:1;justify-content:flex-end;white-space:nowrap;
+   background:transparent!important;color:#55555a!important;
+ }
+
+ .owStyled #app .tabs{
+   height:35px;min-height:35px;align-items:end;gap:4px;padding:0 12px;
+   border:0!important;border-bottom:1px solid #303033!important;
+   background:#f5f5f6!important;
+ }
+ .owStyled #app .tabs .tab{
+   height:30px;min-height:30px;padding:0 12px;display:inline-flex;align-items:center;
+   border:1px solid #d0d0d3!important;border-bottom:0!important;
+   border-radius:7px 7px 0 0!important;background:#e9e9eb!important;
+   color:#414145!important;box-shadow:none!important;
+ }
+ .owStyled #app .tabs .tab.active{
+   background:#303033!important;border-color:#303033!important;color:#fff!important;
+ }
+ .owStyled #app .panel{background:#f3f3f4!important}
+ .owStyled #app .gridwrap{
+   background:#e8e8ea!important;border:0!important;scrollbar-color:#b9b9be #ededee;
+ }
+ .owStyled #app .schedule{
+   border-collapse:separate!important;border-spacing:0!important;background:#e8e8ea!important;
+ }
+ .owStyled #app .schedule thead tr,
+ .owStyled #app .schedule thead th{
+   background:#303033!important;background-clip:border-box!important;
+   border:0!important;box-shadow:none!important;outline:0!important;
+ }
+ .owStyled #app .schedule thead th{
+   color:#fff!important;border-right:1px solid #4a4a4e!important;
+   border-bottom:1px solid #303033!important;
+ }
+ .owStyled #app .schedule thead th small{color:#d4d4d7!important}
+ .owStyled #app .schedule .site-row td{
+   background:#e5e5e7!important;color:#333336!important;
+   border-top:1px solid #c9c9cd!important;border-bottom:1px solid #c9c9cd!important;
+ }
+ .owStyled #app .schedule .postcell{background:#fafafa!important;color:#242426!important}
+ .owStyled #app .schedule :is(.shiftcell,.typecell,.timecell){background:#f1f1f2!important;color:#343437!important}
+ .owStyled #app .schedule td.selcol{background:#ededee!important}
+ .owStyled #app .schedule .post-edit{
+   border:0!important;border-radius:0!important;background:transparent!important;
+   box-shadow:none!important;color:#29292c!important;padding:4px 8px!important;
+ }
+ .owStyled #app .schedule .post-edit:focus{
+   background:#fff!important;outline:2px solid #737378!important;outline-offset:-2px;
+ }
+ .owStyled #app .schedule .cell:not(:is(.open,.sick,.pto,.training,.escort)){color:#29292c}
+ .owStyled #app .schedule .cell.multiselected,
+ .owStyled #app .schedule .rowselected td:not(.selcol){
+   background:#dedee1!important;outline-color:#74747a!important;
+ }
+ .owStyled #app .schedule .rowselected td.selcol{background:#c9c9ce!important}
+ .owStyled #app .schedule .cell.selected{outline-color:#57575d!important}
+ .owStyled #app .schedule .shift-row td{
+   background:#ededee!important;color:#343437!important;
+   border:0!important;border-bottom:1px solid #d2d2d5!important;
+ }
+ .owStyled #app .schedule .shift-row :is(.first,.second,.third){
+   background:#ededee!important;border-radius:0;box-shadow:none!important;
+ }
+ .owStyled #app .schedule .shift-row .first:first-of-type,
+ .owStyled #app .schedule .shift-row td.selcol + .first{box-shadow:inset 3px 0 #b47c7f!important}
+ .owStyled #app .schedule .shift-row .second:first-of-type,
+ .owStyled #app .schedule .shift-row td.selcol + .second{box-shadow:inset 3px 0 #8294ab!important}
+ .owStyled #app .schedule .shift-row .third:first-of-type,
+ .owStyled #app .schedule .shift-row td.selcol + .third{box-shadow:inset 3px 0 #819b89!important}
+ .owStyled #app .schedule .timepiece{color:#3b3b3f!important}
+ .owStyled #app .schedule :is(.open,.sick) .timepiece{color:#252527!important}
+}
