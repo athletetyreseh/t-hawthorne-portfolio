@@ -457,51 +457,6 @@ function builder(){
  }
 }
 
-let workDay=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Phoenix'})
-function weekPlanner(){
- const dates=el(main,'div');dates.className='row'
- const shiftDate=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10)
- const jump=n=>{workDay=shiftDate(workDay,n);draw()}
- button(dates,'Previous week',()=>jump(-7))
- const date=input(dates,'Date');date.type='date';date.value=workDay
- date.onchange=()=>{if(date.value){workDay=date.value;draw()}}
- button(dates,'Next week',()=>jump(7))
- el(main,'p','Individual shifts · Phoenix time')
- const monday=shiftDate(workDay,-((new Date(workDay).getUTCDay()+6)%7))
- const frame=el(main,'div');frame.style.overflowX='auto'
- const table=el(frame,'table'),head=el(table,'tr')
- el(head,'th','Officer')
- const days=Array.from({length:7},(_,i)=>shiftDate(monday,i))
- for(let d of days)el(head,'th',new Date(d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}))
- const editor=el(main,'article')
- for(let person of data.directory||[]){
-   const row=el(table,'tr');el(row,'th',person)
-   for(let day of days){
-     let old=(data.tools.shifts||[]).find(x=>x.assigned===person&&x.id.slice(0,10)===day)
-     let cell=button(el(row,'td'),old?.details||'+',()=>{
-       editor.replaceChildren();el(editor,'h3',person+' · '+day)
-       let controls=el(editor,'div');controls.className='row'
-       let a=input(controls,'Start'),b=input(controls,'End');a.type=b.type='time'
-       let times=(old?.details||'').split(/[-–]/);a.value=times[0]||'';b.value=times[1]||''
-       function save(details){api({op:'save',kind:'shifts',item:{id:old?.id||day+' · '+person,assigned:person,details}})}
-       let feedback=el(editor,'p')
-       function check(){feedback.textContent=a.value&&b.value&&a.value>b.value?'Ends the following day':''}
-       a.oninput=b.oninput=check;check()
-       button(controls,'Save shift',()=>{
-         if(!a.value||!b.value||a.value===b.value){feedback.textContent='Select different start and end times.';return}
-         save(a.value+'–'+b.value)
-       }).className='primary'
-       if(old?.details)button(controls,'Remove shift',e=>{
-         e.currentTarget.disabled=true;button(controls,'Confirm removal',()=>save(''))
-       })
-       button(controls,'Cancel',()=>editor.replaceChildren())
-       editor.scrollIntoView({block:'nearest'});a.focus()
-     })
-     cell.setAttribute('aria-label',person+' '+day+' '+(old?.details||'Add shift'))
-     cell.style.whiteSpace='nowrap';if(day===workDay)cell.className='active'
-   }
- }
-}
 function photoEditor(parent,record,editable){
  const image=el(parent,'img')
  image.alt='Profile photo';image.style='width:96px;height:96px;object-fit:cover;border-radius:50%;display:block'
@@ -539,7 +494,7 @@ function registers(){
    if(data.profileScope==='account')el(main,'small','Your profile follows your account across assigned sites.')
    const tools=el(main,'div');tools.className='portrait'
    const getPhoto=photoEditor(tools,p,true)
-   el(main,'strong',p.position||data.staffProfiles?.[data.id]?.position||data.role)
+   el(main,'strong',data.sitePosition||p.position||data.role)
    const assigned=el(main,'section')
    el(assigned,'h3','Assigned sites')
    const rows=el(assigned,'div')
@@ -840,14 +795,7 @@ function draw(){
     }
  }
  if(tab==='Schedule'&&data.operationsView)scheduleOverview()
- else if(tab==='Schedule'){
-   masterPlanner()
-   if(can('schedule')||data.tools.shifts?.some(x=>x.details)){
-     el(main,'h3','Individual shifts')
-     if(can('schedule'))weekPlanner()
-     else for(const x of data.tools.shifts.filter(x=>x.details))el(main,'article',x.id+' · '+x.details)
-   }
- }
+ else if(tab==='Schedule')masterPlanner()
  if(tab==='Templates'){
    personalTemplates(main)
    if(can('operations'))button(main,'Manage site forms',()=>{main.replaceChildren();builder()})

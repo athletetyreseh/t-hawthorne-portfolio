@@ -490,7 +490,7 @@ export async function workspace(db,token,q,control={}){
   if(imported)return {site,saved:imported}
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
-    profile:link?personalProfile:get('profile',uid)?.body||{},profileScope:link?'account':'site',directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
+    profile:link?personalProfile:get('profile',uid)?.body||{},sitePosition:get('profile',uid)?.body.position||role,profileScope:link?'account':'site',directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
   result.shortcuts=get('shortcuts',uid)?.body||{pins:['Equipment'],revision:''}
   const plan=get('masterSchedule','site')?.body
   if(can('schedule')){
