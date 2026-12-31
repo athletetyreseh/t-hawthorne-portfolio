@@ -232,6 +232,10 @@
  .owAndroidScheduler #owTop:not(.owHeaderExpanded)>:not(.owProfileToggle){display:none}
  .owAndroidScheduler #app.app{
    zoom:var(--ow-workspace-zoom,.55);
+   box-sizing:border-box;
+   width:calc(100dvw / var(--ow-workspace-zoom,.55));
+   min-width:0;
+   max-width:none;
    height:calc((100dvh - var(--ow-head) - var(--ow-foot) - var(--ow-gap)) / var(--ow-workspace-zoom,.55))!important;
    margin-top:calc(var(--ow-gap) / var(--ow-workspace-zoom,.55));
  }
@@ -245,4 +249,55 @@
  .owAndroidScheduler #owTop .owProfileToggle .owAvatar{display:flex;align-items:center}
  .owAndroidScheduler .officer-admin-button{bottom:calc(var(--ow-foot) + 8px)}
  .owAndroidScheduler .officer-admin-panel{bottom:calc(var(--ow-foot) + 54px)}
+}
+
+/* Shared OnWatch styling for the request list and signatures. */
+@media screen {
+ .owStyled .officer-admin-button{
+   right:12px;bottom:calc(var(--ow-foot) + 8px);border:1px solid #383838;
+   border-radius:18px;background:#202020;color:#fafafa;
+   padding:7px 12px;font:650 12px var(--ow-font)
+ }
+ .owStyled .officer-admin-button span{color:#202020;background:#ededed}
+ .owStyled .officer-admin-panel{
+   top:var(--ow-head);right:8px;bottom:calc(var(--ow-foot) + 54px);
+   width:min(420px,calc(100dvw - 16px));box-sizing:border-box;
+   background:#f3f3f4;color:#242424;border:1px solid #d8d8d8;
+   border-radius:18px;overflow:hidden;visibility:hidden;
+   font:13px var(--ow-font)
+ }
+ .owStyled .officer-admin-panel.open{visibility:visible}
+ .owStyled .officer-admin-head{background:#1d1d1f;padding:16px}
+ .owStyled .officer-admin-head p{display:none}
+ .owStyled .officer-admin-head h2{letter-spacing:-.025em}
+ .owStyled .officer-admin-head button{
+   background:#333;color:#f5f5f5;border:1px solid #505050;border-radius:50%
+ }
+ .owStyled .officer-link-row{background:#ececee;border-color:#dadadc;padding:12px}
+ .owStyled .officer-link-row input{
+   min-width:0;border:1px solid #d2d2d4;border-radius:7px;
+   padding:0 8px;color:#333
+ }
+ .owStyled #officerAdminBody h3{color:#2b2b2d}
+ .owStyled .officer-request-card{
+   border:1px solid #dedee0;border-radius:12px;padding:12px;background:#fff
+ }
+ .owStyled .officer-request-card:is(.approved,.denied){border-left-color:#dedee0}
+ .owStyled .officer-request-card :is(p,small),.owStyled .officer-signature-row small{color:#555559}
+ .owStyled .officer-request-top span{
+   color:#555559;background:#eeeef0;border-radius:12px;padding:3px 8px
+ }
+ .owStyled :is(.officer-link-row,.officer-request-actions) :is(button,a){
+   border:1px solid #d6d6d8;border-radius:7px;background:#ededee;color:#252527;
+   padding:5px 10px;font:650 12px var(--ow-font)
+ }
+ .owStyled .officer-request-actions button[data-approve-request]{
+   color:#145442;background:#e1f2ec;border-color:#c6e4da
+ }
+ .owStyled .officer-request-actions button:is(.danger,.remove){
+   color:#8a2331;background:#f8ebed;border-color:#ecd1d6
+ }
+ .owStyled .officer-admin-empty{color:#555559;border-color:#d8d8da;border-radius:10px}
+ .owStyled .officer-signature-row,.owStyled .officer-signature-row img{border-color:#d8d8da}
+ .owStyled .officer-signature-row img{border-radius:6px}
 }
