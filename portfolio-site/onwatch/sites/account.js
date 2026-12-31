@@ -3,6 +3,10 @@ const actions = document.querySelector('#actions');
 const title = document.querySelector('#title');
 const identity = document.querySelector('#identity');
 const status = document.querySelector('output');
+if(/^#invite=([A-F0-9]{12}|[A-F0-9]{32})$/.test(location.hash)){
+  sessionStorage.setItem('siteInvite',location.hash.slice(8))
+  history.replaceState(null,'',location.pathname)
+}
 const params = new URLSearchParams(location.search);
 let screen = params.has('companies') ? 'companies' : params.has('manage') ? 'manage' : 'sites';
 if (location.hash.startsWith('#android=')) {
@@ -84,7 +88,12 @@ function form(parent,label,op,fields,collapsed=false) {
   }
   add(entry,'button',label).className = 'primary';
   entry.onsubmit = run(async () => {
-    await api(op,Object.fromEntries(new FormData(entry)));
+    const values=Object.fromEntries(new FormData(entry))
+    if(op==='join'&&/^[a-f0-9]{32}$/i.test(values.code.trim())){
+      sessionStorage.setItem('siteInvite',values.code.trim().toUpperCase())
+      return render()
+    }
+    await api(op,values);
     if (screen === 'signup') screen = 'sites';
     await render();
   });
@@ -141,6 +150,23 @@ async function render() {
       else link(actions,'Owner sign-in','/private/onwatch-account');
     }
     return;
+  }
+  const code=sessionStorage.getItem('siteInvite')
+  if(code){
+    title.textContent='Join site'
+    const instant=code.length===32
+    const first=add(panel,'input'),last=add(panel,'input')
+    first.placeholder='First name';last.placeholder='Last name'
+    first.hidden=last.hidden=!instant
+    if(instant)add(panel,'p','Join as a guard. You can add a photo in Profile.')
+    button(panel,instant?'Join site':'Request access',async()=>{
+      const result=await api('join',{code,first:first.value,last:last.value})
+      sessionStorage.removeItem('siteInvite')
+      if(result.id){await api('open',{id:result.id});location.replace('/onwatch/#profile')}
+      else await render()
+    },'primary')
+    button(panel,'Cancel',()=>{sessionStorage.removeItem('siteInvite');return render()})
+    return
   }
   const sites = account.sites || [];
   const pending = account.pending || [];

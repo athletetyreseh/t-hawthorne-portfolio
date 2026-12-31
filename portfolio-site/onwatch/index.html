@@ -59,19 +59,19 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=10">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=11">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=10"></script>
-<script src="/onwatch/report-editor.js?v=6"></script>
+<script src="/onwatch/report-editor.js?v=7"></script>
 <script src="/onwatch/navigation.js?v=5"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
 <link rel="stylesheet" href="/onwatch/master.css">
 <link rel="stylesheet" href="/onwatch/schedule-overview.css">
 <script src="/onwatch/schedule-overview.js"></script>
-<script src="/onwatch/master.js"></script>
-<script src="/onwatch/home.js?v=17"></script>
+<script src="/onwatch/master.js?v=2"></script>
+<script src="/onwatch/home.js?v=18"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -534,13 +534,31 @@ function registers(){
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
  const kinds=['Keys','Radios','Other access cards','Body cameras']
  if(tab==='Profile'){
-   button(main,'Your assigned sites',switchWorkspace)
+
    const p=data.profile
    if(data.profileScope==='account')el(main,'small','Your profile follows your account across assigned sites.')
-   const getPhoto=photoEditor(main,p,true)
+   const tools=el(main,'div');tools.className='portrait'
+   const getPhoto=photoEditor(tools,p,true)
+   el(main,'strong',p.position||data.staffProfiles?.[data.id]?.position||data.role)
+   const assigned=el(main,'section')
+   el(assigned,'h3','Assigned sites')
+   const rows=el(assigned,'div')
+   const renderSites=sites=>{
+     rows.replaceChildren()
+     for(const x of sites){
+       const b=button(rows,(x.siteLabel||x.site)+' · '+x.role+(x.id===data.id?' ✓':''),switchWorkspace)
+       if(x.company)el(b,'small',x.company)
+       for(const logo of [x.logo,x.clientLogo])if(logo?.startsWith('data:image/'))Object.assign(el(b,'img'),{src:logo,width:42,height:42,alt:''})
+     }
+   }
+   renderSites([data])
+   siteAccount({op:'list',logos:true}).then(({sites})=>{if(sites?.length)renderSites(sites)}).catch(()=>{})
    const box=el(main,'article')
    const name=input(box,'Display name',null,p.name||data.name),phone=input(box,'Phone',null,p.phone),email=input(box,'Email',null,p.email)
    email.type='email';phone.type='tel'
+   for(const [field,path] of [[name,'M5 21v-2a7 5 0 0 1 14 0v2 M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0'],[email,'M2 5h20v14H2z M2 5l10 8L22 5'],[phone,'M4 3h5l1 5-3 2q2 5 7 7l2-3 5 1v5Q5 21 4 3Z']]){
+     field.parentElement.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="vertical-align:middle;margin-right:6px"><path d="'+path+'"/></svg>')
+   }
    button(main,'Save profile',()=>{
      if(email.reportValidity())api({op:'profile',name:name.value,phone:phone.value,email:email.value,photo:getPhoto(),previous:p.revision||''})
    }).className='primary'
@@ -638,7 +656,7 @@ function draw(){
  if(data.credentials)tabs.push('Certifications')
 
  if(can('patrol'))tabs.push('Patrols')
- tabs.push('Operations');if(can('operations'))tabs.push('Templates')
+ tabs.push('Operations');tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
  if(data.staff)tabs.push('Access','Reference catalogue')
  if(tab==='ReportLanding')tab=can('reports')?'Reports':'My reports'
@@ -716,9 +734,14 @@ function draw(){
  if(board){
    const bar=el(main,'div');bar.className='row'
    for(const t of boardTabs){
-     const b=button(bar,t==='Activity'?'Live activity':t==='Team'&&data.joins?.length?'Team  ● '+data.joins.length:t,()=>change(t))
+     const b=button(bar,t==='Activity'?'Live activity':t==='Team'&&(data.joins?.length||data.clockReviews?.length)?'Team  ● '+((data.joins?.length||0)+(data.clockReviews?.length||0)):t,()=>change(t))
      b.setAttribute('aria-pressed',t===tab)
      if(t===tab)b.className='primary'
+   }
+   if(tab==='Team'&&data.clockReviews?.length){
+     const reviews=el(main,'details')
+     el(reviews,'summary','Clock review · '+data.clockReviews.length)
+     for(const r of data.clockReviews)el(reviews,'p',r.actor+' · Clock '+(r.in?'in':'out')+' · '+new Date(r.stamp).toLocaleString('en-US',{timeZone:'America/Phoenix'})+' · '+r.reason)
    }
    if(data.joins&&tab==='Team'){
      const section=el(main,'article')
@@ -825,7 +848,10 @@ function draw(){
      else for(const x of data.tools.shifts.filter(x=>x.details))el(main,'article',x.id+' · '+x.details)
    }
  }
- if(tab==='Templates')builder()
+ if(tab==='Templates'){
+   personalTemplates(main)
+   if(can('operations'))button(main,'Manage site forms',()=>{main.replaceChildren();builder()})
+ }
  if(tab==='Activity'){
  if(!data.activity.length)el(main,'small','No shared activity yet.')
  for(const [,time,name,kind,text] of data.activity){
@@ -903,10 +929,10 @@ function draw(){
  const reports=[...data.reports].sort((a,b)=>(b.submitted||b.updated)-(a.submitted||a.updated))
  const choices=key=>[...new Set(reports.map(r=>r[key]).filter(Boolean))].sort()
  const template=input(options,'Template',['All templates',...new Set([...choices('template'),...reportSpecs.filter((_,i)=>i!==5||data.site==='CityScape').map(t=>t[0]),...(data.tools.forms||[]).filter(t=>!t.archived).map(t=>t.id)])])
- const start=input(options,'From'),end=input(options,'Through')
- start.type=end.type='date'
+ const start={value:''},end={value:''}
+ const range=button(options,'Date range',()=>dateRange(start,end,()=>{range.textContent=start.value+' – '+end.value;show()}))
  const state=input(options,'Status',['All statuses',...choices('state')])
- const clear=button(options,'Clear filters',()=>{q.value=start.value=end.value='';template.selectedIndex=state.selectedIndex=0;show()})
+ const clear=button(options,'Clear filters',()=>{range.textContent='Date range';q.value=start.value=end.value='';template.selectedIndex=state.selectedIndex=0;show()})
  const list=el(archive,'div')
  function show(){
  list.replaceChildren()
@@ -921,8 +947,9 @@ function draw(){
  if(!terms.every(term=>text.includes(term)))continue
  const a=el(list,'details');a.dataset.reportId=r.id
  const summary=el(a,'summary')
- el(summary,'strong',id+' · '+r.template)
- el(summary,'small',[when,r.owner,r.state].filter(Boolean).join(' · '))
+ const plus=el(summary,'span','+');plus.className='previewPlus'
+ for(const v of [id,r.template,when,r.owner,r.state])el(summary,'span',v||'—')
+ reportPreview(a,plus,r,id)
  const brief=[r['Incident type'],r.Location,r.Description||r.Narrative||r.Notes].filter(Boolean).join(' · ')
  if(brief)el(a,'p',brief.slice(0,550))
  const full=el(a,'details');el(full,'summary','Full report & actions')
@@ -979,6 +1006,22 @@ function draw(){
  if(!data.counts.length)el(main,'small','No submitted reports.')
  }
  if(tab==='Access'){
+ if(data.joins){
+   const invite=el(main,'article')
+   el(invite,'strong','Site invitation')
+   if(data.joinCode){
+     const code=data.joinCode
+     el(invite,'p',code+(code.length===32?' · Instant Guard access':' · Manager approval required'))
+     const url=location.origin+'/onwatch/sites/#invite='+code
+     const text='Join '+data.site+' at '+url
+     button(invite,'Copy link',async()=>{await navigator.clipboard.writeText(url);el(invite,'small','Link copied')})
+     button(invite,'Copy code',async e=>{await navigator.clipboard.writeText(code);e.currentTarget?.blur();invite.querySelector('button').textContent='Copied'})
+     if(navigator.share)button(invite,'Share',()=>navigator.share({text}).catch(()=>{}))
+   }else button(invite,'Create approval code',()=>api({op:'joinCode'}))
+   button(invite,'Create instant invite',()=>{
+     if(confirm('Replace the current code? Anyone with the new link can join as a Guard until you replace it.'))api({op:'joinCode',instant:true})
+   })
+ }
  let box=el(main,'div'),name=input(box,'Team member'),role=input(box,'Access level',roles)
  button(box,'Create account',()=>api({op:'invite',name:name.value,role:role.value}))
  for(let u of data.staff){

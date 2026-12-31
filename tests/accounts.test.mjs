@@ -365,3 +365,44 @@ test('Configured providers use the new domain and reject mismatched state',async
    assert.equal((await onRequest({env,request})).status,403)
  }
 })
+
+test('Instant site links require names, grant Guard only and rotate. Clock edits reach managers.',async()=>{
+ const db=localDB(),env={SCHEDULER_DB:db},origin='https://test.invalid'
+ let cookie=''
+ async function account(op,data={},status=200){
+   const request=new Request(origin+'/onwatch/account',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({op,...data})})
+   const response=await onRequest({env,request})
+   const result=await response.json()
+   assert.equal(response.status,status,op+JSON.stringify(result))
+   cookie=response.headers.get('set-cookie')?.split(';')[0]||cookie
+   return result
+ }
+ const credentials={name:'Test User',login:'test',password:'example test only'}
+ await account('signup',credentials)
+ const {key}=await bootstrap(db,'Sample','Lead')
+ const instant=async()=>(await workspace(db,key,{op:'joinCode',instant:true})).joinCode
+ const old=await instant(),code=await instant()
+ await account('join',{code:old},400)
+ await account('join',{code},400)
+ const {id}=await account('join',{code,first:'Test',last:'Officer',role:'Site manager'})
+ const [site]= (await account('list',{logos:true})).sites
+ assert.equal(site.id,id)
+ assert.equal(site.role,'Guard')
+ const guard=(await workspace(db,key,{op:'invite',name:'Officer Two',role:'Guard'})).key
+ const event={op:'clock',in:true,id:crypto.randomUUID(),previous:'',at:Date.now()-60000}
+ const view=await workspace(db,guard,event)
+ assert.equal(view.clockReviews,undefined)
+ assert.equal((await workspace(db,key,{})).clockReviews[0].stamp,event.at)
+})
+
+test('Archive preview returns a PDF only for the active membership',async()=>{
+ const db=localDB(),env={SCHEDULER_DB:db}
+ const {key}=await bootstrap(db,'Sample','Lead')
+ const report={id:crypto.randomUUID(),site:'Sample',state:'New',form:0,template:'Daily activity report',Description:'Synthetic'}
+ const view=await workspace(db,key,{op:'sync',reports:[report]})
+ const preview=expectedMember=>onRequestPost({env,request:new Request('https://test.invalid/onwatch/v1',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({op:'reportPdf',expectedMember,id:report.id})})})
+ assert.equal((await preview('other')).status,403)
+ const response=await preview(view.id)
+ assert.equal(response.status,200)
+ assert.equal((await response.text()).slice(0,5),'%PDF-')
+})

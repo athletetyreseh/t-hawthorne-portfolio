@@ -181,3 +181,27 @@ body.ready nav.dock button svg {width:23px;height:23px}
 .report-history [data-report-id]>summary {list-style:none;display:grid;grid-template-columns:36px 1fr;gap:5px 10px;align-items:center;padding:12px 0;overflow-wrap:anywhere}
 .report-history [data-report-id]>summary::before {content:'+';grid-row:span 2;font-size:22px;border-radius:50%;background:rgba(128,128,128,.23);line-height:36px;text-align:center}
 .report-history [data-report-id][open]>summary::before {content:'−'}
+html{scrollbar-gutter:stable}
+body.ready header{margin:0 0 12px;padding:0!important;min-height:66px;flex-wrap:nowrap}
+body.ready header :is(#who,#sync){display:none}
+body.ready header #gear{margin-left:auto}
+body.ready header .shift-action+#gear{margin-left:0}
+body.ready header h1{min-width:0}
+body.ready .site-picker{overflow:hidden;white-space:nowrap}
+.report-history [data-report-id]>summary::before{display:none}
+.report-history [data-report-id]>summary{grid-template-columns:44px 1.2fr 2fr 1fr 1.2fr 1fr;border-top:1px solid #8884;font-size:14px}
+.previewPlus{background:#8883;border-radius:7px;text-align:center;font:22px/34px system-ui}
+details[open]>summary .previewPlus{transform:rotate(45deg)}
+.pdfPeek{position:fixed;left:20vw;width:min(70vw,540px);background:#222;padding:12px;border-radius:16px;z-index:999;pointer-events:none}
+:is(.pdfPeek,.pdfDialog) iframe{display:block;border:none;width:100%;height:58vh;margin-top:10px}
+.pdfDialog a,.pdfPeek a{color:inherit;padding:12px}
+.rangeGrid,.templateGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.rangeGrid button{padding:6px;min-width:0}
+.templateGrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:18px 0}
+.templateGrid article{display:block;text-align:left;background:#8882;padding:16px;border-radius:16px}
+.templateGrid :is(.templateOpen,small){display:block;width:100%;text-align:left;margin-bottom:10px;overflow-wrap:anywhere}
+.templateGrid input{width:52px;vertical-align:middle;padding:3px}
+.portrait{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.portrait label{order:3;width:100%}
+.portrait input::file-selector-button{background:#8883;border:none;border-radius:16px;padding:10px;color:inherit}
+@media(max-width:740px){.report-history [data-report-id]>summary{grid-template-columns:38px 1fr 1fr}.previewPlus{grid-row:span 3}}

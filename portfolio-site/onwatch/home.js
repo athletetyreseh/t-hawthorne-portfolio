@@ -33,11 +33,30 @@ function homeHeader(change){
  siteButton.setAttribute('aria-label','Change site · '+data.site)
  siteButton.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.2-5.2L17.5 2.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L8.2 19.8 3 21ZM15 5l4 4"/></svg>')
  header.querySelector('a').hidden=true
- if(['Reports','My reports','Create report'].includes(tab))return
+ if(tab==='Profile')return
  const on=data.lastClock?.value.startsWith('Clocked in')
  const clock=button(header,on?'Clock out':'Clock in',()=>{
-   if(confirm((on?'Clock out of ':'Clock in at ')+data.site+' now?'))
-     api({op:'clock',in:!on,id:crypto.randomUUID(),previous:data.lastClock?.id||''})
+   const dialog=el(document.body,'dialog')
+   dialog.className='report-editor timeEntry'
+   dialog.onclose=()=>dialog.remove()
+   el(dialog,'h2',(on?'Clock out · ':'Clock in · ')+data.site)
+   el(dialog,'p','Phoenix time')
+   const field=el(dialog,'input')
+   const local=t=>new Date(t-7*3600000).toISOString().slice(0,16)
+   field.type='datetime-local';field.value=local(Date.now());field.min=local(Date.now()-86400000+60000)
+   field.setAttribute('aria-label','Shift time')
+   let manual=false
+   field.oninput=()=>manual=true
+   el(dialog,'p','Edited times and punches outside your schedule go to your supervisor for review.')
+   button(dialog,'Cancel',()=>dialog.close())
+   button(dialog,on?'Clock out':'Clock in',()=>{
+     const at=manual?Date.parse(field.value+'-07:00'):Date.now()
+     field.setCustomValidity(!Number.isFinite(at)||at>Date.now()||at<Date.now()-86400000?'Choose a time in the last 24 hours.':'')
+     if(!field.reportValidity())return
+     dialog.close()
+     api({op:'clock',in:!on,id:crypto.randomUUID(),previous:data.lastClock?.id||'',...(manual?{at}:{})})
+   }).className='primary'
+   dialog.showModal()
  })
  clock.className='shift-action'
  clock.title=data.lastClock?.value||'Off shift'
@@ -72,9 +91,7 @@ function homeDashboard(tabs,change){
  const head=el(launch,'div')
  head.className='card-title'
  el(head,'h2','Apps')
- button(head,'＋ Create report',()=>change('Create report')).className='new-report'
- const expand=button(head,'',()=>change('More'))
- expand.setAttribute('aria-label','Expand or collapse apps')
+
  const rail=el(launch,'div')
  let lastTime=0,offset=0,pausedUntil=0
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -95,10 +112,27 @@ function homeDashboard(tabs,change){
    requestAnimationFrame(slide)
  }
  function release(){
-   held=false
+   drag=null;held=false
    pausedUntil=performance.now()+1000
  }
- rail.addEventListener('pointerdown',()=>{held=true})
+ let drag
+ rail.oncontextmenu=e=>e.preventDefault()
+ rail.ondragstart=e=>e.preventDefault()
+ rail.addEventListener('pointerdown',e=>{
+   held=true
+   if(e.button!==2||expandedApps||rail.children.length<2)return
+   e.preventDefault();rail.setPointerCapture(e.pointerId);drag=e.clientX
+ })
+ rail.onpointermove=e=>{
+   if(drag==null||!(e.buttons&2))return
+   const step=rail.children[1].offsetLeft-rail.firstChild.offsetLeft
+   if(step<=0)return
+   offset+=drag-e.clientX;drag=e.clientX
+   while(offset<0){rail.prepend(rail.lastChild);offset+=step}
+   while(offset>=step){rail.append(rail.firstChild);offset-=step}
+   curve()
+ }
+ rail.onlostpointercapture=release
  rail.addEventListener('pointerup',release,{passive:true})
  rail.addEventListener('pointerleave',()=>{if(held)release()})
  rail.addEventListener('pointercancel',release,{passive:true})
@@ -108,8 +142,6 @@ function homeDashboard(tabs,change){
  function arrange(){
    if(expandedApps)offset=0
    rail.className=expandedApps?'launch-grid expanded':'launch-grid orbit'
-   expand.textContent=expandedApps?'↙':'↗'
-   expand.setAttribute('aria-expanded',expandedApps)
    curve()
  }
  function curve(){
@@ -256,6 +288,7 @@ async function switchWorkspace(){
      form.onsubmit=e=>e.preventDefault()
      button(form,'Request access',async()=>{
        if(!code.value.trim())return
+       if(/^[a-f0-9]{32}$/i.test(code.value.trim())){location.assign('/onwatch/sites/#invite='+code.value.trim().toUpperCase());return}
        try{await siteAccount({op:'join',code:code.value.trim()});status.textContent='Request sent to the site manager.';code.value=''}
        catch(e){status.textContent=e.message}
      })

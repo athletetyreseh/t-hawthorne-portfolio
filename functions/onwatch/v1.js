@@ -1,3 +1,5 @@
+import {publicSchedulePayload} from '../_shared/officer-schedule.js'
+import {reportPDF} from '../_shared/report-pdf.js'
 import {deliverReportAlerts} from '../_shared/onwatch-report-mail.js'
 import {provision} from '../../lifeops/sites.js'
 import {syncCertifications} from '../../lifeops/onwatch-certifications.js'
@@ -18,7 +20,18 @@ export async function onRequestPost({env,request,waitUntil}){
     const key=bearer.slice(7)
     const deviceDigest=device?.digest||await memberDigest(db,key)
     const profileAccount=device?await profileSession(request,db):key.startsWith('owm_')
-    const result=await workspace(db,device?.digest||key,payload,{deviceDigest,profileAccount,mailOwner:env.ONWATCH_OWNER_TEST==='yes'?env.OWNER_EMAIL:null})
+    if(payload.op==='reportPdf'){
+      const view=await workspace(db,device?.digest||key,{},{deviceDigest,profileAccount})
+      const report=view.reports?.find(r=>r.id===payload.id)
+      if(!report||view.id!==payload.expectedMember)return reply({},403)
+      const site=view.site
+      let brand
+      if(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ow_company_sites'").first())
+        brand=await db.prepare(`SELECT c.name,c.address,b.logo,s.label,a.address AS location FROM ow_company_sites s JOIN ow_companies c ON c.id=s.company LEFT JOIN ow_report_brand b ON b.company=c.id LEFT JOIN ow_report_site a ON a.site=s.site WHERE s.site=?`).bind(site).first()
+      const pdf=await reportPDF(db,site,report,brand||{label:site,name:'OnWatch'},report.submitted||report.updated)
+      return new Response(Uint8Array.from(atob(pdf),c=>c.charCodeAt(0)),{headers:{'Content-Type':'application/pdf','Cache-Control':'private, no-store'}})
+    }
+    const result=await workspace(db,device?.digest||key,payload,{published:()=>publicSchedulePayload({env,request}),deviceDigest,profileAccount,mailOwner:env.ONWATCH_OWNER_TEST==='yes'?env.OWNER_EMAIL:null})
     if(result.id&&['CityScape','Block 23'].includes(result.site)&&env.OWNER_EMAIL){
       const owner=env.OWNER_EMAIL.trim().toLowerCase()
       const linked=await db.prepare('SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE o.email=? AND m.site=? AND m.enabled=1').bind(owner,result.site).first()

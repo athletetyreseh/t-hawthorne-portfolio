@@ -275,6 +275,13 @@ export async function accounts({env,request},verifiedOwner=''){
           JOIN ow_members m ON m.id=l.member AND m.enabled=1 WHERE cs.company=c.id AND l.account=?)
         ORDER BY c.name`,a.id,a.id,a.id))
       const sites=await memberships(a.id)
+      if(q.logos===true)for(const site of sites){
+        if(!site.companyId)continue
+        const row=await sql('SELECT body FROM ow_properties WHERE company=? AND site=?',site.companyId,site.site).first()
+        const item=JSON.parse(row?.body||'{}')
+        site.logo=item.propertyLogo||(await sql('SELECT logo FROM ow_report_brand WHERE company=?',site.companyId).first())?.logo
+        site.clientLogo=item.clientLogo
+      }
       for(const company of companies)if(company.role==='Admin'){
         const brand=await sql('SELECT logo,enabled FROM ow_report_brand WHERE company=?',company.id).first()
         company.pdf=!!brand?.enabled
@@ -358,6 +365,18 @@ export async function accounts({env,request},verifiedOwner=''){
       const site=row.site
       check(!await sql('SELECT member FROM ow_links WHERE account=? AND site=?',a.id,site).first(),409,'Already linked. Contact your manager.')
       check(!await sql("SELECT id FROM ow_records WHERE kind='joinRequest' AND owner=? AND site=? AND json_extract(body,'$.status')='Pending'",a.id,site).first(),409,'Already pending.')
+      if(/^[A-F0-9]{32}$/.test(code)){
+        const fields=[q.first,q.last]
+        check(fields.every(x=>typeof x==='string'&&x.trim()&&x.length<=45),400,'Enter first and last names using the invitation link.')
+        const id=crypto.randomUUID()
+        const batch=await db.batch([
+          sql("INSERT INTO ow_members SELECT ?,site,?,?,'Guard','[]',1 FROM ow_codes WHERE site=? AND code=?",id,fields.map(x=>x.trim()).join(' '),await hash(random()),site,code),
+          sql('INSERT INTO ow_links SELECT ?,site,id FROM ow_members WHERE id=?',a.id,id),
+          sql('UPDATE ow_versions SET version=version+1 WHERE site=?',site)
+        ])
+        check(batch[0].meta.changes,409,'Invitation expired.')
+        return reply({id})
+      }
       const body=JSON.stringify({account:a.id,name:a.name,login:a.email||'@'+a.login,status:'Pending'})
       const result=await db.batch([
         sql("INSERT INTO ow_records SELECT site,'joinRequest',?,?,?,? FROM ow_codes WHERE site=? AND code=? AND NOT EXISTS (SELECT 1 FROM ow_records WHERE site=? AND kind='joinRequest' AND owner=? AND json_extract(body,'$.status')='Pending')",crypto.randomUUID(),a.id,now,body,site,code,site,a.id),

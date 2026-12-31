@@ -323,7 +323,7 @@ function reportEditor(source,selection,resume=false){
        canvas.width=680;canvas.height=360
        const ctx=canvas.getContext('2d')
        ctx.scale(2,2);ctx.strokeStyle='white';ctx.lineWidth=2
-       let path=saved?report[name]||'':''
+       let path=saved?report[name]||'':name==='Initials'?copy.Initials||'':''
        function paint(){
          ctx.clearRect(0,0,340,180);ctx.beginPath()
          for(const point of path.split(';')){
@@ -474,6 +474,9 @@ function reportEditor(source,selection,resume=false){
        if(tab==='Reports'||tab==='My reports'||tab==='Home')draw()
      }catch(e){status.textContent=e.message}
    })
+   const reuse=input(dialog,'Save as template on this browser');reuse.type='checkbox'
+   const title=input(dialog,'Template name',null,t.name);title.parentElement.hidden=true
+   reuse.onchange=()=>title.parentElement.hidden=!reuse.checked
    const cancel=button(dialog,'Cancel',()=>dialog.close())
    let frozen=false
    const submit=button(dialog,'Review report',async()=>{
@@ -481,6 +484,11 @@ function reportEditor(source,selection,resume=false){
        if(!frozen){
          collect(true)
          if(!confirm(report.template+'\n\n'+controls.filter(c=>c.enabled()&&c.value()).map(c=>c.name+' · '+(c.control?c.value():'Signed')).join('\n')+'\n\nSubmit report?'))return
+         if(reuse.checked){
+           const values={form:report.form,template:report.template}
+           for(const [k,v] of Object.entries(report))if(typeof v==='string'&&!/date|time|signature|^draw |photo|^id$|^site$|^state$|^revision$/i.test(k)&&!v.startsWith('ow-file/')&&!v.startsWith('data:'))values[k]=v
+           templateStore().write({id:report.id,name:title.value.trim()||t.name,values,star:false,color:'#68c6ac'})
+         }
          delete report.hasFiles
          report.submitted=report.updated=Date.now()
          frozen=true;save.disabled=true;form.inert=true
@@ -582,4 +590,84 @@ function dictate(parent,control){
  speech.onend=()=>{active=false;microphone.textContent='Dictate'}
  speech.onerror=()=>{el(parent,'small','Dictation unavailable. Check microphone access.')}
  parent.closest('dialog').addEventListener('close',()=>speech.abort(),{once:true})
+}
+
+function dateRange(start,end,apply){
+ const d=el(document.body,'dialog');d.className='report-editor';d.onclose=()=>d.remove()
+ let month=new Date((start.value||new Date().toLocaleDateString('sv-SE')).slice(0,7)+'-01T12:00'),first=''
+ function draw(){
+   d.replaceChildren()
+   const bar=el(d,'div');bar.className='row'
+   const move=n=>{month.setMonth(month.getMonth()+n);draw()}
+   button(bar,'‹',()=>move(-1))
+   el(bar,'strong',month.toLocaleDateString('en-US',{month:'long',year:'numeric'}))
+   button(bar,'›',()=>move(1))
+   el(d,'p',first?first+' · Select last date':'Select first date')
+   const grid=el(d,'div');grid.className='rangeGrid'
+   for(const day of 'SMTWTFS')el(grid,'small',day)
+   for(let i=0;i<month.getDay();i++)el(grid,'span')
+   for(let i=1;i<=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();i++){
+     const key=new Date(month.getFullYear(),month.getMonth(),i).toLocaleDateString('sv-SE')
+     const b=button(grid,i,()=>{
+       if(!first){first=key;draw();return}
+       const pair=[first,key].sort();start.value=pair[0];end.value=pair[1];apply();d.close()
+     })
+     if(first===key||!first&&key>=start.value&&key<=end.value)b.className='primary'
+   }
+   button(d,'Cancel',()=>d.close())
+ }
+ draw();d.showModal()
+}
+function reportPreview(row,plus,r,id){
+ let timer,preview
+ function close(){clearTimeout(timer);preview?.remove();preview=null}
+ async function open(host){
+   const status=el(host,'p','Preparing PDF…')
+   try{
+     const response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},body:JSON.stringify({op:'reportPdf',id:r.id,expectedMember:data.id})})
+     if(!response.ok||!response.headers.get('content-type')?.includes('application/pdf'))throw Error()
+     const blob=await response.blob()
+     if(!host.isConnected)return
+     status.remove()
+     const url=URL.createObjectURL(blob)
+     const link=el(host,'a','Download PDF');link.href=url;link.download=id+'.pdf'
+     const frame=el(host,'iframe');frame.title=id;frame.src=url
+     const observer=new MutationObserver(()=>{if(!host.isConnected){URL.revokeObjectURL(url);observer.disconnect()}})
+     observer.observe(document.body,{subtree:true,childList:true})
+   }catch{status.textContent='PDF unavailable. Check attachments and retry.'}
+ }
+ plus.onmouseenter=()=>{timer=setTimeout(()=>{
+   if(!plus.isConnected)return
+   preview=el(row.querySelector('summary'),'aside');preview.className='pdfPeek'
+   preview.style.top=Math.max(8,Math.min(innerHeight*.33,plus.getBoundingClientRect().top-100))+'px'
+   open(preview)
+ },400)}
+ plus.onmouseleave=close
+ row.ontoggle=close
+ button(row,'View PDF',()=>{
+   const d=el(document.body,'dialog');d.className='report-editor pdfDialog'
+   button(d,'Close',()=>d.close());d.onclose=()=>d.remove();d.showModal();open(d)
+ })
+}
+function templateStore(){
+ const key='ow.personalTemplates.'+JSON.stringify([data.site,data.id])
+ return {read:()=>JSON.parse(localStorage.getItem(key)||'{}'),write:item=>localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),[item.id]:item}))}
+}
+function personalTemplates(parent){
+ const store=templateStore()
+ el(parent,'small','Saved on this browser. Select Save as template while filing a report.')
+ const grid=el(parent,'div');grid.className='templateGrid'
+ function draw(){
+   grid.replaceChildren()
+   for(const item of Object.values(store.read()).sort((a,b)=>Number(b.star)-Number(a.star))){
+     const card=el(grid,'article');card.style.borderTop='4px solid '+item.color
+     button(card,item.name,()=>reportEditor(item.values)).className='templateOpen'
+     el(card,'small',item.values.template)
+     button(card,item.star?'★':'☆',()=>{item.star=!item.star;store.write(item);draw()}).ariaLabel=item.star?'Unstar':'Star'
+     button(card,'Rename',()=>{const name=prompt('Template name',item.name)?.trim();if(name){item.name=name;store.write(item);draw()}})
+     const color=el(card,'input');color.type='color';color.value=item.color;color.ariaLabel='Card color'
+     color.onchange=()=>{item.color=color.value;store.write(item);draw()}
+   }
+ }
+ draw()
 }

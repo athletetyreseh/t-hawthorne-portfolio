@@ -214,9 +214,39 @@ export async function workspace(db,token,q,control={}){
     check(typeof q.in==='boolean'&&uuid(id))
     const previous=Array.from(records.values()).reverse().filter(x=>x.kind==='activity'&&x.owner===uid&&x.body[3]==='hours'&&/^Clocked (in|out) · ([01]\d|2[0-3]):[0-5]\d$/.test(x.body[4])&&x.body[1]<Date.now()+300000).sort((a,b)=>b.body[1]-a.body[1])[0]
     if(get('activity',id)||(previous?.id||'')!==q.previous||Boolean(previous?.body[4].startsWith('Clocked in'))===q.in)fail(409)
-    const stamp=Date.now()
+    const now=Date.now(),stamp=q.at===undefined?now:q.at
+    check(Number.isSafeInteger(stamp)&&stamp<=now&&stamp>=now-86400000)
     if(previous&&previous.body[1]>stamp)fail(409)
     const time=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Phoenix',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(stamp)
+    const plan=get('masterSchedule','site')?.body
+    const actor=personalProfile.name||name
+    let published
+    if(!plan&&control.published&&['CityScape','Block 23'].includes(site)&&await sql('SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE m.site=? AND m.enabled=1',site).first()){
+      try{published=(await control.published()).schedule}catch{}
+    }
+    const boundaries=[]
+    for(const delta of [-1,0,1]){
+      const day=new Date(stamp-7*3600000+delta*86400000).toISOString().slice(0,10)
+      function add({start,end}){
+        const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(-2))
+        if(![start,end].every(t=>/^[0-2][0-9]:?[0-5][0-9]$/.test(t)))return
+        const a=minutes(start),b=minutes(end)
+        boundaries.push(Date.parse(day+'T00:00:00-07:00')+(q.in?a:b+(b<=a?1440:0))*60000)
+      }
+      if(plan){
+        const index=((Date.parse(day)-Date.parse(plan.anchor))/86400000%7+7)%7
+        for(const shift of plan.shifts){
+          const prefix=shift.id+'/',assigned=plan.cells[prefix+day]??plan.cells[prefix+index]
+          if(plan.people.some(p=>p.id===assigned&&p.member===uid))add(shift)
+        }
+      }
+      for(const row of published?.rows||[]){
+        const entry=row.assignments?.[day]
+        if(row.site.toLowerCase()===site.toLowerCase()&&entry?.name&&[actor,name].some(n=>n.toLowerCase()===entry.name.toLowerCase()))add(entry)
+      }
+    }
+    const outside=!boundaries.some(t=>Math.abs(stamp-t)<=15*60000)
+    if(q.at!==undefined||outside)put('clockReview',id,{actor,stamp,recorded:now,in:q.in,reason:[q.at!==undefined?'Edited time':'',outside?(boundaries.length?'Outside shift':'No matching schedule'):''].filter(Boolean).join(' · ')})
     put('activity',id,[id,stamp,name,'hours','Clocked '+(q.in?'in':'out')+' · '+time])
   }else if(op==='shortcuts'){
     const choices=['Equipment','Certifications','Training','Restricted persons','Post orders','Profile','Reports','Schedule','Pass-down','Patrol','LifeOps','Live activity','Team board','Visitors','Activity log','Incident analytics','Site tools','Team access','Reference catalogue','Settings','Shift']
@@ -282,7 +312,7 @@ export async function workspace(db,token,q,control={}){
     }
   }else if(op==='joinCode'){
     need(manager&&!control.agent)
-    const code=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase()
+    const code=crypto.randomUUID().replaceAll('-','').slice(0,q.instant===true?32:12).toUpperCase()
     writes.push(sql('INSERT OR REPLACE INTO ow_codes VALUES(?,?)',site,code))
     put('joinCode','active',{code})
   }else if(op==='decideJoin'){
@@ -309,6 +339,15 @@ export async function workspace(db,token,q,control={}){
     check(roles.includes(q.role)&&Array.isArray(q.rights)&&q.rights.every(r=>grants.includes(r)||r==='lifeops')&&typeof q.enabled==='boolean')
     const perms=q.role==='Site manager'?grants:q.rights
     check(!perms.includes('review')||perms.includes('reports'))
+    if(!q.enabled){
+      const roster=get('masterSchedule','site')?.body
+      const removed=new Set(roster?.people.filter(p=>p.member===id).map(p=>p.id))
+      if(removed.size){
+        const people=roster.people.filter(p=>!removed.has(p.id))
+        const cells=Object.fromEntries(Object.entries(roster.cells).map(([k,v])=>[k,removed.has(v)?'':v]))
+        put('masterSchedule','site',{...roster,people,cells,revision:crypto.randomUUID()})
+      }
+    }
     Object.assign(target,{role:q.role,rights:perms,enabled:q.enabled})
     writes.push(sql('UPDATE ow_members SET role=?,rights=?,enabled=? WHERE site=? AND id=?',q.role,encode(perms),+q.enabled,site,id))
   }else if(op==='incidentCategory'){
@@ -457,9 +496,11 @@ export async function workspace(db,token,q,control={}){
   if(can('schedule')){
     result.rosterMembers=staff.filter(x=>x.enabled).map(({id,name})=>({id,name:get('profile',id)?.body.name||name}))
     result.masterSchedule=plan
+    if(plan)result.rosterTitles=Object.fromEntries(staff.map(p=>[p.id,get('profile',p.id)?.body.position||p.role]))
   }else if(plan){
     result.masterSchedule={...plan,people:plan.people.map(({id,name,member})=>({id,name,mine:member===uid}))}
   }
+  if(!control.agent&&(manager||role==='Supervisor'))result.clockReviews=[...records.values()].filter(r=>r.kind==='clockReview').map(r=>r.body).sort((a,b)=>b.recorded-a.recorded).slice(0,30)
   result.duty=[]
   const duty=new Map()
   result.training={topics,packets:[]}

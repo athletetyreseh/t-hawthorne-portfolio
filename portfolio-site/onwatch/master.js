@@ -96,7 +96,7 @@ function masterPlanner(){
      const x=el(td,'select');x.setAttribute('aria-label',s.label+' '+d)
      if(!master)el(x,'option','↺ Master').value='reset'
      el(x,'option','Open').value=''
-     for(const p of plan.people)el(x,'option',p.name).value=p.id
+     for(const p of plan.people)el(x,'option',[p.name,data.rosterTitles?.[p.member]].filter(Boolean).join(' · ')).value=p.id
      x.value=person?.id||''
      if(!master&&Object.hasOwn(plan.cells,key))td.classList.add('exception')
      x.onchange=()=>{if(x.value==='reset')delete plan.cells[key];else plan.cells[key]=x.value;save()}
