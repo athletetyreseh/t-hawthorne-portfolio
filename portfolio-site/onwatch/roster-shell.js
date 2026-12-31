@@ -10,6 +10,33 @@
  header.id='owTop'
  header.innerHTML='<a class="owAvatar" href="/onwatch/#profile" aria-label="My profile"><img src="/onwatch/logo.png" alt=""></a><a class="owSite" href="/onwatch/sites/">OnWatch</a><span class="owSpacer"></span><a class="owSwitch" href="officers/">Officer schedule</a><button type="button" aria-label="Schedule settings" aria-expanded="false"></button>'
  const svg=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
+ const symbols={
+   tbPrint:'M6 9V3H18V9M6 17H3V9H21V17H18M6 14H18V22H6ZM17 11H18',
+   tbCopy:'M8 8H21V21H8ZM5 16H3V3H16V5',
+   tbPaste:'M8 5H4V22H20V5H16M8 3H16V7H8ZM8 12H16M8 16H14',
+   tbUndo:'M9 5L3 11L9 17M3 11H15Q21 11 21 18',
+   tbRedo:'M15 5L21 11L15 17M21 11H9Q3 11 3 18',
+   tbDelete:'M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17',
+   tbRollover:'M20 10A8 8 0 0 0 6 6L3 9M3 4V9H8M4 14A8 8 0 0 0 18 18L21 15M21 20V15H16',
+   tbHome:'M3 10L12 2L21 10V21H15V14H9V21H3Z',
+   tbCalendar:'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15H10',
+   tbHelp:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M9 9A3 3 0 1 1 14 11L12 13V14M12 17V17.2',
+   find:'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L21 21',
+   previous:'M15 5L8 12L15 19',next:'M9 5L16 12L9 19',
+   menu:'M3 6H21M3 12H21M3 18H21',legend:'M4 5H6M10 5H21M4 12H6M10 12H21M4 19H6M10 19H21',
+   dropdown:'M5 9L12 16L19 9'
+ }
+ for(const [key,path] of Object.entries(symbols)){
+   const t=key.startsWith('tb')?document.getElementById(key):document.querySelector('img[src="assets/'+key+'.png"]')
+   if(!t)continue
+   const icon=svg(path).replace('<svg ','<svg class="owSymbol" ')
+   if(t.tagName==='IMG'){t.classList.add('owOriginal');t.insertAdjacentHTML('afterend',icon)}
+   else{
+     if(key==='tbPrint'){t.innerHTML='<span class="owOriginal">🖨️</span>';t.setAttribute('aria-label','Print')}
+     t.querySelector('img')?.classList.add('owOriginal')
+     t.insertAdjacentHTML('afterbegin',icon)
+   }
+ }
  const gear=header.querySelector('button')
  gear.innerHTML=svg('M10 2h4l.7 2.6 2.1.9 2.4-1.3 2.7 3-1.4 2.2.9 2.1 2.1.6v3l-2.8.6-1 1.9.9 2.1-3 2.3-2.1-1.5-2.2.5-.7 2.4h-3L9 21l-2.2-.8-2.2 1-2.3-3 1.4-2.1-.6-2L.5 13v-3l2.7-.7 1-2-1-2.1 3-2.1 2 1.5L10 4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0')
  const menu=document.createElement('div')

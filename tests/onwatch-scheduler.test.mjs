@@ -47,3 +47,22 @@ test('Both scheduler layouts use the OnWatch shell and open shifts render hours'
    if(!path)assert.ok(html.includes("if(a.status==='open')return `${hr}<span"))
  }
 })
+test('Schedule overview shows site shifts, filters hidden posts and restricts editor link',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const code=await readFile('portfolio-site/onwatch/schedule-overview.js','utf8')
+ const date=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Phoenix'})
+ const row={site:'Cityscape',post:'Lobby',assignments:{[date]:{name:'Officer A',status:'assigned',start:'0700',end:'1500'}}}
+ for(const operationsView of ['manager','officers']){
+   const nodes=[]
+   const el=(p,tag,text)=>{const node={tag,text,isConnected:true,replaceChildren(){}};nodes.push(node);return node}
+   runInNewContext(code+';scheduleOverview()',{
+    main:{},el,data:{site:'CityScape',operationsView},document:{hidden:false},setInterval(){},
+    fetch:async()=>({ok:true,json:async()=>({revision:1,schedule:{rows:[row,{...row,site:'Other',post:'Other site'},{...row,scope:'history-only',post:'Hidden'}]}})})
+   })
+   await new Promise(resolve=>setImmediate(resolve))
+   assert.equal(nodes.some(n=>n.href==='/onwatch/scheduler/'),operationsView==='manager')
+   assert.ok(nodes.some(n=>n.href==='/onwatch/scheduler/officers/'))
+   assert.ok(nodes.some(n=>n.text==='07:00 – 15:00'))
+   assert.ok(!nodes.some(n=>/Hidden|Other site/.test(n.text)))
+ }
+})

@@ -68,6 +68,8 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/navigation.js?v=5"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
 <link rel="stylesheet" href="/onwatch/master.css">
+<link rel="stylesheet" href="/onwatch/schedule-overview.css">
+<script src="/onwatch/schedule-overview.js"></script>
 <script src="/onwatch/master.js"></script>
 <script src="/onwatch/home.js?v=17"></script>
 <script src="/onwatch/training.js"></script>
@@ -659,10 +661,6 @@ function draw(){
    if(t==='Settings'){settings();return}
    if(t==='My sites'){switchWorkspace();return}
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
-   if(t==='Schedule'&&data.operationsView){
-     location.assign('/onwatch/scheduler/'+(data.operationsView==='manager'?'':'officers/'))
-     return
-   }
    if(t==='LifeOps'){
      const active=token
      fetch('/lifeops/api/v1/site-login',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:'{}'}).then(async r=>{
@@ -817,7 +815,8 @@ function draw(){
        button(panel,(post.liked?'Unlike':'Like')+' · '+post.likeCount,()=>api({op:'likeNote',id:post.id,liked:!post.liked}))
     }
  }
- if(tab==='Schedule'){
+ if(tab==='Schedule'&&data.operationsView)scheduleOverview()
+ else if(tab==='Schedule'){
    masterPlanner()
    if(can('schedule')||data.tools.shifts?.some(x=>x.details)){
      el(main,'h3','Individual shifts')
