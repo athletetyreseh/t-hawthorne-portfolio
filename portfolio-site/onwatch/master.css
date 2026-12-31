@@ -1,0 +1,17 @@
+.owRoster{--panel:#19191b;--line:#343437;--gap:#451c23;--text:#fafafa;color:var(--text);background:var(--panel);border-radius:20px;padding:18px;min-width:0}
+.light .owRoster,.classicRoster .owRoster{--panel:#edf4fe;--line:#95abd0;--gap:#ffc7c7;--text:#142a48}
+.classicRoster .owRoster{font-family:Tahoma,Arial,sans-serif;border-radius:4px}
+.classicRoster .owRoster th{background:linear-gradient(#6f8bbd,#4b6b9f);color:white}
+.owRoster .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+.owRoster label{flex:1 1 145px}
+.rosterScroll{overflow:auto;margin-top:18px;border-radius:12px}
+.owRoster table{width:100%;border-collapse:separate;border-spacing:2px}
+.owRoster :is(td,th){padding:12px;background:var(--panel);color:inherit;min-width:140px;white-space:nowrap;text-align:left;border:1px solid var(--line)}
+.owRoster th:first-child{position:sticky;left:0;z-index:1}
+.owRoster small{display:block;color:inherit;opacity:.8}
+.owRoster td small{text-align:right;margin-bottom:6px}
+.owRoster td.open{background:var(--gap)}
+.owRoster td.mine{box-shadow:inset 0 0 0 2px #48c9a3}
+.owRoster td.exception{border-bottom:3px solid #dcaa54}
+.owRoster td select{background:transparent;color:inherit;padding:6px 0;width:100%;border:0}
+.owRoster option{background:var(--panel);color:var(--text)}

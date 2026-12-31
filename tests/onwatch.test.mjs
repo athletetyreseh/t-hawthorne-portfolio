@@ -141,3 +141,28 @@ test('board duty, personal pins, activity retries, and scoped acknowledgments',a
  assert.equal(state.tools.notices[0].acknowledgedBy,undefined)
  assert.deepEqual((await workspace(db,key,{})).tools.notices[0].acknowledgedBy,['Officer'])
 })
+test('site master, optional links, dated vacancies, stale revisions and guard access',async()=>{
+ const db=localDB()
+ const {key:a}=await bootstrap(db,'Alpha','Manager')
+ const {key:b}=await bootstrap(db,'Beta','Manager')
+ const {key:g}=await workspace(db,a,{op:'invite',role:'Guard',name:'Pat'})
+ const before=await workspace(db,g,{})
+ const plan={label:'Alpha',job:'007',cycle:14,anchor:'2026-12-24',
+   people:[{id:'p',name:'Pat',member:before.id},{id:'q',name:'Chris'}],
+   shifts:[{id:'n',label:'Night',start:'22:00',end:'06:00'}],cells:{'n/0':'p','n/2026-12-31':''}}
+ const cmd={op:'masterSchedule',previous:'',plan}
+ await assert.rejects(workspace(db,g,cmd),{status:403})
+ await assert.rejects(workspace(db,b,cmd),{status:400})
+ const saved=await workspace(db,a,cmd)
+ assert.equal(saved.masterSchedule.job,'007')
+ const seen=await workspace(db,g,{op:'sync',since:before.revision})
+ assert.equal(seen.masterSchedule.people[0].mine,true)
+ assert.equal(seen.masterSchedule.people[0].member,undefined)
+ assert.equal(seen.masterSchedule.cells['n/2026-12-31'],'')
+ assert.equal((await workspace(db,b,{})).masterSchedule,undefined)
+ await assert.rejects(workspace(db,a,cmd),{status:409})
+ cmd.previous=saved.masterSchedule.revision
+ plan.cells['n/0']='q'
+ await workspace(db,a,cmd,{agent:true,expected:saved.revision})
+ assert.equal((await workspace(db,g,{})).masterSchedule.cells['n/0'],'q')
+})

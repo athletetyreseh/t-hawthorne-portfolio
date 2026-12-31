@@ -2,6 +2,7 @@ import {workspace,reply} from '../../_shared/onwatch.js'
 
 // Operations are forwarded to the same validators, permission gates and atomic D1 batch as the apps.
 const fields={
+  masterSchedule:'previous:masterSchedule.revision or empty, plan:full {job,label,anchor:YYYY-MM-DD,cycle:7|14|28,people:[{id,name,member?:rosterMembers.id}],shifts:[{id,label,start:HH:mm,end:HH:mm}],cells:{"shiftId/0..6 or shiftId/YYYY-MM-DD":personId or empty}}. Day 0 starts on anchor weekday. Dated assignments override master.',
   sync:'reports? [{id:uuid,site,form:0..10 or 12,template,state:"New",schema? for custom forms,...fields}], activity? [{id:uuid,time:epochMs,kind:hours|scans,text}]',
   clock:'id:uuid in:boolean previous:lastClock.id or empty string. Confirm the user requested this personal punch.',
   shortcuts:'pins: up to 3 unique names from Equipment, Certifications, Training, Restricted persons, Post orders, Profile, Reports. previous:shortcuts.revision',
@@ -33,7 +34,7 @@ const manifest={
   saveKinds:{forms:'id fields:[{label,required:boolean,type}] archived?',routes:'new id version points:[{name,tag}]',checkpoints:'id name tag',
     shifts:'id starting YYYY-MM-DD, assigned:directory-name, details:HH:mm–HH:mm',requests:'new id assigned details',
     notices:'id name details',orders:'id name details',exceptions:'id name assigned details state',vehicles:'id name details',contacts:'id name details',locations:'id name details',rules:'id name details',skills:'id name assigned details'},
-  linked:{publishedSchedule:'/scheduler-agent/api/capabilities (separate scheduler sign-in)',
+  linked:{publishedSchedule:'context.masterSchedule',
     visitorCards:'/badges/catalog.json and /badges/api/status. Same-origin POST /badges/api/badge/{slug} multipart first_name,last_name,phone,id_collateral=yes,photo? or POST /badges/api/badge/{slug}/return after physical confirmation. Owner history requires separate sign-in.'},
   limits:'Training initials and final attestations require participants in the app. Private device drafts and hardware are outside the shared workspace.'
 }

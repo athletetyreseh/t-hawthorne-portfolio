@@ -1,3 +1,4 @@
+import {roster} from './master.js'
 import {importHistory} from './tracktik.js'
 import {incidentCatalog} from './incident-catalog.js'
 import {patrols,savePatrol} from './patrols.js'
@@ -158,7 +159,11 @@ export async function workspace(db,token,q,control={}){
   let issued
   const id=q.id
   let imported
-  if(op==='tracktikHistory'){
+  if(op==='masterSchedule'){
+    need(can('schedule'))
+    if(q.previous!==(get('masterSchedule','site')?.body.revision||''))fail(409)
+    put('masterSchedule','site',roster(q.plan,staff,check))
+  }else if(op==='tracktikHistory'){
     need(manager&&q.site===site&&q.expectedMember===uid)
     imported=await importHistory({rows:q.rows,site,uid,manager,check,need,get,put,sql,writes,categories})
   }else if(op==='sync'){
@@ -448,6 +453,13 @@ export async function workspace(db,token,q,control={}){
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
     profile:link?personalProfile:get('profile',uid)?.body||{},profileScope:link?'account':'site',directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
   result.shortcuts=get('shortcuts',uid)?.body||{pins:['Equipment'],revision:''}
+  const plan=get('masterSchedule','site')?.body
+  if(can('schedule')){
+    result.rosterMembers=staff.filter(x=>x.enabled).map(({id,name})=>({id,name:get('profile',id)?.body.name||name}))
+    result.masterSchedule=plan
+  }else if(plan){
+    result.masterSchedule={...plan,people:plan.people.map(({id,name,member})=>({id,name,mine:member===uid}))}
+  }
   result.duty=[]
   const duty=new Map()
   result.training={topics,packets:[]}

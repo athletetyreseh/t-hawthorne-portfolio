@@ -63,10 +63,12 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=9"></script>
+<script defer src="/onwatch/settings.js?v=10"></script>
 <script src="/onwatch/report-editor.js?v=6"></script>
 <script src="/onwatch/navigation.js?v=4"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
+<link rel="stylesheet" href="/onwatch/master.css">
+<script src="/onwatch/master.js"></script>
 <script src="/onwatch/home.js?v=17"></script>
 <script src="/onwatch/training.js"></script>
 <script>
@@ -450,11 +452,6 @@ function builder(){
 
 let workDay=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Phoenix'})
 function weekPlanner(){
- if(['Block 23','CityScape'].includes(data.site)){
-   const web=el(main,'article')
-   button(web,'Manage in TH Operations ↗',()=>window.open('https://t-hawthorne.com/tools/th-operations-scheduler/','_blank','noopener,noreferrer')).className='primary'
-   el(web,'p','Use TH Operations to update the published roster that officers see when they open Schedule.')
- }
  const dates=el(main,'div');dates.className='row'
  const shiftDate=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10)
  const jump=n=>{workDay=shiftDate(workDay,n);draw()}
@@ -462,7 +459,7 @@ function weekPlanner(){
  const date=input(dates,'Date');date.type='date';date.value=workDay
  date.onchange=()=>{if(date.value){workDay=date.value;draw()}}
  button(dates,'Next week',()=>jump(7))
- el(main,'p','OnWatch team · Phoenix time · Separate from TH Operations')
+ el(main,'p','Individual shifts · Phoenix time')
  const monday=shiftDate(workDay,-((new Date(workDay).getUTCDay()+6)%7))
  const frame=el(main,'div');frame.style.overflowX='auto'
  const table=el(frame,'table'),head=el(table,'tr')
@@ -807,16 +804,12 @@ function draw(){
     }
  }
  if(tab==='Schedule'){
-    if(can('schedule'))weekPlanner()
-    else{
-      el(main,'h3','My OnWatch shifts')
-      for(const shift of (data.tools.shifts||[]).filter(x=>x.details).sort((a,b)=>a.id.localeCompare(b.id)))el(main,'article',shift.id+' · '+shift.details)
-      if(!data.tools.shifts?.length)el(main,'small','No OnWatch shifts assigned.')
-    }
-    if(['Block 23','CityScape'].includes(data.site)){
-      const roster=el(main,'a','Published TH officer schedule ↗')
-      roster.href='/officer-schedule/';roster.style.color='white'
-    }
+   masterPlanner()
+   if(can('schedule')||data.tools.shifts?.some(x=>x.details)){
+     el(main,'h3','Individual shifts')
+     if(can('schedule'))weekPlanner()
+     else for(const x of data.tools.shifts.filter(x=>x.details))el(main,'article',x.id+' · '+x.details)
+   }
  }
  if(tab==='Templates')builder()
  if(tab==='Activity'){
