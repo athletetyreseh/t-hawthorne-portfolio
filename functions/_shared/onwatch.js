@@ -95,7 +95,11 @@ export async function workspace(db,token,q,control={}){
   const readSite=()=>db.batch([
     sql('SELECT version FROM ow_versions WHERE site=?',site),
     sql('SELECT id,name,role,rights,enabled,digest=? AS self FROM ow_members WHERE site=?',digest,site),
-    sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site),
+    q.op==='tracktikHistory' ? sql(`SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? AND
+      (kind IN ('incidentCatalog','reportSeverity') OR (kind='report' AND id IN
+      (SELECT '74726163-6b74-496b-8000-'||printf('%012d',json_extract(value,'$.number')) FROM json_each(?))))`,
+      site,encode(Array.isArray(q.rows)?q.rows.map(r=>({number:r.number})):[])):
+      sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site),
     sql('SELECT l.account,p.body FROM ow_links l LEFT JOIN ow_account_profiles p ON p.account=l.account WHERE l.member=?',member.id)
   ])
   const [version,members,rows,linked]=await readSite().catch(async error=>{

@@ -15,7 +15,7 @@ function historyImport(parent){
      if(!Array.isArray(rows)||!rows.length||rows.some(r=>r.site!==site)||new Set(rows.map(r=>r.number)).size!==rows.length)throw Error('Check site or duplicate numbers')
      while(done<rows.length){
        let batch=[],size=0
-       for(const row of rows.slice(done,done+12)){
+       for(const row of rows.slice(done,done+6)){
          const length=JSON.stringify(row).length
          if(size+length>3800000)break
          batch.push(row)
@@ -23,7 +23,12 @@ function historyImport(parent){
        }
        if(!batch.length)throw Error('Attachment too large')
        if(data.id!==member||token!==session)throw Error('Site changed')
-       const response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(session),'Content-Type':'application/json'},body:JSON.stringify({op:'tracktikHistory',expectedMember:member,site,rows:batch})})
+       let response
+       for(let attempt=0;attempt<5;attempt++){
+         response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(session),'Content-Type':'application/json'},body:JSON.stringify({op:'tracktikHistory',expectedMember:member,site,rows:batch})})
+         if(![409,503,502,504].includes(response.status))break
+         await new Promise(resolve=>setTimeout(resolve,1000*2**attempt))
+       }
        if(!response.ok)throw Error('Import paused ('+response.status+'). Resume with the same file.')
        const result=await response.json()
        if(result.site!==site||result.saved.length!==batch.length||result.saved.some((r,i)=>r.number!==batch[i].number||!r.stored))throw Error('Check saved records')
