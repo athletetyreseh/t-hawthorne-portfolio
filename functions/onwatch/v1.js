@@ -19,6 +19,14 @@ export async function onRequestPost({env,request,waitUntil}){
     const deviceDigest=device?.digest||await memberDigest(db,key)
     const profileAccount=device?await profileSession(request,db):key.startsWith('owm_')
     const result=await workspace(db,device?.digest||key,payload,{deviceDigest,profileAccount,mailOwner:env.ONWATCH_OWNER_TEST==='yes'?env.OWNER_EMAIL:null})
+    if(result.id&&['CityScape','Block 23'].includes(result.site)&&env.OWNER_EMAIL){
+      const owner=env.OWNER_EMAIL.trim().toLowerCase()
+      const linked=await db.prepare('SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE o.email=? AND m.site=? AND m.enabled=1').bind(owner,result.site).first()
+      if(linked){
+        result.operationsView='officers'
+        if(device&&profileAccount&&result.rights?.includes('schedule')&&await db.prepare('SELECT 1 FROM ow_accounts a JOIN ow_links l ON l.account=a.id JOIN ow_owner_links o ON o.member=l.member WHERE a.id=? AND a.login=? AND o.email=? AND l.member=? AND l.site=?').bind(profileAccount,'owner:'+owner,owner,device.id,result.site).first())result.operationsView='manager'
+      }
+    }
     if(env.LIFE&&['credential','access'].includes(payload.op)){
       try{
         const site=await provision(env.LIFE,result.site)

@@ -1,0 +1,41 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {onRequest} from '../functions/onwatch/scheduler/[[path]].js'
+import {hash} from '../functions/_shared/onwatch.js'
+import {onRequestGet as thState} from '../functions/tools/th-operations-scheduler/api/state.js'
+import {onRequestGet as thHistory} from '../functions/tools/th-operations-scheduler/api/history.js'
+const owner='owner@example.test'
+async function ctx(path,access=true){
+ const device='device:'+await hash('digest')
+ const db={batch:async()=>[],prepare(sql){
+   return {bind(...args){this.args=args;return this},
+     async first(){
+       if(sql.includes('ow_sessions'))return {account:'account'}
+       if(sql.includes('credentials'))return {id:device,name:'person'}
+       if(sql.includes('FROM ow_members'))return {id:'person',site:'Block 23',rights:'["schedule"]',digest:'digest'}
+       if(sql.includes('ow_accounts'))return access?{ok:1}:null
+       if(sql.includes('scheduler_state')){assert.equal(this.args[0],owner);return {revision:42,state_json:'{"rows":[]}',updated_at:'2026-12-30'}}
+       return null
+     },async run(){},async all(){if(!this.args)return {results:[]};assert.equal(this.args[0],owner);return {results:[{revision:41,id:3}]}}}
+ }}
+ return {request:new Request('https://onwatchops.com/onwatch/scheduler/'+path,{headers:{Cookie:'__Host-ow-account=a; __Host-ow-device=d','Sec-Fetch-Site':'same-origin'}}),env:{OWNER_EMAIL:owner,SCHEDULER_DB:db,LIFE:db,ASSETS:{async fetch(req){
+   let p=new URL(req.url).pathname
+   return new Response(await readFile('portfolio-site'+p+(p.endsWith('/')?'index.html':'')))
+ }}},data:{}}
+}
+test('OnWatch serves the original manager and officer applications',async()=>{
+ for(const [path,pattern] of [['',/id="tbCopy"/],['cloud-sync.js',/PENDING_SAVE_KEY/],['officers/',/class="officer-app"/],['officers/officer-schedule.js',/officer-schedule\/api/]]){
+   const r=await onRequest(await ctx(path))
+   assert.equal(r.status,200)
+   assert.match(await r.text(),pattern)
+ }
+})
+test('live TH state and history use identical owner scope, rejecting unrelated sessions',async()=>{
+ for(const [path,read] of [['api/state',thState],['api/history',thHistory]]){
+   assert.equal((await onRequest(await ctx(path,false))).status,403)
+   const c=await ctx(path),r=await onRequest(c)
+   assert.equal(r.status,200)
+   assert.deepEqual(await r.json(),await (await read(c)).json())
+ }
+})

@@ -1,12 +1,12 @@
 const siteTools=[
      ['New hire training','/onwatch/#training-app'],['Access cards','/onwatch/cards/'],
-     ['Officer schedule','/officer-schedule/'],['TH Operations Scheduler','/tools/th-operations-scheduler/','schedule'],
+     ['Officer schedule','/onwatch/scheduler/officers/'],['TH Operations Scheduler','/onwatch/scheduler/','schedule'],
      ['Guard rotation','/tools/guard-rotation/'],['Legacy shift scheduler','/tools/shift-scheduler/','schedule'],
      ['Fire drill training','/tools/fire-drill-training/'],['Staff operations','/private/staff/','operations'],
      ['CityScape 3D','/private/cityscape-3d/']
   ]
 function availableTools(){
- return siteTools.filter(([,path,grant])=>!grant||data.rights.includes(grant))
+ return siteTools.filter(([,path,grant])=>{if(path==='/onwatch/scheduler/')return data.operationsView==='manager';if(path==='/onwatch/scheduler/officers/')return !!data.operationsView;return !grant||data.rights.includes(grant)})
 }
 function openTool(name,path,change){
  if(name==='New hire training')change('Training')
