@@ -206,3 +206,30 @@ details[open]>summary .previewPlus{transform:rotate(45deg)}
 .portrait label{order:3;width:100%}
 .portrait input::file-selector-button{background:#8883;border:none;border-radius:16px;padding:10px;color:inherit}
 @media(max-width:740px){.report-history [data-report-id]>summary{grid-template-columns:38px 1fr 1fr}.previewPlus{grid-row:span 3}}
+
+.visitForm,.visitBar{min-width:0;max-width:100%;overflow:hidden}
+.visitForm summary,.visitBar summary{cursor:pointer;padding:12px}
+.visitIcons,.visitRail,.visitBar>div{display:flex;position:relative;overflow-x:auto;align-items:center;scrollbar-width:none;gap:6px}
+.visitIcons button{flex:0 0 44px;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;color:#aaa}
+.visitIcons button[aria-pressed=true]{color:white;background:#353535}
+.visitRail{scroll-snap-type:x mandatory;align-items:start;mask-image:linear-gradient(to right,black 72%,transparent);padding:12px 0}
+.visitRail>div{flex:0 0 min(72%,410px);min-width:0;scroll-snap-align:start}
+.visitRail:after{content:"";flex:0 0 max(28% - 6px,100% - 416px)}
+.visitRail input{width:100%;min-width:0}
+.visitRail img[hidden]{display:none!important}
+article.visitBar{padding:0;border-radius:16px;margin:10px 0;background:#191919;color:white}
+.visitBar>div{padding:14px;gap:0}
+.visitBar img{width:42px;height:42px;border-radius:50%;object-fit:cover}
+.visitBar>div>div{flex:1 0 auto;padding:0 15px;border-right:1px solid #ffffff22}
+.visitBar>div>div:last-child{border:none}
+.visitBar small,.visitBar strong{display:block;font-size:14px}
+.visitBar small{color:#aaa;font-size:12px;margin-bottom:4px}
+.visitBar details{padding:0 14px}
+.visitBar footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:10px 14px;font-size:13px}
+.visitBar .arrived{background:#12382b;color:#92eac1}
+.visitBar .departed{background:#411f24;color:#ffb4ba}
+.visitBar footer button{width:auto;padding:7px 14px;background:#ffffff16;color:inherit}
+.visitRail{max-width:570px;overflow-y:hidden}
+.visitRail label{display:block}
+.visitForm>summary{font-weight:600}
+.visitBar img{flex-shrink:0}

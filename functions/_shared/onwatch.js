@@ -262,6 +262,7 @@ export async function workspace(db,token,q,control={}){
   }else if(op==='visitorIn'){
     check(uuid(id)&&valid(q.name,120))
     const visit={id,name:q.name.trim(),arrived:Date.now(),by:name}
+    if(q.photo){check(typeof q.photo==="string"&&q.photo.length<=125000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+\/=]+$/.test(q.photo));visit.photo=q.photo}
     for(const field of ['expected','until','card','contact','company','phone','area','approver','chg','jira','grid']){
       if(!q[field])continue
       check(valid(q[field],120))

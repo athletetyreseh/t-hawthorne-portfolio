@@ -59,7 +59,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=12">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=13">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -487,6 +487,15 @@ function photoEditor(parent,record,editable){
  }
  return ()=>photo
 }
+document.addEventListener('click',event=>{
+ const d=event.target
+ if(!(d instanceof HTMLDialogElement)||!d.open)return
+ const r=d.getBoundingClientRect()
+ if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom){
+   if(d.requestClose)d.requestClose()
+   else if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()
+ }
+})
 function registers(){
  const tools=data.tools
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
@@ -522,35 +531,83 @@ function registers(){
    }).className='primary'
  }
  if(tab==='Visitors'){
-   const form=el(main,'article')
-   const fields={name:'Visitor name',expected:'Expected date',until:'Through (optional)',card:'Assigned card number',contact:'Point of contact',company:'Company',phone:'Contact phone',area:'Area',approver:'Approver',chg:'CHG',jira:'Jira',grid:'GRID (data center only)'}
-   const controls={}
-   for(const [key,label] of Object.entries(fields)){
-     const field=controls[key]=input(form,label)
-     field.maxLength=120
-     if(key==='expected'||key==='until')field.type='date'
-     if(key==='phone')field.type='tel'
+   const form=el(main,'details');form.className='visitForm'
+   el(form,'summary','＋  Add visitor')
+   const fields={name:'Visitor name',company:'Company',expected:'Expected date',until:'Through (optional)',card:'Card number',contact:'Point of contact',phone:'Contact phone',area:'Area',approver:'Approver',chg:'CHG',jira:'Jira',grid:'GRID (data center only)'}
+   const groups=[
+     ['Name','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0','name'],
+     ['Photo','M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
+     ['Company','M4 21V3h12v18M2 21h20v-9h-6M8 8h4M8 12h4M8 16h4','company'],
+     ['Dates','M3 5h18v16H3zM3 10h18M8 3v4M16 3v4','expected','until'],
+     ['Card','M2 5h20v14H2zM2 10h20M6 15h3','card'],
+     ['Contact','M6 3h3l2 5-3 2q2 4 6 6l2-3 5 2v4Q9 23 3 6z','contact','phone'],
+     ['Area','M12 22Q-3 5 12 2q15 3 0 20M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0','area'],
+     ['Approval','M12 2l9 4v5q0 6-9 11-9-5-9-11V6zM8 12l3 3 5-6','approver'],
+     ['References','M5 3h14v18H5zM9 8h6M9 12h6M9 16h3','chg','jira','grid']]
+   const nav=el(form,'div'),rail=el(form,'div'),controls={},tabs=[],panes=[]
+   nav.className='visitIcons';rail.className='visitRail'
+   let photo
+   function select(i){
+     rail.scrollTo({left:panes[i].offsetLeft,behavior:'smooth'})
    }
-   controls.name.required=true
+   for(const [label,path,...keys] of groups){
+     const i=tabs.length,t=button(nav,'',()=>select(i))
+     tabs.push(t);t.title=label;t.setAttribute('aria-label',label)
+     t.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>'
+     const pane=el(rail,'div');panes.push(pane)
+     if(!keys.length){photo=photoEditor(pane,{},true);pane.querySelector('img').alt='Visitor photo'}
+     const host=keys.includes('grid')?el(pane,'details'):pane
+     if(host!==pane)el(host,'summary','CHG / Jira / GRID')
+     for(const key of keys){
+       const field=controls[key]=input(host,fields[key])
+       field.maxLength=120
+       if(key==='expected'||key==='until')field.type='date'
+       if(key==='phone')field.type='tel'
+       field.onfocus=()=>select(i)
+     }
+   }
+   function mark(){
+     const active=Math.round(rail.scrollLeft/(panes[1].offsetLeft||1))
+     tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===active)))
+     if(tabs[active])nav.scrollLeft=tabs[active].offsetLeft-nav.clientWidth/2+22
+   }
+   rail.onscroll=mark;form.ontoggle=mark;mark()
+   for(const track of [nav,rail])track.addEventListener('wheel',e=>{
+     if(e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||track.scrollWidth<=track.clientWidth)return
+     if(track===rail){
+       const next=Math.round(rail.scrollLeft/panes[1].offsetLeft)+Math.sign(e.deltaY)
+       if(!panes[next])return
+       select(next)
+     }else track.scrollLeft+=e.deltaY
+     e.preventDefault()
+   },{passive:false})
    button(form,'Check in',()=>{
      const visit=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value.trim()]))
-     if(!visit.name){controls.name.focus();return}
-     if(visit.until&&(!visit.expected||visit.until<visit.expected)){alert('Enter a valid expected date range.');return}
-     api({op:'visitorIn',id:crypto.randomUUID(),...visit})
+     if(!visit.name){select(0);controls.name.focus();return}
+     if(visit.until&&(!visit.expected||visit.until<visit.expected)){select(3);alert('Enter a valid expected date range.');return}
+     api({op:'visitorIn',id:crypto.randomUUID(),...visit,photo:photo()})
    }).className='primary'
    for(const out of [false,true]){
      el(main,'h3',out?'Recent departures':'On site')
      const list=tools.visitors.filter(x=>!!x.departed===out).sort((a,b)=>(b.departed||b.arrived)-(a.departed||a.arrived))
      if(!list.length)el(main,'small',out?'No departures':'No visitors on site')
      for(const x of list){
-       const row=el(main,'article');row.className='row'
-       el(row,'strong',x.name+' · '+(out?'Checked out':'Checked in'))
-       for(const [key,label] of Object.entries(fields))if(key!=='name'&&x[key])el(row,'div',label+' · '+x[key])
-       el(row,'small','Checked in '+stamp(x.arrived)+' · '+x.by)
-       if(out)el(row,'small','Checked out '+stamp(x.departed)+' · '+x.outBy)
-       if(!out)button(row,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
+       const row=el(main,'article');row.className='visitBar'
+       const info=el(row,'div')
+       if(x.photo){const img=el(info,'img');img.src=x.photo;img.alt=x.name}
+       else el(info,'span').innerHTML=tabs[0].innerHTML
+       for(const [title,value] of [['Name',x.name],['Company',x.company],['Expected',[x.expected,x.until].filter(Boolean).join(' – ')],['Card',x.card],['POC',x.contact],['Area',x.area]]){
+         const cell=el(info,'div');el(cell,'small',title);el(cell,'strong',value||'—')
+       }
+       const extra=['phone','approver','chg','jira','grid'].filter(k=>x[k])
+       if(extra.length){const more=el(row,'details');el(more,'summary','Contact & references');for(const k of extra)el(more,'div',fields[k]+' · '+x[k])}
+       const status=el(row,'footer');status.className=out?'departed':'arrived'
+       el(status,'span','Checked in · '+stamp(x.arrived)+' · '+x.by)
+       if(out)el(status,'span','Checked out · '+stamp(x.departed)+' · '+x.outBy)
+       else button(status,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
      }
    }
+
  }
  if(tab==='Equipment')equipmentView(main,data)
  if(tab==='Restricted persons'){

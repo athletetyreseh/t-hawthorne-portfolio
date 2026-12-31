@@ -193,3 +193,9 @@ document.addEventListener('visibilitychange', () => {
 })
 setInterval(() => {if (!document.hidden && !modal.open) refresh()},15000)
 refresh()
+
+modal.addEventListener('click',e=>{
+ if(e.target!==modal||saving)return
+ const rect=modal.getBoundingClientRect()
+ if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)modal.close()
+})

@@ -168,3 +168,12 @@ document.addEventListener('DOMContentLoaded',()=>{
  new MutationObserver(refresh).observe(table,{childList:true,subtree:true})
  refresh()
 })
+
+document.addEventListener('click',event=>{
+ const target=event.target
+ if(target.id==='modalBack')document.getElementById('cancelEdit')?.click()
+ if(target.id==='detailBack')document.getElementById('closeDetail')?.click()
+ const panel=document.getElementById('officerAdminPanel')
+ if(panel?.classList.contains('open')&&!target.closest('#officerAdminPanel,#officerAdminButton,.modalback,dialog'))
+   document.getElementById('closeOfficerPanel')?.click()
+})

@@ -94,9 +94,11 @@ test('Equipment custody, visitors, private profiles, restrictions and unchanged 
  assert.equal((await call(guard)).tools.equipment[0].holder,'Guard A')
  assert.equal((await call(other)).tools.equipment.length,0)
  const id=crypto.randomUUID()
- await call(guard,{op:'visitorIn',id,name:'Test'})
+ await assert.rejects(call(guard,{op:'visitorIn',id,name:'Test',photo:'invalid'}))
+ await call(guard,{op:'visitorIn',id,name:'Test',photo:'data:image/jpeg;base64,/9j/2Q=='})
  await call(boss,{op:'visitorOut',id})
  assert.ok((await call(guard)).tools.visitors[0].departed)
+ assert.equal((await call(guard)).tools.visitors[0].photo,'data:image/jpeg;base64,/9j/2Q==')
  const restricted={op:'restriction',id,name:'Test',notes:'Test only',previous:''}
  await assert.rejects(call(guard,restricted),{status:403})
  await call(boss,restricted)
