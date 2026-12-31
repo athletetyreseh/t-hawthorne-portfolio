@@ -72,6 +72,7 @@ export async function onRequest(ctx){
  let body=(await src.text()).replaceAll('/tools/th-operations-scheduler/api/','/onwatch/scheduler/api/')
  if(asset==='officer-requests.js')body=body.replace('/officer-schedule/','/onwatch/scheduler/officers/')
  if(!asset){
+   if(officer)body=body.replace('</head>','<link rel="stylesheet" href="/onwatch/officer-view.css"><script defer src="/onwatch/officer-view.js"></script></head>')
    body=body.replace('../assets/th-logo-mark.png','/onwatch/logo.png')
      .replace('alt="Tyrese Hawthorne"','alt="OnWatch"')
      .replace('vs.hours&&a.name)',"vs.hours&&(a.name||a.status==='open'))")

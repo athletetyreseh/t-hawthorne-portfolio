@@ -106,6 +106,7 @@ async function leave(){
 }
 const boardTabs=['Activity','Pass-down','Team','Visitors']
 if(['#training','#training-app'].includes(location.hash))tab='Training'
+if(location.hash==='#schedule')tab='Schedule'
 if(location.hash==='#profile')tab='Profile'
 if(location.hash==='#patrol')tab='Patrol'
 if(location.hash==='#more')tab='More'

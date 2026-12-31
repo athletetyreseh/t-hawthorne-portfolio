@@ -1,10 +1,13 @@
 ;(()=>{
  const root=document.documentElement
  const classic=()=>{try{return localStorage.getItem('ow.classicRoster')==='true'}catch{return false}}
- const theme=()=>root.classList.toggle('owDark',!classic())
+ const theme=()=>{
+   root.classList.toggle('owStyled',!classic())
+   for(const link of document.querySelectorAll('link[href^="preview-theme"],link[href^="officer-schedule.css"]'))link.disabled=!classic()
+ }
  theme()
- addEventListener('storage',theme)
- addEventListener('pageshow',theme)
+ addEventListener('storage',e=>{if(e.key==='ow.classicRoster')location.reload()})
+ addEventListener('pageshow',()=>{if(root.classList.contains('owStyled')===classic())location.reload()})
  document.addEventListener('DOMContentLoaded',()=>{
  const header=document.createElement('div')
  header.id='owTop'
@@ -43,8 +46,8 @@
  menu.id='owOptions';menu.hidden=true
  menu.innerHTML='<label><input type="checkbox"> Original TH theme</label><a href="/onwatch/#appearance">Appearance settings</a>'
  const toggle=menu.querySelector('input')
- toggle.onchange=()=>{try{localStorage.setItem('ow.classicRoster',String(toggle.checked))}catch{}root.classList.toggle('owDark',!toggle.checked)}
- const show=open=>{menu.hidden=!open;gear.setAttribute('aria-expanded',String(open));toggle.checked=!root.classList.contains('owDark')}
+ toggle.onchange=()=>{try{localStorage.setItem('ow.classicRoster',String(toggle.checked))}catch{}theme();location.reload()}
+ const show=open=>{menu.hidden=!open;gear.setAttribute('aria-expanded',String(open));toggle.checked=classic()}
  gear.onclick=()=>show(menu.hidden)
  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!gear.contains(e.target))show(false)})
  document.addEventListener('keydown',e=>{if(e.key==='Escape')show(false)})
@@ -71,7 +74,10 @@
    else a.textContent=person.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
    a.title=person.name;site.textContent=person.site
    site.insertAdjacentHTML('beforeend',svg('M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'))
-   if(officer&&person.manage)swap.hidden=false
+   if(officer){
+     if(person.manage)swap.hidden=false
+     document.dispatchEvent(new CustomEvent('ow-site',{detail:person.site}))
+   }
  }).catch(()=>{})
  })
 })()

@@ -1,7 +1,7 @@
 :root{--ow-head:calc(72px + env(safe-area-inset-top));--ow-foot:calc(58px + env(safe-area-inset-bottom));--ow-font:system-ui,-apple-system,"Segoe UI",sans-serif}
 #owTop,#owBottom,#owOptions{box-sizing:border-box;font:600 14px var(--ow-font);color:#fafafa;position:relative;z-index:30}
-#owTop{height:var(--ow-head);display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top) clamp(14px,3vw,48px) 0;background:linear-gradient(180deg,#000 0%,#000 30%,#000d 70%,transparent);isolation:isolate}
-#owTop:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#000,transparent);opacity:.3;pointer-events:none}
+#owTop{height:var(--ow-head);display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top) clamp(14px,3vw,48px) 0;background:#000;isolation:isolate}
+#owTop:before{content:"";position:absolute;inset:100% 0 auto;height:26px;background:linear-gradient(180deg,#000,transparent);pointer-events:none}
 #owTop a,#owBottom a,#owOptions a{color:inherit;text-decoration:none;display:flex;align-items:center}
 #owTop [hidden],#owOptions[hidden]{display:none}
 #owTop .owAvatar{background:#242426;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden}
@@ -18,46 +18,29 @@
 #owBottom{position:fixed;inset:auto 0 0;display:flex;align-items:center;justify-content:center;height:var(--ow-foot);padding-bottom:env(safe-area-inset-bottom);background:#050505;border-top:1px solid #252525}
 #owBottom a{width:min(24vw,200px);height:48px;justify-content:center;color:#aaa}
 #owBottom svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;fill:none}
-#owBottom a:last-child svg,#owBottom a:hover svg{color:white;background:#242424;border-radius:50px;padding:8px 22px;box-sizing:content-box}
+#owBottom a:hover,#owBottom a:last-child{color:white}
+#owBottom a:last-child:before{content:"";position:absolute;width:66px;height:40px;border-radius:22px;background:#242424;z-index:-1}
 @media screen{
- body:has(#app){background:#000}
- body #app.app{height:calc(100dvh - var(--ow-head) - var(--ow-foot))!important;border:0}
+ body:has(#app){background:#f6f6f6;--ow-gap:26px}
+ body #app.app{height:calc(100dvh - var(--ow-head) - var(--ow-foot) - var(--ow-gap))!important;margin-top:var(--ow-gap);border:0}
  body .officer-app{padding-top:0;padding-bottom:calc(var(--ow-foot) + 26px)}
  body .titlebar,.masthead-logo{display:none!important}
- html.owDark{color-scheme:dark;--bg:#000;--bar:#151515;--ink:#fafafa;--muted:#aaa;--line:#303032;--panel:#161617;--panel-2:#202021;--blue:#68dfc1;--grid:#333;--darkgrid:#444;--head1:#242424;--head2:#191919;--blank:#121213;--open:#71252c;--th-ink:#fafafa;--th-surface:#171718;--th-line:#393939;--th-success:#68dfc1}
- .owDark body,.owDark #app{background:#000!important;color:#eee;font-family:var(--ow-font)}
- .owDark #app :is(.toolstrip,.top,.subbar,.tabs,.footer,.wm,.date-strip,.gridwrap,.guardwrap,.openwrap,.group,.icons,.info,.wm-actions,.wm-tabs,.panel){background:#141415!important;border-color:#303032!important;color:#eee!important}
- .owDark #app .toolstrip{flex:none;height:40px;padding:3px 10px;gap:5px;overflow-x:auto;background:#090909!important}
- .owDark #app :is(button,.tab,.foottab,.wm-tab,.icon,.navbtn,.page,input,select,.lookup),.owDark .modal :is(input,select,textarea,button){background:#262628!important;color:#f2f2f2!important;border:1px solid #39393c!important;border-radius:7px;box-shadow:none!important;font-family:var(--ow-font)}
- .owDark #app .toolbtn{min-width:32px;height:31px;flex:none}
- .owDark #app .toolbtn img{filter:grayscale(1) brightness(1.6)}
- .owDark #app :is(.tab,.wm-tab,.foottab).active,.owDark #app button:hover,.owDark .mode-button.active{background:#fafafa!important;color:#101010!important}
- .owDark #app :is(td,th){border-color:#353537!important;color:#eee;background:#1a1a1b}
- .owDark #app :is(th,.site-title,.site-row td,.bottom-hours td,.postcell,.timecell,.typecell,.rowselect){background:#242426!important;color:#eee!important}
- .owDark #app .cell.assigned{background:#19191b!important}
- .owDark #app .cell :is(.timepiece,.name,.cell-position,.status-label){color:inherit!important;background:transparent!important;border:none!important}
- .owDark #app .cell-hours{color:#fff;background:#0005;border-radius:4px;padding:1px 4px}
- .owDark #app .cell:is(.open,.sick){background:#72242e!important;color:#fff!important}
- .owDark #app .cell.pto{background:#533e19!important;color:#ffe5a4!important}
- .owDark #app .cell.training{background:#183751!important;color:#bce7ff!important}
- .owDark #app .cell:is(.selected,.multiselected,.dragselect){background:#123d35!important;color:white!important;outline-color:#6be4c0}
- .owDark :is(.modal,.modalbody,.modalactions,.ctx,.drop,.flags-menu,.sd-section,.shiftcard,.open-card,.available-card,.schedule-card,.history-panel,.overtime-card,.schedule-toolbar,.schedule-masthead,.whole-schedule-card,.site-table-scroll,.site-schedule-head,.officer-picker-panel,.view-mode-panel,.control-bar,dialog){background:#161617!important;color:#f5f5f5!important;border-color:#303032!important;box-shadow:none}
- .owDark :is(.schedule-card,.history-panel,.overtime-card,.whole-schedule-card,.modal,dialog){border-radius:18px}
- .owDark .officer-app :is(.hero,.schedule-masthead){background:#000!important}
- .owDark .officer-app :is(h1,h2,h3,em,.week-label strong,.guard-name){font-family:var(--ow-font);color:#fafafa;font-style:normal;letter-spacing:-.035em}
- .owDark .officer-app :is(.icon-button,.secondary-button,.mode-button:not(.active),.guard-cell,.day-head,.table-shift,.shift-card,.hour-tile,.request-item){background:#232325!important;color:#eee!important;border-color:#363638!important}
- .owDark .officer-app :is(.primary-button,.is-today){background:#10392f!important;color:#71e4c2!important}
- .owDark .officer-app #syncStatus{color:#aaa}
+ .owStyled #app,.owStyled #app :is(button,select,input,textarea,table,th,td,span,label,div),.owStyled .modal{font-family:var(--ow-font)!important}
+ .owStyled body:has(#app){color-scheme:light;--bar:#f5f5f6;--grid:#d8d8dc;--darkgrid:#bdbdc1;--blank:#f3f3f4;--head1:#eeeef0;--head2:#e2e2e4;--th-blue:#222;--th-line:#d4d4d8;--th-ink:#18181a}
+ .owStyled #app :is(.toolstrip,.top,.subbar,.tabs,.footer,.wm,.gridwrap,.panel,.date-strip,.wm-actions,.wm-tabs){background:#f6f6f7!important;border-color:#dedee1!important;color:#18181b!important}
+ .owStyled #app .toolstrip{flex:none;height:46px;gap:5px;padding:4px 12px;overflow-x:auto}
+ .owStyled #app :is(.toolbtn,.navbtn,.wm-tab,.tab,.foottab,.icon,.page,input:not(.timepiece),select){background:white!important;color:#222!important;border:1px solid #dedee1!important;border-radius:7px;box-shadow:none!important}
+ .owStyled #app .toolbtn{min-width:36px;height:36px;display:grid;place-items:center;flex:none}
+ .owStyled #app :is(.toolbtn,.navbtn):hover{background:#e3e3e6!important}
+ .owStyled #app :is(.tab,.foottab,.wm-tab).active{background:#1a1a1c!important;color:white!important}
+ .owStyled #app .owOriginal{display:none!important}
+ .owStyled #app svg.owSymbol{display:inline-block;flex:none;vertical-align:middle;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+ .owStyled #app .navbtn{min-width:32px;min-height:28px}
+ .owStyled #app .dropdown-icon+svg.owSymbol{width:12px;height:12px}
+ .owStyled #app .schedule :is(td,th){border-color:var(--grid)}
+ .owStyled #app .schedule :is(.postcell,.typecell,.timecell,.rowselect,.bottom-hours td){background:#fafafa;color:#242427}
+ .owStyled #app .schedule .cell-hours{font-variant-numeric:tabular-nums;background:transparent;color:inherit}
 }
-@media(max-width:600px){:root{--ow-head:calc(60px + env(safe-area-inset-top))}#owTop{gap:7px}#owTop .owSwitch{padding:9px;font-size:11px}#owTop .owAvatar{height:34px;width:34px}#owBottom a:last-child svg{padding:7px 16px}}
-@media print{#owTop,#owOptions,#owBottom{display:none!important}}
-
 .owSymbol{display:none}
-@media screen{
- .owDark :is(#app,.officer-app,.modal,dialog,.ctx) :is(button,select,input,textarea,table,th,td,h1,h2,h3,em,span,label,strong,div,p,a){font-family:var(--ow-font)!important}
- .owDark #app .owOriginal{display:none!important}
- .owDark #app svg.owSymbol{display:inline-block;flex:none;vertical-align:middle;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
- .owDark #app .dropdown-icon+svg.owSymbol{width:12px;height:12px}
- .owDark #app :is(.tab,.wm-tab,.foottab,.name,th){font-weight:600;letter-spacing:-.015em}
- .owDark .officer-app :is(.icon-button,.secondary-button) svg{stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-}
+@media(max-width:600px){:root{--ow-head:calc(60px + env(safe-area-inset-top))}#owTop{gap:7px}#owTop .owSwitch{padding:9px;font-size:11px}#owTop .owAvatar{height:34px;width:34px}#owBottom a:last-child:before{width:56px}}
+@media print{#owTop,#owOptions,#owBottom{display:none!important}}

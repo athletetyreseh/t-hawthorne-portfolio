@@ -1,0 +1,71 @@
+/* Officer view owns its layout. Original TH styles load only in classic mode. */
+html.owStyled:has(.officer-app){color-scheme:dark;background:#000;color:#fafafa;font:15px/1.4 system-ui,sans-serif}
+.owStyled body:has(.officer-app){margin:0;background:#000}
+.owStyled :is(.officer-app,dialog),.owStyled :is(.officer-app,dialog) *{box-sizing:border-box}
+.owStyled :is(.officer-app,dialog) :is([hidden],.is-hidden){display:none!important}
+.owStyled .officer-app{max-width:1500px;margin:auto;padding:0 clamp(14px,5vw,88px) 98px}
+.owStyled :is(.officer-app,dialog) :is(h1,h2,h3,p){margin:0;letter-spacing:-.025em}
+.owStyled :is(.officer-app,dialog) :is(button,select,input,textarea,.owControl){font:inherit;color:inherit;background:#191919;border:0;border-radius:12px;padding:10px 14px;cursor:pointer}
+.owStyled :is(.officer-app,dialog) button{font-weight:600}
+.owStyled :is(.officer-app,dialog) button:disabled{opacity:.42;cursor:default}
+.owStyled .officer-app svg{width:22px;height:22px;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.owStyled .owHeading,.owStyled .owCalendar,.owStyled .owProperties,.owStyled .guard-actions{display:flex;align-items:center;gap:6px}
+.owStyled .owHeading{position:relative;margin:6px 0 12px}
+.owStyled .owHeading h1{flex:1;font-size:23px;letter-spacing:-.045em}
+.owStyled .owHeading .owControl,.owStyled .owCalendar .icon-button,.owStyled .guard-actions button,.owStyled .site-schedule-head button{display:grid;place-items:center;width:44px;height:44px;background:transparent;padding:0}
+.owStyled .owHeading .owControl:last-of-type svg{stroke-width:4}
+.owStyled .owActions,#owOptions{background:#181818;border:1px solid #333;box-shadow:0 16px 42px #0008;border-radius:18px}
+.owStyled .owActions{position:absolute;right:0;top:100%;z-index:20;min-width:238px;padding:8px}
+.owStyled .owActions button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-size:14px}
+.owStyled #syncStatus{font-size:12px;color:#aaa;padding:10px}
+.owStyled .owFind{width:100%;margin-bottom:12px}
+.owStyled .owProperties{margin-bottom:12px}
+.owStyled .owProperties button,.owStyled .owCalendar button:not(.icon-button){font-size:13px;padding:9px 14px;color:#bbb}
+.owStyled .officer-app :is(button[aria-pressed=true],.primary-button),.owStyled dialog .primary-button{color:#111;background:#fff}
+.owStyled .owBanner{border-radius:18px;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;height:clamp(90px,10vw,144px);padding:0 24px;background:#151515}
+.owStyled .owBanner img,.owStyled .owBanner:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;z-index:-2}
+.owStyled .owBanner:after{content:"";background:linear-gradient(90deg,#000e,#0006 55%,#0002);z-index:-1}
+.owStyled .owBanner h2{font-size:clamp(23px,2.3vw,32px);letter-spacing:-.04em}
+.owStyled .owCalendar{padding:9px 0;gap:6px}
+.owStyled .owRange{text-align:center;flex:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.owStyled .site-schedule-head>div{display:none}
+.owStyled .site-schedule-head{display:flex;justify-content:flex-end;order:2}
+.owStyled .site-schedule-head button{display:flex;gap:8px;color:#aaa;font-size:13px;width:auto}
+.owStyled .site-schedule-section{display:flex;flex-direction:column}
+.owStyled .site-table-scroll{overflow:auto;max-height:72dvh;scrollbar-color:#393939 #000;scrollbar-width:thin}
+.owStyled .whole-schedule-table{width:100%;table-layout:fixed;min-width:1080px;border-spacing:0;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.owStyled .owDay table{min-width:0}
+.owStyled .whole-schedule-table :is(th,td){text-align:left;border-bottom:1px solid #232323;padding:14px 10px;vertical-align:top;font-size:14px}
+.owStyled .whole-schedule-table th{position:sticky;top:0;z-index:2;background:#000;font-weight:650}
+.owStyled .whole-schedule-table th small{font:inherit}
+.owStyled .whole-schedule-table .is-today{background:#151515}
+.owStyled .whole-schedule-table .guard-column,.owStyled .whole-schedule-table .guard-cell{position:sticky;left:0;background:#000;width:184px;z-index:1}
+.owStyled .whole-schedule-table .guard-column{z-index:3}
+.owStyled .guard-cell .guard-view-button{display:block;padding:0 28px 3px 0;background:none;text-align:left;line-height:1.35}
+.owStyled .guard-actions{position:absolute;top:5px;right:0}
+.owStyled .guard-actions button{width:34px;height:38px;color:#888}
+.owStyled .guard-cell span,.owStyled .table-shift :is(span,small),.owStyled .off-word,.owStyled .empty-state{color:#aaa;display:block;font-size:13px}
+.owStyled .table-shift strong{font-weight:620;white-space:nowrap}
+.owStyled .table-shift+.table-shift{margin-top:9px}
+.owStyled .guard-cell span.has-ot,.owStyled .table-shift small,.owStyled .table-shift .request-flag{color:#e1bd85}
+.owStyled .officer-app :is(button,a):hover{filter:brightness(1.25);text-decoration:underline}
+.owStyled :is(.officer-picker-panel,.quick-actions,.hours-summary,.dialog-actions,.dialog-head,.overtime-filter,.overtime-card-top,.overtime-card-bottom){display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;justify-content:space-between}
+.owStyled :is(.hour-tile,.request-item,.shift-card,.overtime-shift,.history-panel,.overtime-history,.overtime-shift-summary){background:#161616;padding:16px;border-radius:16px;margin:8px 0}
+.owStyled .schedule-card:not(.whole-schedule-card){overflow:auto}
+.owStyled .schedule-card:not(.whole-schedule-card) :is(.schedule-head,.schedule-list){display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));gap:8px}
+.owStyled :is(.day-head,.hour-tile,.overtime-shift,.overtime-day,.overtime-review,.overtime-requests,dialog form,dialog label){display:grid;gap:8px}
+.owStyled .overtime-shift{text-align:left;width:100%}
+.owStyled .overtime-time{font-size:20px}
+.owStyled dialog{color:#fff;background:#151515;border:1px solid #333;border-radius:22px;width:min(94vw,560px);padding:22px}
+.owStyled dialog::backdrop{background:#000b}
+.owStyled dialog :is(select,input,textarea){width:100%;background:#272727}
+.owStyled #signaturePad{width:100%;background:white;touch-action:none}
+@media(max-width:650px){
+ .owStyled .owCalendar{gap:2px}
+ .owStyled .owCalendar button:not(.icon-button){padding:8px}
+ .owStyled .owRange{font-size:13px}
+ .owStyled .whole-schedule-table .guard-column,.owStyled .whole-schedule-table .guard-cell{width:140px}
+ .owStyled .whole-schedule-table :is(th,td){padding:12px 6px;font-size:13px}
+ .owStyled .whole-schedule-table{min-width:934px}
+ .owStyled .owDay table{min-width:0}
+}
