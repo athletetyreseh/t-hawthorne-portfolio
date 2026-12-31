@@ -18,15 +18,17 @@
 .stockTile{position:relative;min-width:0}
 .stock .available{--state:#54f39a}
 .stock .issued{--state:#ff545e}
-.stockTile button{background:#171719;border:1px solid #ffffff0d;border-radius:19px;width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-items:center;gap:6px 10px;padding:10px;text-align:left;white-space:normal}
+.stockTile.available{--wash:#115438;--state:#a0ffd1}
+.stockTile.issued{--wash:#7a202b;--state:#ffbdc0}
+.stockTile button{background:linear-gradient(to bottom,#171719 0%,#171719 66.67%,var(--wash) 100%);border:1px solid #ffffff0d;border-radius:19px;width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-items:center;gap:6px 10px;padding:10px;text-align:left;white-space:normal}
 .stockTile .stockImage{grid-column:1/-1;grid-row:1}
 .stock .stockTile strong{grid-column:1;grid-row:2;font-size:14px}
-.stockTile .stockStatus{grid-row:2;grid-column:2;font-size:11px;letter-spacing:.07em}
+.stockTile .stockStatus{--state:inherit;grid-row:2;grid-column:2;font-size:11px;letter-spacing:.07em}
 .stockTile b{font-size:12px}
 .stockNumber{position:absolute;left:15px;top:15px;background:#101011cc;color:white;border-radius:7px;font-size:12px;padding:3px 7px;max-width:65%}
 .stockTile input[type=checkbox]{position:absolute;right:14px;top:14px;width:20px;height:20px;accent-color:#fff;margin:0;cursor:pointer;box-shadow:0 1px 9px #0005}
 .stockTile:has(:checked){outline:2px solid white;border-radius:21px}
-.stockImage{width:100%;aspect-ratio:1.5;background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--accent) 44%,#171719),#19191c);border-radius:13px;display:grid;place-items:center;overflow:hidden;border-bottom:2px solid var(--accent);margin-bottom:7px}
+.stockImage{width:100%;aspect-ratio:1.5;background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--accent) 44%,#171719),#19191c);border-radius:13px;display:grid;place-items:center;overflow:hidden;border-bottom:1px solid var(--accent);margin-bottom:7px}
 .stockImage img{width:100%;height:100%;object-fit:cover;min-height:0}
 .stockImage svg{width:42%;height:44%;color:var(--accent)}
 .stockStatus{display:block;color:var(--state);font-size:13px;font-weight:650}
