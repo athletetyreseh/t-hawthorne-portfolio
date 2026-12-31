@@ -14,6 +14,7 @@
  header.innerHTML='<a class="owAvatar" href="/onwatch/#profile" aria-label="My profile"><img src="/onwatch/logo.png" alt=""></a><a class="owSite" href="/onwatch/sites/">OnWatch</a><span class="owSpacer"></span><a class="owSwitch" href="officers/">Officer schedule</a><button type="button" aria-label="Schedule settings" aria-expanded="false"></button>'
  const svg=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
  const symbols={
+   tbForceCloudSave:'M7 18H6A5 5 0 0 1 6 8A7 7 0 0 1 19 9A4.5 4.5 0 0 1 18 18H17M12 21V10M8 14L12 10L16 14',
    tbPrint:'M6 9V3H18V9M6 17H3V9H21V17H18M6 14H18V22H6ZM17 11H18',
    tbCopy:'M8 8H21V21H8ZM5 16H3V3H16V5',
    tbPaste:'M8 5H4V22H20V5H16M8 3H16V7H8ZM8 12H16M8 16H14',
@@ -35,9 +36,16 @@
    const icon=svg(path).replace('<svg ','<svg class="owSymbol" ')
    if(t.tagName==='IMG'){t.classList.add('owOriginal');t.insertAdjacentHTML('afterend',icon)}
    else{
+     if(key==='tbForceCloudSave')t.innerHTML='<span class="owOriginal">☁</span>'
      if(key==='tbPrint'){t.innerHTML='<span class="owOriginal">🖨️</span>';t.setAttribute('aria-label','Print')}
      t.querySelector('img')?.classList.add('owOriginal')
      t.insertAdjacentHTML('afterbegin',icon)
+   }
+ }
+ if(root.classList.contains('owStyled')){
+   for(const [selector,path] of [['.lookup',symbols.find],['.info','M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M12 11V17M12 7V7.2'],['#copyWorkingCityscape',symbols.tbCopy],['#copyWorkingBlock23',symbols.tbCopy]]){
+     const el=document.querySelector('#app .top '+selector)
+     if(el){el.innerHTML=svg(path).replace('<svg ','<svg class="owSymbol" ');if(el.title)el.setAttribute('aria-label',el.title)}
    }
  }
  const gear=header.querySelector('button')

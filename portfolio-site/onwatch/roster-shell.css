@@ -44,3 +44,37 @@
 .owSymbol{display:none}
 @media(max-width:600px){:root{--ow-head:calc(60px + env(safe-area-inset-top))}#owTop{gap:7px}#owTop .owSwitch{padding:9px;font-size:11px}#owTop .owAvatar{height:34px;width:34px}#owBottom a:last-child:before{width:56px}}
 @media print{#owTop,#owOptions,#owBottom{display:none!important}}
+@media screen{
+ html.owStyled #app .toolstrip button.toolbtn:not(#aiControl){width:36px!important;min-width:36px!important;height:36px!important;max-height:none!important;margin:0!important;display:grid!important;place-items:center;padding:0!important;background:transparent!important;border:none!important;color:#242426!important}
+ html.owStyled #app .toolstrip button.toolbtn:not(#aiControl):hover{background:#e4e4e7!important}
+ .owStyled #app .toolstrip .toolsep{border:0;background:#ddd;height:20px;width:1px;margin:0 6px}
+ .owStyled #app .top{display:flex;align-items:center;flex:none;gap:18px;min-height:110px;height:auto;padding:8px 18px;overflow-x:auto}
+ .owStyled #app .top .group{margin:0;flex:1 0 375px;font-size:12px;justify-content:flex-start}
+ .owStyled #app .top .hours{flex:0 0 160px;font-size:11px;color:#555}
+ .owStyled #app .top .hours b{width:108px}
+ .owStyled #app .top .wm{flex:0 0 332px;min-width:332px;height:auto;gap:4px;border:0;padding:0}
+ .owStyled #app .wm-tabs,.owStyled #app .date-strip,.owStyled #app .wm-actions,.owStyled #app .top .icons{display:flex;gap:5px;align-items:center;height:auto;padding:0;margin:0}
+ .owStyled #app .top .icons{width:auto;flex:none;align-self:center}
+ .owStyled #app .top :is(.flags-btn,.wm-tab,.date-strip button,.wm-actions button,.find-control,.icon){background:white;color:#222;border:1px solid #ddd;border-radius:7px;min-height:28px;padding:3px 7px;font:600 11px system-ui;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+ .owStyled #app .top .icon{min-width:56px;padding:6px}
+ .owStyled #app .top .icon .dropdown-icon+svg{display:none}
+ .owStyled #app .top .date-strip input{min-width:110px;height:28px;font-size:12px}
+ .owStyled #app .top .find-control{margin-left:auto}
+ .owStyled #app .top .wm-actions #saveStatus{font-size:11px;color:#525252!important}
+ .owStyled #app .top :is(.lookup,.info){background:transparent;color:#555;border:none}
+ .owStyled #app .top :is(.lookup,.info) svg{width:18px;height:18px}
+ .owStyled #app .tabs{height:auto;min-height:36px;align-items:center;padding-left:12px}
+ .owStyled #app .tabs .tab{font-size:12px}
+ .owStyled #app .schedule .bottom-hours :is(th,td){background:#eee!important;color:#222!important}
+ .owStyled #app .schedule thead th{background:#303033!important;color:#fff!important;border-color:#444!important}
+ .owStyled #app .gridwrap{scrollbar-color:#b8b8be transparent}
+ @media(max-width:1050px){.owStyled #app .top .wm{order:-1}.owStyled #app .top .icons{order:0}}
+}
+@media screen{
+ .owStyled #app .top .hours b{width:125px;white-space:nowrap}
+ .owStyled #app .top .hours{flex-basis:188px}
+ .owStyled #app .top .date-strip{display:grid;grid-template-columns:32px 1fr 1fr 32px;background:none!important;border:0!important}
+ .owStyled #app .top .date-strip :is(#prevWeek,#nextWeek){width:32px!important;min-width:32px;padding:0!important}
+ .owStyled #app .top .date-strip input{width:100%!important;min-width:0}
+ .owStyled #app .top .wm-actions button.paperbtn{min-width:32px;background:#fff!important;border-color:#ddd!important;color:#222!important;padding:2px}
+}
