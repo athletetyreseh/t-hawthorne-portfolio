@@ -1,3 +1,4 @@
+import {importHistory} from './tracktik.js'
 import {incidentCatalog} from './incident-catalog.js'
 import {patrols,savePatrol} from './patrols.js'
 import { topics, trainingChange } from './training.js'
@@ -152,7 +153,11 @@ export async function workspace(db,token,q,control={}){
   }
   let issued
   const id=q.id
-  if(op==='sync'){
+  let imported
+  if(op==='tracktikHistory'){
+    need(manager&&q.site===site&&q.expectedMember===uid)
+    imported=await importHistory({rows:q.rows,site,uid,manager,check,need,get,put,sql,writes,categories})
+  }else if(op==='sync'){
     const activity=q.activity||[],reports=q.reports||[]
     check(Array.isArray(activity)&&Array.isArray(reports)&&activity.length+reports.length<=80)
     for(const event of activity){
@@ -434,6 +439,7 @@ export async function workspace(db,token,q,control={}){
     try{await db.batch([guard,...writes,sql('INSERT INTO ow_audit VALUES(?,?,?,?,?)',site,uid,Date.now(),control.agent?'agent/'+op:op,String(id||q.item?.id||q.person||'').slice(0,250))])}
     catch(error){if(/constraint/i.test(String(error)))fail(409);throw error}
   }
+  if(imported)return {site,saved:imported}
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
     profile:link?personalProfile:get('profile',uid)?.body||{},profileScope:link?'account':'site',directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}

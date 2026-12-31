@@ -66,6 +66,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script defer src="/onwatch/settings.js?v=9"></script>
 <script src="/onwatch/report-editor.js?v=6"></script>
 <script src="/onwatch/navigation.js?v=4"></script>
+<script src="/onwatch/history-import.js"></script>
 <script src="/onwatch/home.js?v=17"></script>
 <script src="/onwatch/training.js"></script>
 <script>
@@ -830,6 +831,7 @@ function draw(){
  }
  if(tab.endsWith('reports')||tab==='Reports'){
  button(main,'＋ Create report',()=>reportEditor()).className='primary'
+ if(data.role==='Site manager')historyImport(main)
  const archive=el(main,'section');archive.className='report-history'
  if(can('operations')){
    const settings=el(main,'details')
