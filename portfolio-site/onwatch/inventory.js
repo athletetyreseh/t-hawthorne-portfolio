@@ -168,22 +168,28 @@ function equipmentView(parent,view){
    action(d,out?'Check out':'Check in',()=>({op:'inventoryBatch',out,items:list.map(x=>({id:x.id,previous:x.revision}))}),()=>chosen.clear())
  }
  function describe(node,x){
-   const status=el(node,'span',x.holder?'Checked out':'Checked in')
+   const tile=node.tagName==='BUTTON'
+   if(tile&&x.number)el(node,'span','#'+x.number).className='stockNumber'
+   const status=el(node,'span',x.holder?'OUT':'IN')
+   status.ariaLabel=x.holder?'Checked out':'Checked in'
    status.className='stockStatus '+(x.holder?'issued':'available')
    el(node,'strong',x.label)
    const info=[x.number&&'#'+x.number,x.count&&x.count+' keys',x.holder].filter(Boolean)
-   if(info.length)el(node,'small',info.join(' · '))
+   if(info.length&&!tile)el(node,'small',info.join(' · '))
    if(x.issue)el(node,'b','Needs repair')
  }
  function render(){
    wrap.replaceChildren()
    const tabs=group(wrap,'stockTabs')
    function tabButton(container,c){
-     const b=button(container,c.label,()=>{state.type=c.id;state.more=typeof c.id==='string'||c.id>3;render()})
-     icon(b,c.id);b.setAttribute('aria-pressed',state.type===c.id)
+     const b=button(container,'',()=>{state.type=c.id;state.more=typeof c.id==='string'||c.id>3;render()})
+     icon(b,c.id);b.ariaLabel=b.title=c.label
+     const active=state.type===c.id&&(!state.more||container!==tabs)
+     b.setAttribute('aria-pressed',active)
+     if(active||typeof c.id==='string')el(b,'span',c.label)
    }
    categories.slice(0,4).forEach(c=>tabButton(tabs,c))
-   const more=button(tabs,'More',()=>{state.more=!state.more;render()});icon(more,7);more.setAttribute('aria-expanded',state.more)
+   const more=button(tabs,'',()=>{state.more=!state.more;render()});icon(more,7);more.ariaLabel=more.title='More';more.setAttribute('aria-expanded',state.more);if(state.more)el(more,'span','More')
    if(state.more){
      const extra=group(wrap,'stockTabs extra')
      categories.slice(4).forEach(c=>tabButton(extra,c))

@@ -106,9 +106,10 @@ body.ready header .site-picker {display:flex;align-items:center;gap:9px;min-heig
 .onwatch-brand {display:block;width:120px;height:120px;object-fit:cover;margin:0 auto 10px;border-radius:24px}
 /* Keep the fixed search surface visually flush with the bottom dock. */
 body.ready #workspace-search {
-  background:#050505;
+  background:transparent;pointer-events:none;
   padding-top:8px;
 }
+#workspace-search :is(input,#search-results){pointer-events:auto}
 #workspace-search svg {top:22px}
 .dashboard .home-launch {margin-bottom:18px}
 .dashboard .boards {margin-bottom:6px}
@@ -133,7 +134,7 @@ html.light small,html.light label,html.light #sync,html.light .board-item p {col
 html.light button,html.light input,html.light select,html.light textarea {color:#15171a;background:#e7eaf0;border-color:#cbd1da}
 html.light button.primary {color:white;background:#172132}
 html.light body.ready header h1 button,html.light .card-title,html.light .home-launch .launch-grid button {color:#15171a;background:transparent}
-html.light body.ready #workspace-search,html.light body.ready nav.dock {background:#f3f5f7;border-color:#d6dce4}
+html.light body.ready nav.dock {background:#f3f5f7;border-color:#d6dce4}
 html.light body.ready nav.dock button {background:none;color:#555d6a}
 html.light body.ready nav.dock button[aria-current] {color:#131922}
 html.light #workspace-search input,html.light #search-results,html.light .boards section,html.light .boards .card-title,html.light .metrics button,html.light .report-editor,html.light #prefs,html.light .all-apps button {color:#15171a;background:#fff;border-color:#d6dce4}
