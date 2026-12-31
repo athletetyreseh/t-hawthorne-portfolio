@@ -69,3 +69,16 @@ html.owStyled:has(.officer-app){color-scheme:dark;background:#000;color:#fafafa;
  .owStyled .whole-schedule-table{min-width:934px}
  .owStyled .owDay table{min-width:0}
 }
+.owStyled .officer-app .guard-actions .guard-download-button{display:grid;place-items:center;padding:0;background:none;color:#888;width:36px;height:40px}
+.owStyled .officer-app .guard-actions{right:5px}
+.owStyled .officer-app .guard-actions svg{width:20px;height:20px}
+@media(hover:hover){
+ .owStyled .guard-actions{opacity:0;transition:opacity .15s}
+ .owStyled tr:hover .guard-actions,.owStyled .guard-actions:focus-within{opacity:1}
+}
+.owStyled .officer-app .owHeading>a.owControl svg{stroke-width:1.7}
+.owStyled .officer-app .owHeading>button.owControl:last-of-type svg{stroke-width:4}
+.owStyled .officer-app .site-schedule-head .secondary-button{display:flex;align-items:center;padding:0;background:none;color:#aaa;gap:8px}
+.owStyled .owDay .whole-schedule-table .is-today{background:none}
+.owStyled .owDay .whole-schedule-table thead .is-today{background:#000}
+.owStyled .owBanner img[src$="cityscape.jpg"]{object-position:50% 23%}
