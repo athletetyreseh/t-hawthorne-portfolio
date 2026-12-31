@@ -522,15 +522,32 @@ function registers(){
    }).className='primary'
  }
  if(tab==='Visitors'){
-   const field=input(main,'Visitor name or badge')
-   button(main,'Check in',()=>{if(field.value.trim())api({op:'visitorIn',id:crypto.randomUUID(),name:field.value})}).className='primary'
+   const form=el(main,'article')
+   const fields={name:'Visitor name',expected:'Expected date',until:'Through (optional)',card:'Assigned card number',contact:'Point of contact',company:'Company',phone:'Contact phone',area:'Area',approver:'Approver',chg:'CHG',jira:'Jira',grid:'GRID (data center only)'}
+   const controls={}
+   for(const [key,label] of Object.entries(fields)){
+     const field=controls[key]=input(form,label)
+     field.maxLength=120
+     if(key==='expected'||key==='until')field.type='date'
+     if(key==='phone')field.type='tel'
+   }
+   controls.name.required=true
+   button(form,'Check in',()=>{
+     const visit=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value.trim()]))
+     if(!visit.name){controls.name.focus();return}
+     if(visit.until&&(!visit.expected||visit.until<visit.expected)){alert('Enter a valid expected date range.');return}
+     api({op:'visitorIn',id:crypto.randomUUID(),...visit})
+   }).className='primary'
    for(const out of [false,true]){
      el(main,'h3',out?'Recent departures':'On site')
      const list=tools.visitors.filter(x=>!!x.departed===out).sort((a,b)=>(b.departed||b.arrived)-(a.departed||a.arrived))
      if(!list.length)el(main,'small',out?'No departures':'No visitors on site')
      for(const x of list){
        const row=el(main,'article');row.className='row'
-       el(row,'strong',x.name);el(row,'small',stamp(x.departed||x.arrived)+' · '+(x.outBy||x.by))
+       el(row,'strong',x.name+' · '+(out?'Checked out':'Checked in'))
+       for(const [key,label] of Object.entries(fields))if(key!=='name'&&x[key])el(row,'div',label+' · '+x[key])
+       el(row,'small','Checked in '+stamp(x.arrived)+' · '+x.by)
+       if(out)el(row,'small','Checked out '+stamp(x.departed)+' · '+x.outBy)
        if(!out)button(row,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
      }
    }
@@ -642,7 +659,8 @@ function draw(){
    })
    return
  }
- el(main,'h2',board?'Message board':appNames[tab]||tab)
+ if(board)button(main,'← Back',()=>change('Home'))
+ el(main,'h2',appNames[tab]||tab)
  if(tab==='More'){
    const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
    button(main,'★ Edit favorites',()=>settings('Account'))
@@ -672,12 +690,6 @@ function draw(){
  if(tab==='Directory')for(const name of data.directory)personRow(main,name)
  if(tab==='Reference catalogue')for(const category of incidentOptions)el(main,'article',category)
  if(board){
-   const bar=el(main,'div');bar.className='row'
-   for(const t of boardTabs){
-     const b=button(bar,t==='Activity'?'Live activity':t==='Team'&&(data.joins?.length||data.clockReviews?.length)?'Team  ● '+((data.joins?.length||0)+(data.clockReviews?.length||0)):t,()=>change(t))
-     b.setAttribute('aria-pressed',t===tab)
-     if(t===tab)b.className='primary'
-   }
    if(tab==='Team'&&['Supervisor','Site manager'].includes(data.role)){
      for(const x of data.tools.equipment.filter(x=>x.issue)){
        const row=el(main,'article')
@@ -995,7 +1007,7 @@ function draw(){
  let types=tab==='Post orders'?{operations:['orders']}:tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
  for(let [right,names] of Object.entries(types))for(let k of names){
  if(!can(right)&&!data.tools[k])continue
- let a=el(main,'details');el(a,'summary',k[0].toUpperCase()+k.slice(1)+'   ·   '+(data.tools[k]||[]).length)
+ let a=el(main,'details');el(a,'summary',(k==='notices'?'Team messages':k[0].toUpperCase()+k.slice(1))+'   ·   '+(data.tools[k]||[]).length)
  if(k==='notices'||tab==='Post orders')a.open=true
  if(k==='notices'){
    const category=input(a,'Filter by category',['All categories',...noticeCategories],noticeFilter)

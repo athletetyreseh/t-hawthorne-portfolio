@@ -22,7 +22,7 @@ export async function deliverReportAlerts(env,db,site,member){
     let outcome
     try{
       const exists=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ow_company_sites'").first()
-      const brand=exists?await db.prepare(`SELECT c.name,c.address,b.logo,b.enabled,s.label,a.address AS location
+      const brand=exists?await db.prepare(`SELECT c.id AS companyId,c.name,c.address,b.logo,b.enabled,s.label,a.address AS location
         FROM ow_company_sites s JOIN ow_companies c ON c.id=s.company
         LEFT JOIN ow_report_brand b ON b.company=c.id
         LEFT JOIN ow_report_site a ON a.site=s.site WHERE s.site=?`).bind(site).first():null

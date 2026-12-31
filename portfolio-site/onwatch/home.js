@@ -91,6 +91,18 @@ function homeDashboard(tabs,change){
  const head=el(launch,'div')
  head.className='card-title'
  el(head,'h2','Apps')
+ const expand=button(head,'',()=>{
+   expandedApps=!expandedApps
+   arrange()
+   updateExpand()
+ })
+ function updateExpand(){
+   expand.setAttribute('aria-label',expandedApps?'Collapse apps':'Expand apps')
+   expand.setAttribute('aria-expanded',String(expandedApps))
+   const path=expandedApps?'M21 3l-7 7m0-6v6h6M3 21l7-7m0 6v-6H4':'M14 3h7v7M21 3l-7 7M10 21H3v-7m0 7 7-7'
+   expand.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+path+'"/></svg>'
+ }
+ updateExpand()
 
  const rail=el(launch,'div')
  let lastTime=0,offset=0,pausedUntil=0
@@ -115,16 +127,22 @@ function homeDashboard(tabs,change){
    drag=null;held=false
    pausedUntil=performance.now()+1000
  }
- let drag
+ let drag,moved=false
+ rail.addEventListener('click',e=>{
+   if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
  rail.oncontextmenu=e=>e.preventDefault()
  rail.ondragstart=e=>e.preventDefault()
  rail.addEventListener('pointerdown',e=>{
-   held=true
-   if(e.button!==2||expandedApps||rail.children.length<2)return
-   e.preventDefault();rail.setPointerCapture(e.pointerId);drag=e.clientX
+   moved=false;held=true
+   if(e.pointerType!=='mouse'||![0,2].includes(e.button)||expandedApps||rail.children.length<2)return
+   drag=e.clientX
  })
  rail.onpointermove=e=>{
-   if(drag==null||!(e.buttons&2))return
+   if(drag==null||!(e.buttons&3))return
+   if(!moved&&Math.abs(e.clientX-drag)<5)return
+   if(!moved)rail.setPointerCapture(e.pointerId)
+   moved=true
    const step=rail.children[1].offsetLeft-rail.firstChild.offsetLeft
    if(step<=0)return
    offset+=drag-e.clientX;drag=e.clientX
@@ -215,10 +233,10 @@ function homeDashboard(tabs,change){
  }
  const faults=['Supervisor','Site manager'].includes(data.role)?data.tools.equipment.filter(x=>x.issue):[]
  if(faults.length||data.joins?.length||data.tools.notices?.length){
- const team=panel('Team announcements','Team')
+ const team=panel('Team board','Team')
  if(faults.length)button(team,'●  Equipment issues · '+faults.length,()=>change('Team'))
  if(data.joins?.length)button(team,'●  '+data.joins.length+' pending site requests',()=>change('Team'))
- for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,n.details,n.stamp,'Team')
+ for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,(n.category||"Announcement")+" · "+n.details,n.stamp,'Team')
  }
  const visitors=data.tools.visitors.filter(v=>!v.departed)
  if(visitors.length){

@@ -261,7 +261,17 @@ export async function workspace(db,token,q,control={}){
     put('shortcuts',uid,{pins:q.pins,revision:crypto.randomUUID()})
   }else if(op==='visitorIn'){
     check(uuid(id)&&valid(q.name,120))
-    if(!get('visitors',id))put('visitors',id,{id,name:q.name.trim(),arrived:Date.now(),by:name})
+    const visit={id,name:q.name.trim(),arrived:Date.now(),by:name}
+    for(const field of ['expected','until','card','contact','company','phone','area','approver','chg','jira','grid']){
+      if(!q[field])continue
+      check(valid(q[field],120))
+      visit[field]=q[field].trim()
+    }
+    for(const date of [visit.expected,visit.until])if(date){
+      check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date)
+    }
+    if(visit.until)check(visit.expected&&visit.until>=visit.expected)
+    if(!get('visitors',id))put('visitors',id,visit)
   }else if(op==='visitorOut'){
     const old=get('visitors',id)?.body
     if(!old||old.departed)fail(409)
