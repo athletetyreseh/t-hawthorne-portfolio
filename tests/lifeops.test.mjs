@@ -403,7 +403,7 @@ test("Linked OnWatch agent previews and edits in one site only, handles conflict
   const member = (
     await workspace(watch, manager, {
       op: "invite",
-      role: "Guard",
+      role: "Supervisor",
       name: "Synthetic agent",
     })
   ).key;

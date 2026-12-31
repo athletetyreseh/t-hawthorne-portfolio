@@ -70,8 +70,10 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <link rel="stylesheet" href="/onwatch/master.css">
 <link rel="stylesheet" href="/onwatch/schedule-overview.css">
 <script src="/onwatch/schedule-overview.js"></script>
+<link rel="stylesheet" href="/onwatch/inventory.css">
+<script src="/onwatch/inventory.js"></script>
 <script src="/onwatch/master.js?v=2"></script>
-<script src="/onwatch/home.js?v=18"></script>
+<script src="/onwatch/home.js?v=19"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -146,7 +148,7 @@ async function api(payload={},background=false){
  $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
  if(result.certificationSyncPending)$('#error').textContent='Saved in OnWatch. Open LifeOps to refresh renewals.'
  if(result.unchanged)return
- if(background&&(document.querySelector('.report-editor[open]')||!safe()||tab!==sidebar||data?.revision===result.revision))return
+ if(background&&(document.querySelector('.report-editor[open],.stockDialog[open]')||!safe()||tab!==sidebar||data?.revision===result.revision))return
  editing=false;document.body.classList.add('ready');$('#entry').hidden=true
  data=result;$('#login').hidden=true;$('#login').style.display='none';$('#gear').hidden=false
  $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
@@ -487,7 +489,7 @@ function photoEditor(parent,record,editable){
 function registers(){
  const tools=data.tools
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
- const kinds=['Keys','Radios','Other access cards','Body cameras']
+
  if(tab==='Profile'){
 
    const p=data.profile
@@ -532,25 +534,7 @@ function registers(){
      }
    }
  }
- if(tab==='Equipment'){
-   button(main,'Access cards  ·  QR inventory ↗',()=>window.open('/onwatch/cards/','_blank','noopener')).className='primary'
-   el(main,'h2','Manual equipment')
-   const type=input(main,'Category',kinds),id=input(main,'Equipment ID')
-   button(main,'Add item',()=>api({op:'inventory',type:type.selectedIndex,label:id.value,previous:''})).className='primary'
-   for(const [i,kind] of kinds.entries()){
-     const panel=el(main,'details'),list=tools.equipment.filter(x=>x.type===i)
-     el(panel,'summary',kind+' · '+list.filter(x=>!x.holder).length+' available / '+list.length)
-     for(const item of list){
-       const row=el(panel,'article');row.className='row'
-       el(row,'strong',item.label)
-       const update=holder=>api({op:'inventory',previous:item.revision,label:item.label,type:i,holder})
-       if(item.holder){el(row,'span','Issued to '+item.holder);button(row,'Return',()=>{if(confirm('Return '+item.label+'?'))update('')})}
-       else{const recipient=input(row,'Officer name or ID');button(row,'Issue',()=>{if(recipient.value.trim())update(recipient.value)})}
-     }
-   }
-   const history=el(main,'details');el(history,'summary','Equipment history')
-   for(const e of [...tools.equipmentHistory].reverse())el(history,'p',[kinds[e.type],e.label,e.event,e.by,stamp(e.stamp)].join(' · '))
- }
+ if(tab==='Equipment')equipmentView(main,data)
  if(tab==='Restricted persons'){
    const edit=data.rights.includes('operations')
    function record(x){
@@ -587,7 +571,7 @@ const appArt={
 const appNames={Activity:'Live site activity', Team:'Team board', Equipment:'Equipment inventory',
  Analytics:'Incident analytics', Patrols:'Manage patrols', Access:'Team access'}
 const appKeywords={Activity:'home clock in clock out message board feed', Team:'announcements join requests',
- Equipment:'keys radios access cards body cameras', Certifications:'guard card CPR credentials',
+ Equipment:'inventory keys radios access cards badges body cameras flashlights pepper spray handcuffs malfunction', Certifications:'guard card CPR credentials',
  Operations:'post orders locations contacts', 'My reports':'incident DAR daily activity', Reports:'incident DAR daily activity'}
 function appButton(parent,destination,label,activate){
  const control=button(parent,'',activate)
@@ -692,6 +676,14 @@ function draw(){
      const b=button(bar,t==='Activity'?'Live activity':t==='Team'&&(data.joins?.length||data.clockReviews?.length)?'Team  ● '+((data.joins?.length||0)+(data.clockReviews?.length||0)):t,()=>change(t))
      b.setAttribute('aria-pressed',t===tab)
      if(t===tab)b.className='primary'
+   }
+   if(tab==='Team'&&['Supervisor','Site manager'].includes(data.role)){
+     for(const x of data.tools.equipment.filter(x=>x.issue)){
+       const row=el(main,'article')
+       el(row,'strong','Equipment issue · '+x.label)
+       el(row,'p',x.issue.by+' · '+x.issue.notes)
+       button(row,'Review item',()=>{inventorySelect(data,x.type,x.id);change('Equipment')})
+     }
    }
    if(tab==='Team'&&data.clockReviews?.length){
      const reviews=el(main,'details')

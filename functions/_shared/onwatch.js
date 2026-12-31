@@ -12,7 +12,7 @@ const permissions = {
   notices:'operations', orders:'operations', exceptions:'operations', vehicles:'operations',
   contacts:'operations', locations:'operations', rules:'operations', skills:'schedule'
 }
-const shared = new Set(['equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
+const shared = new Set(['equipmentCategory','equipment','equipmentHistory','visitors','restricted','forms','routes','checkpoints','notices','orders','vehicles','contacts','locations'])
 const schema = [
   'CREATE TABLE IF NOT EXISTS ow_properties (company TEXT, site TEXT, body TEXT NOT NULL, PRIMARY KEY(company,site))',
   'CREATE TABLE IF NOT EXISTS ow_report_brand (company TEXT PRIMARY KEY, logo TEXT, enabled INTEGER)',
@@ -77,6 +77,12 @@ export async function workspace(db,token,q,control={}){
   need(member)
   if(q.expectedMember&&q.expectedMember!==member.id)fail(409)
   if(q.op==='joinCode'||q.op==='decideJoin')await setup(db)
+  if(q.op==='equipmentPhoto'){
+    check(uuid(q.id))
+    const row=await sql("SELECT body FROM ow_records WHERE site=? AND kind='equipmentPhoto' AND id=?",member.site,q.id).first()
+    need(row)
+    return JSON.parse(row.body)
+  }
   if(q.op==='searchHistory'){
     check(valid(q.query,120)&&Number.isSafeInteger(q.offset)&&q.offset>=0)
     const terms=q.query.toLowerCase().trim().split(/\s+/).slice(0,10)
@@ -100,7 +106,7 @@ export async function workspace(db,token,q,control={}){
       (kind IN ('incidentCatalog','reportSeverity') OR (kind='report' AND id IN
       (SELECT '74726163-6b74-496b-8000-'||printf('%012d',json_extract(value,'$.number')) FROM json_each(?))))`,
       site,encode(Array.isArray(q.rows)?q.rows.map(r=>({number:r.number})):[])):
-      sql('SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? ORDER BY stamp,rowid',site),
+      sql("SELECT kind,id,owner,stamp,body FROM ow_records WHERE site=? AND kind!='equipmentPhoto' ORDER BY stamp,rowid",site),
     sql('SELECT l.account,p.body FROM ow_links l LEFT JOIN ow_account_profiles p ON p.account=l.account WHERE l.member=?',member.id)
   ])
   const [version,members,rows,linked]=await readSite().catch(async error=>{
@@ -260,17 +266,80 @@ export async function workspace(db,token,q,control={}){
     const old=get('visitors',id)?.body
     if(!old||old.departed)fail(409)
     put('visitors',id,{...old,departed:Date.now(),outBy:name})
-  }else if(op==='inventory'){
-    const type=q.type
-    check(Number.isInteger(type)&&type>=0&&type<4&&valid(q.label,80))
-    const label=q.label.trim(),itemId=type+'/'+label.toLowerCase()
-    const old=get('equipment',itemId)?.body
-    if((old?.revision||'')!==q.previous)fail(409)
-    const holder=String(q.holder||'').trim()
-    check(holder.length<=100&&(old?Boolean(old.holder)!==Boolean(holder):!holder))
-    const item={id:itemId,label:old?.label||label,type,holder,by:name,stamp:Date.now(),revision:crypto.randomUUID()}
-    put('equipment',itemId,item)
-    put('equipmentHistory',item.revision,{...item,event:!old?'Added':holder?'Issued to '+holder:'Returned by '+old.holder})
+  }else if(['inventory','inventoryEdit','inventoryBatch','inventoryCategory','inventoryIssue','inventoryResolve'].includes(op)){
+    const manage=manager||role==='Supervisor'
+    const actor=personalProfile.name||name
+    function photo(){
+      if(!q.photo)return ''
+      check(typeof q.photo==='string'&&q.photo.length<=125000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(q.photo))
+      const ref=crypto.randomUUID()
+      put('equipmentPhoto',ref,{photo:q.photo})
+      return ref
+    }
+    function save(item,event){
+      item.by=actor
+      item.stamp=Date.now()
+      item.revision=crypto.randomUUID()
+      put('equipment',item.id,item)
+      const {id,label,type,by,stamp,revision,holder,number}=item
+      put('equipmentHistory',revision,{id,label,type,by,stamp,revision,holder,number,event})
+    }
+    if(op==='inventoryCategory'){
+      need(manage)
+      check(valid(q.label,40))
+      const label=q.label.trim()
+      const names=['Keys','Radios','Access cards','Body cameras','Pepper spray','Flashlights','Handcuffs','More']
+      for(const r of records.values())if(r.kind==='equipmentCategory')names.push(r.body.label)
+      if(names.some(x=>x.toLowerCase()===label.toLowerCase()))fail(409)
+      const type=crypto.randomUUID()
+      put('equipmentCategory',type,{id:type,label})
+    }else if(op==='inventoryIssue'||op==='inventoryResolve'){
+      const item=get('equipment',id)?.body
+      if(!item||item.revision!==q.previous)fail(409)
+      if(op==='inventoryIssue'){
+        check(valid(q.notes,1500)&&!item.issue)
+        const issue={id:crypto.randomUUID(),by:actor,stamp:Date.now(),notes:q.notes.trim(),photo:photo()}
+        put('equipmentFault',issue.id,{...issue,item:id,label:item.label})
+        save({...item,issue},'Malfunction reported')
+      }else{
+        need(manage)
+        check(item.issue)
+        const issue=get('equipmentFault',item.issue.id).body
+        put('equipmentFault',issue.id,{...issue,resolved:Date.now(),resolvedBy:actor})
+        save({...item,issue:null},'Returned to service')
+      }
+    }else if(op==='inventoryBatch'){
+      check(Array.isArray(q.items)&&q.items.length>0&&q.items.length<=25&&typeof q.out==='boolean')
+      for(const ref of q.items){
+        const item=get('equipment',ref.id)?.body
+        if(!item||item.revision!==ref.previous||!!item.holder===q.out)fail(409)
+        check(!q.out||!item.issue)
+        save({...item,holder:q.out?actor:''},q.out?'Issued to '+actor:'Returned by '+item.holder)
+      }
+    }else{
+      const type=q.type
+      check(((Number.isInteger(type)&&type>=0&&type<7)||(uuid(type)&&get('equipmentCategory',type)))&&valid(q.label,80))
+      const label=q.label.trim(),number=(q.number??'').trim()
+      check(number.length<=40)
+      const edit=op==='inventoryEdit'
+      const itemId=edit?id:type+'/'+(number||label).toLowerCase()
+      const old=get('equipment',itemId)?.body
+      if((old?.revision||'')!==q.previous||edit&&(!old||old.type!==type))fail(409)
+      const holder=String(q.holder||'').trim()
+      check(edit||holder.length<=100&&(old?Boolean(old.holder)!==Boolean(holder):!holder))
+      if(!old||edit){
+        need(manage)
+        for(const r of records.values())if(r.kind==='equipment'&&r.id!==itemId&&r.body.type===type&&
+          (r.body.number||r.body.label).toLowerCase()===(number||label).toLowerCase())fail(409)
+        check(/^#[a-f0-9]{6}$/i.test(q.color||'#828282'))
+        const count=type===0?q.count??null:null
+        check(count===null||Number.isInteger(count)&&count>0&&count<=999)
+        save({...old,id:itemId,label,type,holder:old?.holder||'',number,count,color:q.color||'#828282',photo:photo()||old?.photo||''},edit?'Updated':'Added')
+      }else{
+        check(!holder||!old.issue)
+        save({...old,holder},holder?'Issued to '+holder:'Returned by '+old.holder)
+      }
+    }
   }else if(['profile','staffProfile','restriction','removeRestriction'].includes(op)){
     const personal=op==='profile'||op==='staffProfile'
     if(op==='staffProfile')need(manager&&staff.some(member=>member.id===id&&member.enabled))

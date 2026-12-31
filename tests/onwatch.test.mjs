@@ -87,7 +87,8 @@ test('Equipment custody, visitors, private profiles, restrictions and unchanged 
  const {key:other}=await bootstrap(db,'CityScape','Manager')
  const {key:guard}=await call(boss,{op:'invite',name:'Guard A',role:'Guard'})
  const request={op:'inventory',type:0,label:'A1',previous:''}
- const item=(await call(guard,request)).tools.equipment[0]
+ await assert.rejects(call(guard,request),{status:403})
+ const item=(await call(boss,request)).tools.equipment[0]
  await assert.rejects(call(boss,request),{status:409})
  await call(boss,{...request,previous:item.revision,holder:'Guard A'})
  assert.equal((await call(guard)).tools.equipment[0].holder,'Guard A')
@@ -165,4 +166,37 @@ test('site master, optional links, dated vacancies, stale revisions and guard ac
  plan.cells['n/0']='q'
  await workspace(db,a,cmd,{agent:true,expected:saved.revision})
  assert.equal((await workspace(db,g,{})).masterSchedule.cells['n/0'],'q')
+})
+
+test('Inventory batches are atomic; asset edits preserve custody and site photo boundaries',async()=>{
+ const db=localDB(),call=(key,q={})=>workspace(db,key,q)
+ const {key}=await bootstrap(db,'A','Lead')
+ const other=(await bootstrap(db,'B','Other')).key
+ const guard=(await call(key,{op:'invite',name:'Person',role:'Guard'})).key
+ const supervisor=(await call(key,{op:'invite',name:'Supervisor',role:'Supervisor'})).key
+ const category={op:'inventoryCategory',label:'Tools'}
+ await assert.rejects(call(guard,category),{status:403})
+ const type=(await call(supervisor,category)).tools.equipmentCategory[0].id
+ const create={op:'inventory',type,label:'Tools',number:'1',previous:'',photo:'data:image/jpeg;base64,/9j/AA=='}
+ await call(key,create)
+ const items=(await call(key,{...create,number:'2'})).tools.equipment
+ const batch={op:'inventoryBatch',out:true,items:items.map(x=>({id:x.id,previous:x.revision}))}
+ await assert.rejects(call(guard,{...batch,items:[batch.items[0],{id:'missing'}]}),{status:409})
+ assert.equal((await call(guard)).tools.equipment[0].holder,'')
+ const [x]=(await call(guard,batch)).tools.equipment
+ await assert.rejects(call(guard,batch),{status:409})
+ const edit={...create,op:'inventoryEdit',id:x.id,previous:x.revision,photo:'',number:'3'}
+ await assert.rejects(call(guard,edit),{status:403})
+ const updated=(await call(supervisor,edit)).tools.equipment.find(y=>y.id===x.id)
+ assert.equal(updated.holder,'Person')
+ assert.equal(updated.photo,x.photo)
+ const photo={op:'equipmentPhoto',id:x.photo}
+ assert.equal((await call(guard,photo)).photo,create.photo)
+ await assert.rejects(call(other,photo),{status:403})
+ const broken=(await call(guard,{op:'inventoryIssue',id:x.id,previous:updated.revision,notes:'Cracked',photo:create.photo})).tools.equipment.find(y=>y.id===x.id)
+ assert.equal(broken.issue.notes,'Cracked')
+ const repair={op:'inventoryResolve',id:x.id,previous:broken.revision}
+ await assert.rejects(call(guard,repair),{status:403})
+ await call(key,repair)
+ assert.equal((await call(guard)).tools.equipment.find(y=>y.id===x.id).issue,null)
 })

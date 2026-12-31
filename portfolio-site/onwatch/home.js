@@ -213,8 +213,10 @@ function homeDashboard(tabs,change){
    row(live,entry.who,kind==='scans'?'Scanned · '+entry.message:entry.message,time,'Activity',null,entry.method)
  }
  }
- if(data.joins?.length||data.tools.notices?.length){
+ const faults=['Supervisor','Site manager'].includes(data.role)?data.tools.equipment.filter(x=>x.issue):[]
+ if(faults.length||data.joins?.length||data.tools.notices?.length){
  const team=panel('Team announcements','Team')
+ if(faults.length)button(team,'●  Equipment issues · '+faults.length,()=>change('Team'))
  if(data.joins?.length)button(team,'●  '+data.joins.length+' pending site requests',()=>change('Team'))
  for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,n.details,n.stamp,'Team')
  }
