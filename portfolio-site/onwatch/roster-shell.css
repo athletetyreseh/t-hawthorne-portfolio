@@ -66,7 +66,6 @@
  .owStyled #app .tabs{height:auto;min-height:36px;align-items:center;padding-left:12px}
  .owStyled #app .tabs .tab{font-size:12px}
  .owStyled #app .schedule .bottom-hours :is(th,td){background:#eee!important;color:#222!important}
- .owStyled #app .schedule thead th{background:#303033!important;color:#fff!important;border-color:#444!important}
  .owStyled #app .gridwrap{scrollbar-color:#b8b8be transparent}
  @media(max-width:1050px){.owStyled #app .top .wm{order:-1}.owStyled #app .top .icons{order:0}}
 }
@@ -155,16 +154,40 @@
  .owStyled #app .schedule{
    border-collapse:separate!important;border-spacing:0!important;background:#e8e8ea!important;
  }
+ /* Follow the scheduler's existing date and Master classes. */
+ .owStyled #app{
+   --week-head-top:#536f9e;
+   --week-head-bottom:#405b88;
+   --week-head-ink:#fff;
+   --week-head-edge:#7085a7;
+ }
+ .owStyled #app.week-past{
+   --week-head-top:#c1c8d0;--week-head-bottom:#a7b0bc;
+   --week-head-ink:#222831;--week-head-edge:#949eab;
+ }
+ .owStyled #app.week-next{
+   --week-head-top:#55d8d4;--week-head-bottom:#18b4af;
+   --week-head-ink:#062f31;--week-head-edge:#149d98;
+ }
+ .owStyled #app.week-future{
+   --week-head-top:#267e49;--week-head-bottom:#176237;
+   --week-head-edge:#50966a;
+ }
+ .owStyled #app.master{
+   --week-head-top:#bf292d;--week-head-bottom:#99090d;
+   --week-head-ink:#fff;--week-head-edge:#d05759;
+ }
  .owStyled #app .schedule thead tr,
  .owStyled #app .schedule thead th{
-   background:#303033!important;background-clip:border-box!important;
+   background:linear-gradient(var(--week-head-top),var(--week-head-bottom))!important;
+   background-clip:border-box!important;
    border:0!important;box-shadow:none!important;outline:0!important;
  }
  .owStyled #app .schedule thead th{
-   color:#fff!important;border-right:1px solid #4a4a4e!important;
-   border-bottom:1px solid #303033!important;
+   color:var(--week-head-ink)!important;border-right:1px solid var(--week-head-edge)!important;
+   border-bottom:1px solid var(--week-head-bottom)!important;
  }
- .owStyled #app .schedule thead th small{color:#d4d4d7!important}
+ .owStyled #app .schedule thead th small{color:inherit!important}
  .owStyled #app .schedule .site-row td{
    background:#e5e5e7!important;color:#333336!important;
    border-top:1px solid #c9c9cd!important;border-bottom:1px solid #c9c9cd!important;
