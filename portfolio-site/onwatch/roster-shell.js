@@ -89,3 +89,37 @@
  }).catch(()=>{})
  })
 })()
+
+// Measure a single wash for the entire group, including variable-height posts.
+document.addEventListener('DOMContentLoaded',()=>{
+ const table=document.getElementById('scheduleTable')
+ if(!table||!document.documentElement.classList.contains('owStyled'))return
+ let pending=false
+ function measure(){
+   pending=false
+   const groups=[]
+   for(const header of table.querySelectorAll('tr.shift-row')){
+     const anchor=header.querySelector('.selcol')
+     if(!anchor)continue
+     let last=header
+     while(last.nextElementSibling?.matches('tr[data-row]'))last=last.nextElementSibling
+     const origin=anchor.getBoundingClientRect()
+     const end=last.getBoundingClientRect()
+     groups.push([anchor,end.right-origin.left,end.bottom-origin.top])
+   }
+   for(const [anchor,width,height] of groups){
+     anchor.style.setProperty('--group-width',width+'px')
+     anchor.style.setProperty('--group-height',height+'px')
+   }
+ }
+ function queue(){if(!pending){pending=true;requestAnimationFrame(measure)}}
+ const resize=new ResizeObserver(queue)
+ function refresh(){
+   resize.disconnect()
+   resize.observe(table)
+   for(const row of table.querySelectorAll('tbody tr'))resize.observe(row)
+   queue()
+ }
+ new MutationObserver(refresh).observe(table,{childList:true,subtree:true})
+ refresh()
+})

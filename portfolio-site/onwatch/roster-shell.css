@@ -202,3 +202,15 @@
  .owStyled #app .schedule .timepiece{color:#3b3b3f!important}
  .owStyled #app .schedule :is(.open,.sick) .timepiece{color:#252527!important}
 }
+@media screen {
+ .owStyled #app #scheduleTable .shift-row>td.selcol{position:relative;overflow:visible!important}
+ .owStyled #app #scheduleTable .shift-row:has(.first){--shift-tint:236 123 40}
+ .owStyled #app #scheduleTable .shift-row:has(.second){--shift-tint:49 140 231}
+ .owStyled #app #scheduleTable .shift-row:has(.third){--shift-tint:25 163 92}
+ .owStyled #app #scheduleTable .shift-row>td.selcol::after{
+   content:"";position:absolute;top:-.5px;left:-.5px;z-index:6;pointer-events:none;
+   width:calc(var(--group-width,0px) - 1px);height:calc(var(--group-height,0px) - 1px);
+   background:linear-gradient(to bottom,rgb(var(--shift-tint) / 0),rgb(var(--shift-tint) / .18));
+ }
+ .owStyled #app #scheduleTable .shift-row td.selcol + .first{box-shadow:inset 3px 0 #c88b59!important}
+}

@@ -103,7 +103,7 @@ function equipmentView(parent,view){
    label.maxLength=80;number.maxLength=40
    const count=state.type===0?input(d,'Keys in this set'):null
    if(count)Object.assign(count,{type:'number',min:1,max:999})
-   const color=input(d,'Card accent');color.type='color';color.value=item?.color||'#9c94dd'
+   const color=input(d,'Card accent');color.type='color';color.value=item?.color||'#bcbec2'
    if(item){
      label.value=item.label;number.value=item.number||''
      if(count)count.value=item.count||''
