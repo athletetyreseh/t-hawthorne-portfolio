@@ -1,4 +1,4 @@
-import {plans,price} from '../front/plans.js'
+import {plans,price,extraRate} from '../front/plans.js'
 
 const $=s=>document.querySelector(s)
 const status=$('#status'),company=$('#company'),plan=$('#plan'),cycle=$('#cycle')
@@ -6,7 +6,8 @@ const params=new URLSearchParams(location.search)
 const chosen=params.has('plan')?params:new URLSearchParams(sessionStorage.getItem('owPlan')||'')
 sessionStorage.removeItem('owPlan')
 const money=(amount,period)=>'$'+amount.toLocaleString('en-US')+' USD / '+(period==='annual'?'year':'month')
-const describe=r=>plans.find(p=>p.id===r.plan).name+' · '+money(r.amount,r.cycle)
+const staff=$('#staff')
+const describe=r=>(r.staff?r.staff+' staff · ':'')+plans.find(p=>p.id===r.plan).name+' · '+money(r.amount,r.cycle)
 let current,account
 async function api(op,fields={}){
   const response=await fetch('/onwatch/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...fields})})
@@ -27,21 +28,26 @@ async function run(action){
 }
 function summary(){
   const item=plans.find(p=>p.id===plan.value)
-  $('#capacity').textContent=item.capacity
-  $('#total').textContent=money(price(item,cycle.value),cycle.value)
+  const count=staff.valueAsNumber
+  const extra=Math.max(0,count-item.included)
+  $('#submit').disabled=!staff.validity.valid
+  $('#capacity').textContent=item.capacity+' included'+(extra?' + '+extra+' extra at $'+extraRate+'/month each':'')
+  if(!staff.validity.valid){$('#total').textContent='Enter a whole number from 1 to 100,000';return}
+  $('#total').textContent=money(price(item,cycle.value,count),cycle.value)
   $('#features').replaceChildren(...item.features.map(f=>{const li=document.createElement('li');li.textContent=f;return li}))
-  return price(item,cycle.value)
+  return price(item,cycle.value,count)
 }
 for(const p of plans)plan.add(new Option(p.name,p.id))
-function setChoice(id,period){
+function setChoice(id,period,count){
   plan.value=plans.some(p=>p.id===id)?id:'site'
   cycle.value=period==='annual'?'annual':'monthly'
+  staff.value=Number(count)||plans.find(p=>p.id===plan.value).included
   summary()
 }
-setChoice(chosen.get('plan'),chosen.get('cycle'))
-plan.onchange=cycle.onchange=summary
+setChoice(chosen.get('plan'),chosen.get('cycle'),chosen.get('staff'))
+staff.oninput=plan.onchange=cycle.onchange=summary
 for(const link of document.querySelectorAll('#auth a'))link.onclick=()=>{
-  sessionStorage.setItem('owPlan',new URLSearchParams({plan:plan.value,cycle:cycle.value}))
+  sessionStorage.setItem('owPlan',new URLSearchParams({staff:staff.valueAsNumber,plan:plan.value,cycle:cycle.value}))
   sessionStorage.setItem('owBillingReturn',String(Date.now()+900000))
 }
 async function load(keep=false){
@@ -52,7 +58,7 @@ async function load(keep=false){
   current=request||null
   const active=current&&current.status!=='withdrawn'
   $('#submit').textContent=active?'Update request':'Request plan'
-  if(!keep)setChoice(active?current.plan:'site',active?current.cycle:'monthly')
+  if(!keep)setChoice(active?current.plan:'site',active?current.cycle:'monthly',active?current.staff:null)
   if(active){
     $('#current').hidden=false
     $('#current strong').textContent=current.status==='pending'?'Pending review':'Reviewed'
@@ -99,9 +105,9 @@ $('#setup').onsubmit=e=>{
   })
 }
 async function submit(withdraw){
-  if(current===undefined)return
+  if(current===undefined||(!withdraw&&!staff.reportValidity()))return
   await api(withdraw?'withdrawPlan':'requestPlan',{company:company.value,revision:current?.revision||'',
-    plan:plan.value,cycle:cycle.value,email:$('#email').value.trim(),amount:summary()})
+    staff:staff.valueAsNumber,plan:plan.value,cycle:cycle.value,email:$('#email').value.trim(),amount:summary()})
   await load(true)
   status.textContent=withdraw?'Request withdrawn.':'Request saved for review. No payment has been taken.'
   await queue()

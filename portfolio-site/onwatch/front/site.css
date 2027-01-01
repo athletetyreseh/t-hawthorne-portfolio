@@ -141,3 +141,40 @@ footer .brand{margin-right:auto;color:white}
 }
 @media(max-width:370px){#ranges button{padding:6px 7px}.dashboard{padding-inline:11px}.split{gap:6px}#events svg{width:21px;padding:3px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}#bars i{animation:grow .4s ease-out;transform-origin:bottom}@keyframes grow{from{transform:scaleY(.1)}}}
+.deck .stage,.sample h3,.sample p,.analysis{touch-action:pan-y pinch-zoom}.deck{margin-top:48px;min-height:568px}
+.controls{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:21px}
+.controls button{padding:8px 16px;border-radius:32px;font-size:14px;color:#aaa}
+.controls button:hover,.controls [aria-pressed=true]{background:#222;color:#fff}
+.deck .stage{margin:0}
+.sample{max-width:960px;margin:auto;padding:34px 5%;min-height:475px}
+.sample h3{font-size:29px;font-weight:500;letter-spacing:-.04em;margin:9px 0}
+.sample p,.sample small,.est p{color:#aaaab1}
+.schedule{display:grid;grid-template-columns:repeat(8,1fr);margin:25px 0;gap:4px;align-items:center;font-size:13px}
+.schedule strong{font-weight:500;padding:7px}
+.schedule select,.est input{border:1px solid #ffffff14;border-radius:7px;background:#222226;padding:12px 5px;min-width:0}
+.schedule select:nth-child(n+18){background:#1c2636}
+.schedule select:nth-child(n+26){background:#192b27}
+#shift,.extras{color:#a6c8ff;font-size:14px}
+.analysis{display:flex;gap:9%;align-items:center;margin:16px 0}
+.pie{width:170px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;background:radial-gradient(circle,#151516 45%,transparent 46%),conic-gradient(#6496ff 40%,#5bd2ae 40% 70%,#efbb76 70% 90%,#b497ff 90%)}
+.analysis table{flex:1;text-align:right;font-size:14px;border-collapse:collapse}
+.analysis :is(td,th){padding:8px 0;border-bottom:1px solid #ffffff14}
+.analysis tr>:first-child{text-align:left}
+.analysis button:before{content:'●';margin-right:8px;color:#6496ff}
+.analysis tr:nth-child(2) button:before{color:#5bd2ae}
+.analysis tr:nth-child(3) button:before{color:#efbb76}
+.analysis tr:nth-child(4) button:before{color:#b497ff}
+.analysis button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+#cases{display:block;height:74px;overflow:auto;white-space:pre-line;font-size:13px;color:#c6c6ce;line-height:24px}
+.est{display:flex;gap:30px;align-items:center;margin:32px 0;border-block:1px solid var(--line);padding:20px 0}
+.est label{white-space:nowrap}.est input{width:102px;padding:10px;margin-left:12px}.est strong{color:white;font-weight:500}
+@media(max-width:730px){
+ .deck{min-height:549px;margin-top:36px}
+ .controls{gap:0;justify-content:space-between}.controls button{padding:7px 8px;font-size:12px}
+ .sample{padding:20px 14px;font-size:13px}.sample h3{font-size:22px}
+ .schedule{grid-template-columns:repeat(8,minmax(82px,1fr));overflow:auto;touch-action:auto;margin:16px 0}
+ .schedule strong{position:sticky;left:0;background:#161617}
+ .analysis{gap:8px;display:grid}.pie{width:83px;font-size:10px;margin:auto}
+ .analysis table{font-size:12px;width:100%}.analysis :is(td,th){padding:5px 0}
+ .est{display:grid;gap:12px}.est p{font-size:14px}
+}

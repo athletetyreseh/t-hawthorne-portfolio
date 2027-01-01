@@ -29,11 +29,14 @@ show('home')
 
 function cycle(value){
   select('#cycles','cycle',value)
-  $('#plans').innerHTML=plans.map(plan=>'<article><h3>'+plan.name+'</h3><p>'+plan.capacity+'</p><strong>$'+price(plan,value).toLocaleString('en-US')+'</strong> / '+(value==='annual'?'year':'month')+
-    '<a class="pill" href="/onwatch/billing/?plan='+plan.id+'&cycle='+value+'">Request '+plan.name+' <span class="chev"></span></a><ul>'+
+  const staff=$('#team').valueAsNumber
+  if(!$('#team').validity.valid){$('#plans').textContent='Enter a whole number from 1 to 100,000';return}
+  $('#plans').innerHTML=plans.map(plan=>'<article><h3>'+plan.name+'</h3><p>'+plan.capacity+' included</p><p class="extras">'+(staff>plan.included?(staff-plan.included)+' extra staff · +$'+(price(plan,value,staff)-price(plan,value)):'No additional staff fees')+'</p><strong>$'+price(plan,value,staff).toLocaleString('en-US')+'</strong> / '+(value==='annual'?'year':'month')+
+    '<a class="pill" href="/onwatch/billing/?plan='+plan.id+'&staff='+staff+'&cycle='+value+'">Request '+plan.name+' <span class="chev"></span></a><ul>'+
     plan.features.map(f=>'<li>'+f+'</li>').join('')+'</ul></article>').join('')
 }
 for(const b of all('#cycles button'))b.onclick=()=>cycle(b.dataset.cycle)
+$('#team').oninput=()=>cycle($('#cycles [aria-pressed=true]').dataset.cycle)
 cycle('monthly')
 
 // Demonstration only. Never load workspace or employee data on a public page.
@@ -99,3 +102,94 @@ fetch('/onwatch/device',{method:'POST'}).then(r=>r.ok?r.json():null).then(sessio
     link.firstChild.textContent='Open workspace '
   }
 }).catch(()=>{})
+
+const deck=$('.deck'),slides=[...all('.stage,.sample')],controls=[...all('.controls button')]
+const pause=$('#pause')
+let currentSlide=0, timer, paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+let held=false,hover=false,start
+function scheduleRotation(){
+  clearTimeout(timer)
+  if(paused||document.hidden||held||hover||deck.querySelector(':focus-visible'))return
+  timer=setTimeout(()=>move(currentSlide+1),8500)
+}
+function move(next){
+  const previous=currentSlide
+  currentSlide=(next+slides.length)%slides.length
+  slides.forEach((slide,i)=>{
+    slide.hidden=i!==currentSlide
+    controls[i].setAttribute('aria-pressed',String(!slide.hidden))
+  })
+  if(previous!==currentSlide&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    slides[currentSlide].animate([{opacity:0,transform:'translateX('+(next>previous?32:-32)+'px)'},{opacity:1,transform:'none'}],{duration:380})
+  scheduleRotation()
+}
+function updatePause(){
+  pause.textContent=paused?'▷':'Ⅱ'
+  pause.setAttribute('aria-label',paused?'Resume rotation':'Pause rotation')
+  scheduleRotation()
+}
+pause.onclick=()=>{paused=!paused;updatePause()}
+slides.forEach((_,i)=>controls[i].onclick=()=>move(i))
+deck.onpointerenter=e=>{hover=e.pointerType==='mouse';scheduleRotation()}
+deck.onpointerleave=()=>{hover=false;scheduleRotation()}
+deck.onpointerdown=e=>{
+  held=true
+  if(e.isPrimary&&!e.target.closest('select,button,a,.schedule')){
+    start=[e.clientX,e.clientY]
+    deck.setPointerCapture(e.pointerId)
+  }
+  scheduleRotation()
+}
+window.addEventListener('pointerup',e=>{
+  if(!held)return
+  held=false
+  if(start){
+    const dx=e.clientX-start[0],dy=e.clientY-start[1]
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(currentSlide-Math.sign(dx))
+    start=null
+  }
+  scheduleRotation()
+})
+window.addEventListener('pointercancel',()=>{held=false;start=null;scheduleRotation()})
+deck.onfocusin=deck.oninput=deck.onclick=scheduleRotation
+deck.addEventListener('scroll',scheduleRotation,true)
+deck.onfocusout=()=>setTimeout(scheduleRotation)
+document.addEventListener('visibilitychange',scheduleRotation)
+move(0)
+updatePause()
+
+const officers=['Avery','Sam','Jordan','Riley','Open']
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+const roster=$('.schedule')
+roster.innerHTML='<strong>Post</strong>'+days.map(d=>'<strong>'+d+'</strong>').join('')
+for(const [i,post] of ['Lobby','Dock','Patrol'].entries()){
+  const label=document.createElement('strong')
+  label.textContent=post
+  roster.append(label)
+  days.forEach((d,j)=>{
+    const cell=document.createElement('select')
+    cell.setAttribute('aria-label',d+' '+post)
+    for(const officer of officers)cell.add(new Option(officer))
+    cell.selectedIndex=(i+j)%5
+    cell.onchange=()=>{
+      const conflict=[...roster.querySelectorAll('select')].find((other,k)=>other!==cell&&k%7===j&&other.value===cell.value&&cell.value!=='Open')
+      if(conflict)conflict.value='Open'
+      coverage()
+    }
+    roster.append(cell)
+  })
+}
+function coverage(){
+  const open=[...roster.querySelectorAll('select')].filter(c=>c.value==='Open').length
+  $('#shift').textContent='06:00 – 14:00   ·   '+(21-open)+' of 21 posts covered   ·   '+open+' open'
+}
+coverage()
+const categories=['Access control','Alarm','Parking','Other']
+const counts=[16,12,8,4]
+all('.analysis tbody')[0].innerHTML=categories.map((name,i)=>'<tr><td><button>'+name+'</button></td><td>'+counts[i]+'</td><td>'+counts[i]*2.5+'%</td></tr>').join('')
+const rows=all('.analysis button')
+rows.forEach((b,i)=>b.onclick=()=>{
+  rows.forEach(other=>other.setAttribute('aria-pressed',String(other===b)))
+  $('#cases').textContent=Array.from({length:counts[i]},(_,j)=>'#'+(3180-i*20-j)+' · '+categories[i]+' · '+days[j%7]+' · '+sites[0].points[j%5]).join('\n')
+})
+rows[0].click()

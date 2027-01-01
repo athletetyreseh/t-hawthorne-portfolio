@@ -7,7 +7,14 @@ export async function billing({db,sql,list,companyAccess,check,owner,q,now}){
   else check(typeof q.company==='string'&&(await companyAccess(q.company))?.role==='Admin')
   await db.batch([sql(`CREATE TABLE IF NOT EXISTS ow_plan_requests(
     company TEXT PRIMARY KEY, plan TEXT, cycle TEXT, amount INTEGER, email TEXT,
-    status TEXT, submitted INTEGER, revision TEXT)`)])
+    status TEXT, submitted INTEGER, revision TEXT, staff INTEGER)`)])
+  // Older installations may have requests from before the staff calculator.
+  const verifyColumn=()=>sql('SELECT staff FROM ow_plan_requests LIMIT 0').first()
+  try{await verifyColumn()}
+  catch{
+    try{await db.batch([sql('ALTER TABLE ow_plan_requests ADD COLUMN staff INTEGER')])}
+    catch{await verifyColumn()} // Another request may have migrated it first.
+  }
   if(q.op==='billingQueue'){
     return reply({requests:await list(sql(`SELECT r.*,c.name FROM ow_plan_requests r
       JOIN ow_companies c ON c.id=r.company WHERE r.status!='withdrawn'
@@ -21,12 +28,14 @@ export async function billing({db,sql,list,companyAccess,check,owner,q,now}){
     const plan=plans.find(p=>p.id===q.plan)
     check(plan&&['monthly','annual'].includes(q.cycle),400,'Choose a plan and billing cycle.')
     check(typeof q.email==='string'&&q.email.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(q.email),400,'Enter a billing email address.')
-    const amount=price(plan,q.cycle)
+    const staff=q.staff??plan.included
+    check(Number.isInteger(staff)&&staff>=1&&staff<=100000,400,'Enter a valid staff count.')
+    const amount=price(plan,q.cycle,staff)
     check(q.amount===amount,409,'The price changed. Refresh to review the current price.')
-    const fields=[plan.id,q.cycle,amount,q.email,now,revision,q.company]
+    const fields=[plan.id,q.cycle,amount,q.email,staff,now,revision,q.company]
     statement=q.revision
-      ?sql("UPDATE ow_plan_requests SET plan=?,cycle=?,amount=?,email=?,status='pending',submitted=?,revision=? WHERE company=? AND revision=?",...fields,q.revision)
-      :sql("INSERT OR IGNORE INTO ow_plan_requests(plan,cycle,amount,email,submitted,revision,company,status) VALUES(?,?,?,?,?,?,?,'pending')",...fields)
+      ?sql("UPDATE ow_plan_requests SET plan=?,cycle=?,amount=?,email=?,staff=?,status='pending',submitted=?,revision=? WHERE company=? AND revision=?",...fields,q.revision)
+      :sql("INSERT OR IGNORE INTO ow_plan_requests(plan,cycle,amount,email,staff,submitted,revision,company,status) VALUES(?,?,?,?,?,?,?,?,'pending')",...fields)
   }else if(q.op==='reviewBilling'){
     statement=sql("UPDATE ow_plan_requests SET status='reviewed',revision=? WHERE company=? AND revision=? AND status='pending'",revision,q.company,q.revision)
   }else{

@@ -24,6 +24,8 @@
 <section class="wrap intro">
 <h1>Meet OnWatch<br><span>Security operations in one place.</span></h1>
 <div class="ctas"><a class="pill" href="/onwatch/sites/?signup=1">Get started <span class="chev"></span></a><a class="tour" href="#product" data-view="home"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8.8" stroke="currentColor"/><path d="M8 6.5v7l5.5-3.5Z" fill="currentColor"/></svg> Take a tour</a></div>
+<div class="deck" aria-label="Interactive product previews" role="region">
+<div class="controls"><button>Patrols</button><button>Live scheduling</button><button>Analytics</button><button id="pause" aria-label="Pause rotation">Ⅱ</button></div>
 <div class="stage" aria-label="Interactive patrol preview with sample data">
 <aside class="apps glass"><strong><i></i> OnWatch</strong>
 <a href="#product" data-view="home"><b class="art home"></b>Shift</a>
@@ -41,6 +43,18 @@
 </div>
 <aside class="feed glass"><strong><em></em> Live activity</strong><div id="events"></div></aside>
 </div>
+<div class="sample glass" hidden>
+<small>Union Square · Interactive sample</small>
+<h3>Live scheduling</h3>
+<p>Assign officers to posts and share the week’s coverage with the team. Try changing a shift below. Full scheduling is available to enabled accounts.</p>
+<div class="schedule"></div><output id="shift"></output>
+</div>
+<div class="sample glass" hidden>
+<small>Union Square · Sample week</small>
+<h3>Incident analytics</h3><p>Compare incident counts and percentages. Select a category to see the reports behind it.</p>
+<div class="analysis"><div class="pie">40<br>reports</div><table><thead><tr><th>Category</th><th>Reports</th><th>Share</th></tr></thead><tbody></tbody></table></div>
+<output id="cases"></output>
+</div></div>
 </section>
 <section class="wrap block features" id="product">
 <div><p class="kicker">Product tour</p><h2>From the first scan<br><span>to the next shift.</span></h2>
@@ -55,7 +69,8 @@
 <section id="pricing" class="wrap block">
 <div class="split plansHeading"><div><p class="kicker">Preview pricing</p><h2>Choose your coverage.</h2></div>
 <div class="switch" id="cycles" role="group" aria-label="Billing cycle"><button data-cycle="monthly">Monthly</button><button data-cycle="annual">Yearly <span>Save 2 months</span></button></div></div>
-<div id="plans"></div>
+<div class="est"><label>Total staff <input id="team" type="number" min="1" max="100000" value="15" required></label><p>Keep your plan and add guards for <strong>$3 per person per month</strong> beyond the included staff. One site with 20 guards costs $64/month on Site. Count each person once, even across sites.</p></div>
+<div id="plans" aria-live="polite"></div>
 <p class="fine">Proposed prices in USD per company. Staff working across sites count once. All plans start with a request for review. <a href="/onwatch/billing/">Manage billing →</a></p>
 </section>
 <section class="wrap block faq" id="faq">
