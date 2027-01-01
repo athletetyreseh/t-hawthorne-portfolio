@@ -121,7 +121,12 @@ export async function onRequest(ctx){
  if(!src.ok)return src
  const headers=new Headers(src.headers)
  headers.set('Cache-Control','private, no-store')
- headers.set('X-Frame-Options','DENY')
+ const embedded=!asset&&url.searchParams.get('workspace')==='1'
+ headers.set('X-Frame-Options',embedded?'SAMEORIGIN':'DENY')
+ if(embedded){
+   const csp=headers.get('Content-Security-Policy')||''
+   headers.set('Content-Security-Policy',csp.replace(/frame-ancestors[^;]*;?/gi,'')+"; frame-ancestors 'self'")
+ }
  if(request.method==='HEAD'||asset.endsWith('.png')||asset.endsWith('.css'))return new Response(src.body,{headers})
  for(const k of ['Content-Length','Content-Encoding','ETag'])headers.delete(k)
  let body=(await src.text()).replaceAll('/tools/th-operations-scheduler/api/','/onwatch/scheduler/api/')
@@ -135,5 +140,9 @@ export async function onRequest(ctx){
      .replace('</head>','<link rel="stylesheet" href="/onwatch/roster-shell.css"><script src="/onwatch/roster-shell.js"></script></head>')
      .replace('</head>','<style>#aiControl,#aiControlPanel,#downloadJson,#copyBlock23Png,#copyCityscapePng{display:none!important}</style></head>')
  }
+ if(embedded)body=body.replace('</head>',`<style>
+ html:root,html:root body{--ow-head:0px!important;--ow-foot:0px!important;--ow-gap:0px!important}
+ #owTop,#owBottom{display:none!important}
+ </style></head>`)
  return new Response(body,{headers})
 }

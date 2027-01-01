@@ -13,6 +13,8 @@ function scheduleOverview(){
  const layout=el(main,'div');layout.className='scheduleChoices'
  function choice(title,href,path,label){
    const a=el(layout,'a');a.href=href
+   a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();openSchedulePane(href)}
+   a.onpointerdown=a.onpointerenter=a.onfocus=()=>prepareSchedule(href)
    const head=el(a,'div')
    head.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
    el(head,'strong',title)
@@ -87,4 +89,47 @@ function scheduleOverview(){
  }
  const timer=setInterval(refresh,15000)
  refresh()
+}
+
+function closeSchedulePane(){
+ document.body.classList.remove('schedule-open')
+ document.querySelectorAll('.schedule-pane').forEach(p=>p.remove())
+}
+function prepareSchedule(path){
+ const officer=path==='/onwatch/scheduler/officers/'
+ if(!data.operationsView||!officer&&(path!=='/onwatch/scheduler/'||data.operationsView!=='manager'))return
+ const id=officer?'viewRoster':'editRoster'
+ if(document.getElementById(id))return document.getElementById(id)
+ const pane=el(document.body,'div');pane.id=id;pane.className='schedule-pane';pane.hidden=true
+ const frame=el(pane,'iframe')
+ frame.title=officer?'Officer schedule':'Operations scheduler'
+ frame.src=path+'?workspace=1'
+ frame.onload=()=>{
+   if(frame.contentWindow.location.pathname!==path){
+     pane.replaceChildren();el(pane,'p','Schedule unavailable. Check your site access and try again.')
+   }
+ }
+ return pane
+}
+function openSchedulePane(path){
+ const pane=prepareSchedule(path)
+ if(!pane)return
+ const title=main.querySelector('.appTitle')
+ const officer=path.endsWith('officers/')
+ if(!title)return
+ document.querySelectorAll('.schedule-pane').forEach(p=>p.hidden=p!==pane)
+ title.querySelector('h2').textContent=officer?'Officer schedule':'Operations scheduler'
+ title.querySelector('button').onclick=()=>draw()
+ title.querySelector('.swap-roster')?.remove()
+ if(data.operationsView==='manager')button(title,officer?'Manage':'Officer schedule',()=>openSchedulePane(officer?'/onwatch/scheduler/':'/onwatch/scheduler/officers/')).className='swap-roster'
+ document.body.classList.add('schedule-open')
+ window.scrollTo(0,0)
+ const fit=()=>{
+   if(pane.hidden||!pane.isConnected)return
+   pane.style.top=(title.getBoundingClientRect().bottom+8)+'px'
+   pane.style.bottom=Math.max(0,innerHeight-nav.getBoundingClientRect().top)+'px'
+ }
+ fit()
+ const watch=new ResizeObserver(()=>{if(!pane.isConnected||pane.hidden)watch.disconnect();else fit()})
+ watch.observe(title);watch.observe(nav);watch.observe(document.documentElement)
 }

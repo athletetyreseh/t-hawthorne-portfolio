@@ -66,3 +66,15 @@ test('Schedule overview shows site shifts, filters hidden posts and restricts ed
    assert.ok(!nodes.some(n=>/Hidden|Other site/.test(n.text)))
  }
 })
+
+test('Only same-origin embedded roster views replace their navigation with OnWatch controls',async()=>{
+ for(const path of ['','officers/']){
+  const standalone=await onRequest(await ctx(path))
+  assert.equal(standalone.headers.get('X-Frame-Options'),'DENY')
+  const embedded=await onRequest(await ctx(path+'?workspace=1'))
+  assert.equal(embedded.headers.get('X-Frame-Options'),'SAMEORIGIN')
+  assert.match(embedded.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/)
+  assert.match(await embedded.text(),/#owTop,#owBottom\{display:none!important/)
+ }
+ assert.equal((await onRequest(await ctx('?workspace=1',false))).status,302)
+})

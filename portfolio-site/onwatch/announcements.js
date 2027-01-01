@@ -50,7 +50,9 @@ function newsMedia(parent,files,remove){
 function announcements(parent){
  const root=el(parent,'div');root.className='news'
  const row=el(root,'div');row.className='news-tools'
- if(data.noticePeople)button(row,'✉  Post message',()=>composeNews(root)).className='publish'
+ if(data.noticePeople){
+  const post=button(row,'Post message',()=>composeNews(root));post.className='publish';newsIcon(post,'post')
+ }
  const options=[['All categories',...noticeCategories],['All active','Acknowledged','Unacknowledged','Acknowledged and archived','Archived','All including archived'],['Any time','Current','Current and future','Future','Expired','Draft','Completed']]
  options.forEach((list,i)=>{
   const sel=input(row,['Category','Acknowledgment','Timing'][i],list,newsFilters[i])
@@ -71,12 +73,12 @@ function announcements(parent){
   })
   head.className='news-head';head.setAttribute('aria-expanded',expanded)
   el(head,'strong',newsTitle(n)).className='news-type'
-  el(head,'small',[n.archived?'Archived':null,!actual?n.status:future?'Scheduled':expired?'Expired':!n.read?'Unread':null,'♥ '+n.likesTotal,expanded?'−':'+'].filter(Boolean).join('   ·   '))
+  el(head,'small',[n.archived?'Archived':null,!actual?n.status:future?'Scheduled':expired?'Expired':!n.read?'Unread':null,n.likesTotal?'♥ '+n.likesTotal:null,expanded?'−':'+'].filter(Boolean).join('   ·   '))
   const line=el(head,'div');line.className='news-line'
   const avatar=el(line,'span',initials(n.name));avatar.className='site-avatar'
   if(data.activityPhotos?.[n.name]){avatar.replaceChildren();el(avatar,'img').src=data.activityPhotos[n.name]}
   el(line,'b',n.name)
-  const copy=el(line,'div');copy.className='news-copy';newsText(copy,n.details||'')
+  const copy=el(line,'div');copy.className='news-copy';n.rich?renderRich(copy,n.rich):newsText(copy,n.details||'')
   const image=n.files?.find(f=>f.src.startsWith('data:image/'))
   if(image&&!expanded)el(line,'img').src=image.src
   if(!expanded)continue
@@ -92,7 +94,7 @@ function announcements(parent){
   const who=button(actions,'Read · '+(n.readers||[]).length,()=>{list.hidden=!list.hidden})
   who.title=readers
   const list=el(card,'p',readers);list.hidden=true
-  button(actions,(n.ack?'♥ Acknowledged':'♡ Acknowledge')+' · '+n.likesTotal,()=>act('advance',{kind:'notices'})).disabled=n.ack
+  button(actions,(n.ack?'♥ Acknowledged':'Acknowledge')+(n.likesTotal?' · '+n.likesTotal:''),()=>act('advance',{kind:'notices'})).disabled=n.ack
   if(n.canEdit){
    button(actions,n.archived?'Restore':'Archive',()=>act('noticeArchive'))
    button(actions,'Edit',()=>composeNews(root,n))
@@ -130,17 +132,27 @@ function composeNews(root,n={}){
  const form=el(root,'form');form.className='news-card'
  el(form,'h3',n.id?'Edit message':'Post message')
  const category=input(form,'Message category',noticeCategories,n.category)
- const tools=el(form,'div');tools.className='news-actions'
- const body=el(form,'textarea');body.required=true;body.maxLength=20000;body.placeholder='Write your message…';body.value=n.details||''
- const preview=el(form,'div')
- for(const [label,mark] of [['Bold','**'],['Italic','_'],['Strike','~~'],['List','• ']]){
-  button(tools,label,()=>{
-   const a=body.selectionStart,b=body.selectionEnd,t=body.value.slice(a,b)||'text'
-   body.setRangeText(mark+(label==='List'?t.replaceAll('\n','\n• '):t+mark),a,b)
-   body.focus();body.setSelectionRange(a+mark.length,a+mark.length+t.length)
-  })
+ const editor=el(form,'div');editor.className='message-editor'
+ const tools=el(editor,'div');tools.className='format-bar';tools.setAttribute('role','toolbar')
+ const body=el(editor,'div');body.contentEditable='true';body.setAttribute('role','textbox');body.setAttribute('aria-label','Message');body.setAttribute('aria-multiline','true')
+ if(n.rich)renderRich(body,n.rich)
+ else if(n.details)newsText(body,n.details)
+ body.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
+ body.ondrop=e=>e.preventDefault()
+ for(const [label,cmd,glyph,arg] of [
+  ['Bold','bold','B'],['Italic','italic','I'],['Underline','underline','U'],['Strike through','strikeThrough','S'],
+  ['Heading','formatBlock','H','h3'],['Paragraph','formatBlock','¶','p'],['Quote','formatBlock','❞','blockquote'],
+  ['Bullet list','insertUnorderedList','• ☰'],['Numbered list','insertOrderedList','1. ☰'],
+  ['Undo','undo','↶'],['Redo','redo','↷'],['Clear formatting','removeFormat','Tx']
+ ]){
+  const control=button(tools,glyph,()=>{body.focus();document.execCommand(cmd,false,arg);update()})
+  control.onmousedown=e=>e.preventDefault()
+  control.title=label;control.setAttribute('aria-label',label);control.dataset.command=cmd
  }
- button(tools,'Preview',()=>{preview.replaceChildren();newsText(preview,body.value)})
+ function update(){
+  for(const c of tools.children)c.setAttribute('aria-pressed',document.queryCommandState(c.dataset.command))
+ }
+ body.onkeyup=body.onmouseup=body.oninput=update
  const access=input(form,'Available to',['Everyone','Selected people'],n.audience?.length?'Selected people':'Everyone')
  const people=el(form,'div')
  const members=(data.noticePeople||[]).map(p=>{
@@ -162,6 +174,8 @@ function composeNews(root,n={}){
  render()
  for(const [title,accept] of [['Pictures','image/*'],['Attachments','application/pdf,text/plain']]){
   const file=input(form,title);file.type='file';file.accept=accept;file.multiple=true
+  file.parentNode.className='attach-control'
+  newsIcon(file.parentNode,title==='Pictures'?'picture':'file')
   file.onchange=async()=>{
    save.disabled=true;error.textContent=''
    try{
@@ -174,7 +188,8 @@ function composeNews(root,n={}){
    finally{save.disabled=false;file.value=''}
   }
  }
- const save=el(form,'button','Save message');save.className='publish'
+ const save=el(form,'button','Save message');save.className='publish';newsIcon(save,'save')
+ for(const [field,icon] of [[category,'category'],[access,'people'],[start,'calendar'],[end,'calendar'],[status,'status']])newsIcon(field.parentNode,icon)
  button(form,'Cancel',()=>{editing=false;draw()})
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -182,11 +197,45 @@ function composeNews(root,n={}){
   if(!people.hidden&&!audience.length){error.textContent='Select at least one person.';return}
   const publish=Date.parse(start.value),expires=Date.parse(end.value)||0
   if(expires&&expires<=publish){error.textContent='Expiration must follow publication.';return}
+  const details=body.innerText.trim(),rich=messageTree(body)
+  if(!details||details.length>20000||JSON.stringify(rich).length>45000){error.textContent='Enter a message up to 20,000 characters with less formatting.';return}
   const id=n.id||crypto.randomUUID()
   openNotice(id)
   if(n.archived)newsFilters[1]='All including archived'
-  await api({op:'noticeSave',previous:n.revision,item:{id,details:body.value,category:category.value,status:status.value,publish,expires,audience,files}})
+  await api({op:'noticeSave',previous:n.revision,item:{id,details,rich,category:category.value,status:status.value,publish,expires,audience,files}})
   if(form.isConnected)error.textContent=$('#error').textContent||'Please retry.'
  }
  form.scrollIntoView({block:'start'})
+}
+// Store a small text tree. Never insert saved HTML or copy editor attributes.
+const richTags=new Set('b i u s strong em strike br ol ul li blockquote div h3 p'.split(' '))
+function messageTree(node,depth=0){
+ return Array.from(node.childNodes,c=>{
+  if(c.nodeType===3||depth>=16)return c.textContent
+  const tag=c.localName
+  return richTags.has(tag)?[tag,messageTree(c,depth+1)]:c.textContent
+ })
+}
+function renderRich(parent,tree,depth=0){
+ if(!Array.isArray(tree)||depth>16)return
+ for(const node of tree){
+  if(typeof node==='string')parent.append(node)
+  else if(Array.isArray(node)&&richTags.has(node[0]))renderRich(el(parent,node[0]),node[1],depth+1)
+ }
+}
+function newsIcon(parent,key){
+ const paths={
+  post:'M2 5H22V19H2ZM2 6L12 13L22 6',
+  category:'M3 3H12L22 13L13 22L3 12ZM8 8H8.1',
+  people:'M15 21V18A6 6 0 0 0 3 18V21M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7M17 4Q23 7 17 11M18 14Q22 15 22 21',
+  calendar:'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 15H11',
+  status:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12L11 16L17 9',
+  picture:'M3 4H21V20H3ZM3 17L9 11L14 16L17 13L21 17M15 8H16',
+  file:'M9 13L15 7Q19 5 18 9L10 17Q4 21 5 14L15 4Q22 -1 22 8L11 20Q2 26 2 15',
+  save:'M4 12L10 18L21 6'
+ }
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
+ const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[key])
+ svg.append(path);parent.prepend(svg)
 }

@@ -9,7 +9,8 @@ function availableTools(){
  return siteTools.filter(([,path,grant])=>{if(path==='/onwatch/scheduler/')return data.operationsView==='manager';if(path==='/onwatch/scheduler/officers/')return !!data.operationsView;return !grant||data.rights.includes(grant)})
 }
 function openTool(name,path,change){
- if(name==='New hire training')change('Training')
+ if(path.startsWith('/onwatch/scheduler/')){change('Schedule');if(tab==='Schedule')openSchedulePane(path)}
+ else if(name==='New hire training')change('Training')
  else window.open(path,'_blank','noopener')
 }
 function drawDock(tabs,change){

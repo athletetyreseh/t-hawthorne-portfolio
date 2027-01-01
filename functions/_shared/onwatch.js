@@ -559,7 +559,9 @@ export async function workspace(db,token,q,control={}){
     check(Number.isSafeInteger(publish)&&publish>=0&&publish<8640000000000000&&Number.isSafeInteger(expires)&&(!expires||expires>publish&&expires<8640000000000000))
     check(Array.isArray(audience)&&audience.every(a=>staff.some(s=>s.enabled&&s.id===a)))
     check(Array.isArray(files)&&files.length<=8&&encode(files).length<=345000&&files.every(f=>valid(f?.name)&&typeof f.src==='string'&&/^data:(image\/(jpeg|png|webp)|application\/pdf|text\/plain);base64,[a-zA-Z0-9+/]+=*$/.test(f.src)))
-    put('notices',x.id,{id:x.id,owner:prev?.owner||displayName,category,details,audience,publish,expires,status,files,
+    const rich=x.rich
+    if(rich!==undefined)check(Array.isArray(rich)&&encode(rich).length<=45000)
+    put('notices',x.id,{id:x.id,rich,owner:prev?.owner||displayName,category,details,audience,publish,expires,status,files,
       revision:crypto.randomUUID(),archived:!!prev?.archived,comments:prev?.comments||[],reads:[old?.owner||uid],acks:[],likes:[]})
   }else if(['noticeRead','noticeComment','noticeDelete','noticeArchive'].includes(op)){
     const row=get('notices',id)

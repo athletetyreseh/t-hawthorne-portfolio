@@ -1,5 +1,7 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="/onwatch/logo.png?v=1"><link rel="apple-touch-icon" href="/onwatch/logo.png?v=1"><title>OnWatch · Workspace</title>
+<!doctype html><html lang=en class=restoring><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="/onwatch/logo.png?v=1"><link rel="apple-touch-icon" href="/onwatch/logo.png?v=1"><title>OnWatch · Workspace</title>
 <style>
+html.restoring body{visibility:hidden}
+html.restoring{background:#050505}
 *{box-sizing:border-box}body{margin:auto;padding:24px;max-width:1120px;background:#050505;color:#fafafa;font:15px/1.55 system-ui;color-scheme:dark}
 header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #252525;margin-bottom:22px}
 h1{font-size:25px;letter-spacing:-.04em}h2{font-size:19px;margin-top:28px}nav{gap:6px}
@@ -59,22 +61,22 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=17">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=18">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=10"></script>
 <script src="/onwatch/report-editor.js?v=7"></script>
-<script src="/onwatch/navigation.js?v=7"></script>
+<script src="/onwatch/navigation.js?v=8"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
 <link rel="stylesheet" href="/onwatch/master.css">
 <link rel="stylesheet" href="/onwatch/schedule-overview.css">
-<script src="/onwatch/schedule-overview.js"></script>
+<script src="/onwatch/schedule-overview.js?v=2"></script>
 <link rel="stylesheet" href="/onwatch/inventory.css?v=5">
 <script src="/onwatch/inventory.js?v=4"></script>
 <script src="/onwatch/master.js?v=2"></script>
 <script src="/onwatch/torch.js"></script>
-<script src="/onwatch/announcements.js?v=1"></script>
+<script src="/onwatch/announcements.js?v=2"></script>
 <script src="/onwatch/home.js?v=23"></script>
 <script src="/onwatch/training.js"></script>
 <script>
@@ -86,7 +88,7 @@ async function resume(){
  try{
   const device=await fetch('/onwatch/device',{method:'POST'})
   if(token)return
-  if(device.ok&&(await device.json()).active){token='device';return api()}
+  if(device.ok&&(await device.json()).active){token='device';return await api()}
   const response=await fetch('/private/api/onwatch',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:'{"list":true}'})
   if(!response.ok||token)return
   const {sites}=await response.json()
@@ -132,7 +134,7 @@ async function api(payload={},background=false){
  if(pending){if(!background)$('#error').textContent='Sync in progress. Please retry in a moment.';return}
  pending=true
  const sidebar=tab
- const safe=()=>!$('#prefs').open&&!editing&&!(tab!=='Team'&&main.querySelector('details[open]'))&&!main.querySelector('input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
+ const safe=()=>!document.body.classList.contains('schedule-open')&&!$('#prefs').open&&!editing&&!(tab!=='Team'&&main.querySelector('details[open]'))&&!main.querySelector('input:focus,textarea:focus,select:focus')&&!main.querySelector('output')
  if(background&&(!safe()||$('#workspace-search').contains(document.activeElement))){pending=false;return}
  if(!background)$('#sync').textContent='Connecting…'
 
@@ -151,7 +153,7 @@ async function api(payload={},background=false){
  if(result.certificationSyncPending)$('#error').textContent='Saved in OnWatch. Open LifeOps to refresh renewals.'
  if(result.unchanged)return
  if(background&&(document.querySelector('.report-editor[open],.stockDialog[open]')||!safe()||tab!==sidebar||data?.revision===result.revision&&!noticeTransition()))return
- editing=false;document.body.classList.add('ready');$('#entry').hidden=true
+ document.documentElement.classList.remove('restoring');editing=false;document.body.classList.add('ready');$('#entry').hidden=true
  data=result;$('#login').hidden=true;$('#login').style.display='none';$('#gear').hidden=false
  $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
  draw()
@@ -173,7 +175,7 @@ $('#login').onsubmit=async e=>{
  }catch(e){token='';$('#error').textContent=e.message}
 }
 if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
-else resume()
+else resume().finally(()=>document.documentElement.classList.remove('restoring'))
 
 function patrolWorkspace(){
  const library=data.patrols||[]
@@ -792,7 +794,7 @@ function appButton(parent,destination,label,activate){
  const icon=el(control,'i')
  icon.className='launch-icon'
  const count=attention(destination)
- if(count){el(icon,'b',count).className='attention';control.setAttribute('aria-label',label+' · '+count+' need attention')}
+ if(count&&!parent.classList.contains("metrics")){el(icon,'b',count).className='attention';control.setAttribute('aria-label',label+' · '+count+' need attention')}
  icon.setAttribute('aria-hidden','true')
  const tile=appArt[destination]??18
  icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
@@ -801,6 +803,7 @@ function appButton(parent,destination,label,activate){
 }
 let openSearchReport=null
 function draw(){
+ closeSchedulePane()
  document.querySelector('.paper')?.remove()
  const previousOffsets=Array.from(main.querySelectorAll('.orbit,.boards section'),node=>[node.scrollLeft,node.scrollTop])
  main.replaceChildren();nav.replaceChildren()
@@ -891,6 +894,11 @@ function draw(){
  }
  if(tab==='Directory')for(const name of data.directory)personRow(main,name)
  if(tab==='Reference catalogue')for(const category of incidentOptions)el(main,'article',category)
+   if(tab==='Shift'&&data.clockReviews?.length){
+     const reviews=el(main,'details')
+     el(reviews,'summary','Clock review · '+data.clockReviews.length)
+     for(const r of data.clockReviews)el(reviews,'p',r.actor+' · Clock '+(r.in?'in':'out')+' · '+new Date(r.stamp).toLocaleString('en-US',{timeZone:'America/Phoenix'})+' · '+r.reason)
+   }
  if(tab==='Team')announcements(main)
  if(board){
    if(tab==='Team'&&['Supervisor','Site manager'].includes(data.role)){
@@ -901,11 +909,7 @@ function draw(){
        button(row,'Review item',()=>{inventorySelect(data,x.type,x.id);change('Equipment')})
      }
    }
-   if(tab==='Team'&&data.clockReviews?.length){
-     const reviews=el(main,'details')
-     el(reviews,'summary','Clock review · '+data.clockReviews.length)
-     for(const r of data.clockReviews)el(reviews,'p',r.actor+' · Clock '+(r.in?'in':'out')+' · '+new Date(r.stamp).toLocaleString('en-US',{timeZone:'America/Phoenix'})+' · '+r.reason)
-   }
+
    if(tab==='Activity'){
      const who=el(main,'div');who.className='row'
      for(const pin of data.shortcuts?.pins||[]){
