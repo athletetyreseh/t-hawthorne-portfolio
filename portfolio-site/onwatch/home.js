@@ -217,7 +217,7 @@ function homeDashboard(tabs,change){
    el(copy,'strong',name)
    if(method)scanBadge(copy,method)
    if(time)el(copy,'small',new Date(time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Phoenix'}))
-   el(copy,'p',message)
+   el(copy,'p',message);return line
  }
  if(data.tools.passdowns.length){
  const notes=panel('Pass-down','Pass-down');notes.classList.add('primary-feed')
@@ -232,11 +232,17 @@ function homeDashboard(tabs,change){
  }
  }
  const faults=['Supervisor','Site manager'].includes(data.role)?data.tools.equipment.filter(x=>x.issue):[]
- if(faults.length||data.joins?.length||data.tools.notices?.length){
+ const unread=unreadNews()
+ if(faults.length||data.joins?.length||unread.length){
  const team=panel('Announcements','Team')
  if(faults.length)button(team,'●  Equipment issues · '+faults.length,()=>change('Team'))
  if(data.joins?.length)button(team,'●  '+data.joins.length+' pending site requests',()=>change('Team'))
- for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,(n.category||"Announcement")+" · "+n.details,n.stamp,'Team',data.activityPhotos?.[n.name])
+ if(unread.length)team.classList.add('priority-news')
+ for(const n of unread){
+   const line=row(team,n.name,newsTitle(n)+' · '+n.details,n.stamp,'Team',data.activityPhotos?.[n.name])
+   line.onclick=()=>{openNotice(n.id);change('Team')}
+   line.style.borderLeft='3px solid '+newsColor(n)
+ }
  }
  const visitors=data.tools.visitors.filter(v=>!v.departed)
  if(visitors.length){

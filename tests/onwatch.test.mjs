@@ -202,3 +202,30 @@ test('Inventory batches are atomic; asset edits preserve custody and site photo 
  await call(key,repair)
  assert.equal((await call(guard)).tools.equipment.find(y=>y.id===x.id).issue,null)
 })
+
+test('Announcements enforce audience, separate read and acknowledgment, protect edits and deletion',async()=>{
+ const db=localDB(),{key}=await bootstrap(db,'Block 23','Example')
+ const call=(k,p={})=>workspace(db,k,p)
+ const guard=(await call(key,{op:'invite',name:'Guard A',role:'Guard'})).key
+ const other=(await call(key,{op:'invite',name:'Guard B',role:'Guard'})).key
+ const item={id:'test',details:'Briefing',audience:[(await call(guard)).id],category:'Be on the lookout'}
+ const save=(previous)=>call(key,{op:'noticeSave',item,previous})
+ const post=async previous=>(await save(previous)).tools.notices[0].revision
+ let previous=await post()
+ const act=(op,k=guard)=>call(k,{op,previous,id:item.id,text:'Question'})
+ assert.equal((await call(other)).tools.notices?.length||0,0)
+ for(const op of ['noticeRead','noticeComment','noticeArchive','noticeDelete','likeNotice'])await assert.rejects(act(op,other),{status:403})
+ for(const op of ['noticeArchive','noticeDelete'])await assert.rejects(act(op),{status:403})
+ const read=(await act('noticeRead')).tools.notices[0]
+ assert.ok(read.read&&!read.ack)
+ assert.equal((await act('noticeComment')).tools.notices[0].comments.length,1)
+ assert.equal((await call(guard,{op:'advance',kind:'notices',id:item.id})).tools.notices[0].likesTotal,1)
+ item.status='Draft'
+ previous=await post(previous)
+ assert.equal((await call(guard)).tools.notices?.length||0,0)
+ item.status='Actual';item.publish=Date.now()+60000
+ previous=await post(previous)
+ assert.equal((await call(guard)).tools.notices?.length||0,0)
+ previous=(await act('noticeArchive',key)).tools.notices[0].revision
+ assert.equal((await act('noticeDelete',key)).tools.notices?.length||0,0)
+})

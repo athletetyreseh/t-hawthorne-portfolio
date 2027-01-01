@@ -125,6 +125,12 @@ export async function workspace(db,token,q,control={}){
   const mailPilot=!!control.mailOwner&&['Block 23','CityScape'].includes(site)&&!!await sql(
     "SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE m.site=? AND o.email=? AND m.enabled=1 AND m.role='Site manager'",
     site,control.mailOwner).first()
+  function noticeCurrent(b){
+    return (!b.status||b.status==='Actual')&&!(b.publish>Date.now())&&(!b.expires||b.expires>Date.now())
+  }
+  function noticeVisible({owner,body:b}){
+    return manager||owner===uid||b.status!=='Draft'&&!(b.publish>Date.now())&&(!b.audience?.length||b.audience.includes(uid))
+  }
   const op=q.op||'sync'
   const records=new Map()
   const key=(kind,id)=>encode([kind,id])
@@ -541,11 +547,41 @@ export async function workspace(db,token,q,control={}){
     need(get('passdowns',id)?.owner===uid)
     writes.push(sql("DELETE FROM ow_records WHERE site=? AND kind='passdowns' AND id=?",site,id))
     records.delete(key('passdowns',id))
+  }else if(op==='noticeSave'||op==='save'&&q.kind==='notices'){
+    const x=q.item
+    check(x&&valid(x.id))
+    const old=get('notices',x.id), prev=old?.body
+    need(old?manager||old.owner===uid:can('operations'))
+    if(old&&(!q.previous||q.previous!==prev.revision)||!old&&q.previous)fail(409)
+    const {details,audience=[],publish=Date.now(),expires=0,status='Actual',files=[]}=x
+    const category=x.category==='BOLO'?'Be on the lookout':x.category||'Announcement'
+    check(valid(details,20000)&&noticeCategories.includes(category)&&['Actual','Draft','Completed'].includes(status))
+    check(Number.isSafeInteger(publish)&&publish>=0&&publish<8640000000000000&&Number.isSafeInteger(expires)&&(!expires||expires>publish&&expires<8640000000000000))
+    check(Array.isArray(audience)&&audience.every(a=>staff.some(s=>s.enabled&&s.id===a)))
+    check(Array.isArray(files)&&files.length<=8&&encode(files).length<=345000&&files.every(f=>valid(f?.name)&&typeof f.src==='string'&&/^data:(image\/(jpeg|png|webp)|application\/pdf|text\/plain);base64,[a-zA-Z0-9+/]+=*$/.test(f.src)))
+    put('notices',x.id,{id:x.id,owner:prev?.owner||displayName,category,details,audience,publish,expires,status,files,
+      revision:crypto.randomUUID(),archived:!!prev?.archived,comments:prev?.comments||[],reads:[old?.owner||uid],acks:[],likes:[]})
+  }else if(['noticeRead','noticeComment','noticeDelete','noticeArchive'].includes(op)){
+    const row=get('notices',id)
+    need(row&&noticeVisible(row))
+    const b=row.body
+    if(q.previous!==b.revision)fail(409)
+    if(op==='noticeDelete'||op==='noticeArchive'){
+      need(manager||row.owner===uid)
+      if(op==='noticeDelete')remove('notices',id)
+      else put('notices',id,{...b,archived:!b.archived,revision:crypto.randomUUID()})
+    }else if(op==='noticeRead'){
+      if(!b.reads?.includes(uid))put('notices',id,{...b,reads:[...(b.reads||[]),uid]})
+    }else{
+      check(valid(q.text,2000))
+      put('notices',id,{...b,comments:[...(b.comments||[]),{name:displayName,text:q.text,stamp:Date.now()}]})
+    }
   }else if(op==='likeNote'||op==='likeNotice'||op==='advance'){
     const kind=op==='advance'?q.kind:op==='likeNote'?'passdowns':'notices'
     const old=get(kind,id)
     need(old)
     const body=old.body
+    if(kind==='notices')need(noticeVisible(old))
     if(op!=='advance'){
       check(typeof q.liked==='boolean')
       body.likes=(body.likes||[]).filter(x=>x!==uid)
@@ -600,9 +636,6 @@ export async function workspace(db,token,q,control={}){
     if(kind==='forms')check(Array.isArray(x.fields)&&x.fields.length>0&&x.fields.length<=75&&x.fields.every(f=>valid(f.label,80)&&typeof f.required==='boolean'&&['Text','Number','Notes','Yes or no','Photo','Signature','Incident type','Location','Drawing','Date','Time'].includes(f.type)))
     if(kind==='routes')check(x.version&&Array.isArray(x.points)&&x.points.length>0&&x.points.length<=150&&x.points.every(p=>valid(p.tag)&&valid(p.name))&&new Set(x.points.map(p=>p.tag)).size===x.points.length)
     if(kind==='checkpoints')check(valid(x.tag)&&valid(x.name))
-    if(kind==='notices'){item.revision=crypto.randomUUID();item.likes=old?.body.likes||[]
-      item.category=item.category==='BOLO'?'Be on the lookout':item.category||'Announcement'
-      check(noticeCategories.includes(item.category))}
     if(kind==='shifts'){
       check(staff.some(s=>s.enabled&&s.name===x.assigned))
       const span=shiftSpan(item)
@@ -626,6 +659,7 @@ export async function workspace(db,token,q,control={}){
   if(issued)return {key:issued}
   const result={id:uid,role,site,name,rights,accepted,revision:rev+Number(writes.length>0),
     profile:link?personalProfile:get('profile',uid)?.body||{},sitePosition:get('profile',uid)?.body.position||role,profileScope:link?'account':'site',directory:staff.filter(x=>x.enabled).map(x=>x.name),credentials:{},activity:[],tools:{passdowns:[],visitors:[],equipment:[],equipmentHistory:[],restricted:[]},reports:[]}
+  if(can('operations')||manager)result.noticePeople=staff.filter(s=>s.enabled).map(({id,name})=>({id,name}))
   result.shortcuts=get('shortcuts',uid)?.body||{pins:['Equipment'],revision:''}
   const plan=get('masterSchedule','site')?.body
   if(can('schedule')){
@@ -673,7 +707,26 @@ export async function workspace(db,token,q,control={}){
       }
     }
     else if(kind==='passdowns'||shared.has(kind)||can(permissions[kind])||kind==='shifts'&&body.assigned===name||kind==='requests'&&[body.assigned,body.owner].includes(name)){
+      if(kind==='notices')for(const t of [body.publish,body.expires]){
+        if(t>Date.now()&&(!result.nextNoticeChange||t<result.nextNoticeChange))result.nextNoticeChange=t
+      }
       const {likes=[],acks=[],...entry}=body
+      if(kind==='notices'){
+        if(!noticeVisible({owner,body}))continue
+        const label=a=>profileFor(a).name||staff.find(s=>s.id===a)?.name||'Former member'
+        entry.name=label(owner)
+        entry.stamp=get(kind,id).stamp
+        entry.canEdit=manager||owner===uid
+        entry.read=body.reads?.includes(uid)||owner===uid
+        entry.readers=(body.reads||[]).map(label)
+        delete entry.reads
+        entry.available=body.audience?.length?body.audience.map(label).join(', '):'Everyone'
+        if(!entry.canEdit)delete entry.audience
+        entry.current=noticeCurrent(body)&&!body.archived
+        entry.likesTotal=new Set([...likes,...acks]).size
+        entry.ack=likes.includes(uid)||acks.includes(uid)
+      }
+
       if(kind==='passdowns'||kind==='notices'){
         const profile=profileFor(owner)
         if(profile.name)entry[kind==='passdowns'?'owner':'name']=profile.name

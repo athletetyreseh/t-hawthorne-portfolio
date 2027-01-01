@@ -59,7 +59,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=16">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=17">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -74,7 +74,8 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/inventory.js?v=4"></script>
 <script src="/onwatch/master.js?v=2"></script>
 <script src="/onwatch/torch.js"></script>
-<script src="/onwatch/home.js?v=22"></script>
+<script src="/onwatch/announcements.js?v=1"></script>
+<script src="/onwatch/home.js?v=23"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -137,7 +138,7 @@ async function api(payload={},background=false){
 
  let active=token
  try{
- let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:JSON.stringify({...background?{op:'sync',since:data.revision}:payload,expectedMember:data?.id})})
+ let r=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(active),'Content-Type':'application/json'},body:JSON.stringify({...background?{op:'sync',since:noticeTransition()?undefined:data.revision}:payload,expectedMember:data?.id})})
  if(active!==token)return
  if(r.status===403&&data&&(!payload.op||payload.op==='sync')){location.reload();return}
  if(r.status===409)throw Error('Another change was saved. Refresh and check the latest version.')
@@ -149,7 +150,7 @@ async function api(payload={},background=false){
  $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
  if(result.certificationSyncPending)$('#error').textContent='Saved in OnWatch. Open LifeOps to refresh renewals.'
  if(result.unchanged)return
- if(background&&(document.querySelector('.report-editor[open],.stockDialog[open]')||!safe()||tab!==sidebar||data?.revision===result.revision))return
+ if(background&&(document.querySelector('.report-editor[open],.stockDialog[open]')||!safe()||tab!==sidebar||data?.revision===result.revision&&!noticeTransition()))return
  editing=false;document.body.classList.add('ready');$('#entry').hidden=true
  data=result;$('#login').hidden=true;$('#login').style.display='none';$('#gear').hidden=false
  $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
@@ -171,7 +172,8 @@ $('#login').onsubmit=async e=>{
  await api()
  }catch(e){token='';$('#error').textContent=e.message}
 }
-resume()
+if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
+else resume()
 
 function patrolWorkspace(){
  const library=data.patrols||[]
@@ -789,6 +791,8 @@ function appButton(parent,destination,label,activate){
  const control=button(parent,'',activate)
  const icon=el(control,'i')
  icon.className='launch-icon'
+ const count=attention(destination)
+ if(count){el(icon,'b',count).className='attention';control.setAttribute('aria-label',label+' · '+count+' need attention')}
  icon.setAttribute('aria-hidden','true')
  const tile=appArt[destination]??18
  icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
@@ -842,6 +846,7 @@ function draw(){
    }
    if(t!==tab){tab=t;editing=false;draw()}
  }
+ if(document.body.classList.contains('news-app')){announcements(main);return}
  drawDock(tabs,change)
  connectSearch([...new Set([...tabs,...boardTabs,'Settings','My sites'])],change)
  homeHeader(change)
@@ -886,6 +891,7 @@ function draw(){
  }
  if(tab==='Directory')for(const name of data.directory)personRow(main,name)
  if(tab==='Reference catalogue')for(const category of incidentOptions)el(main,'article',category)
+ if(tab==='Team')announcements(main)
  if(board){
    if(tab==='Team'&&['Supervisor','Site manager'].includes(data.role)){
      for(const x of data.tools.equipment.filter(x=>x.issue)){
@@ -1195,7 +1201,7 @@ function draw(){
    for(const route of data.patrols||[])appButton(main,'Patrol',route.name+' · '+route.points.length+' checkpoints',()=>patrolRun(route)).className='search-record'
  }
  if(tab==='Patrols')patrolWorkspace()
- if(['Operations','Team','Post orders'].includes(tab)){
+ if(['Operations','Post orders'].includes(tab)){
  let types=tab==='Post orders'?{operations:['orders']}:tab==='Team'?{operations:['notices']}:{schedule:['skills'],operations:['orders','exceptions','vehicles','locations','contacts','rules']}
  for(let [right,names] of Object.entries(types))for(let k of names){
  if(!can(right)&&!data.tools[k])continue
