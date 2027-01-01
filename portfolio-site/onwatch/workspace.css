@@ -276,3 +276,22 @@ input[type=file]{max-width:min(100%,20rem)}
 .passdownComposer{margin-top:12px;padding:12px;background:var(--canvas,#141414);border:1px solid #8884;border-radius:14px}
 .passdownComposer textarea{width:100%;min-height:76px}
 .noteEntry{border-bottom:1px solid #8884;margin-bottom:8px}
+html{scrollbar-gutter:stable}
+body.ready>header,body.ready.dashboard>header{margin:0 auto 12px;padding:0!important;height:66px;min-height:66px;align-items:center;gap:12px;justify-content:flex-start;flex-wrap:nowrap}
+body.ready>header>.site-avatar{width:38px;height:38px;margin:0}
+.appTitle{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.appTitle h2{margin:0}
+.appTitle button{background:transparent;color:inherit;display:grid;place-items:center;width:40px;height:40px;padding:0}
+.restrictedGrid details{background:#1c1c1e;border-radius:18px;padding:12px;min-width:0;color:#fff}
+.restrictedGrid summary{position:relative;padding:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.restrictedGrid summary small{font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.restrictedGrid .restrictedPortrait,.personFallback{order:-1;aspect-ratio:1;width:100%;border-radius:12px}
+.personFallback{background:#303034;display:grid;place-items:center;font-size:32px}
+.dangerFlag{position:absolute;right:8px;top:8px;background:#a41826;color:white;font-size:23px;padding:4px 9px;border-radius:12px}
+.personFiles{display:flex;flex-wrap:wrap;gap:6px}
+.personFiles img{width:76px;height:76px;object-fit:contain}
+.restrictedAdd input[type=checkbox],.restrictedGrid input[type=checkbox]{width:auto}
+body.ready,body.ready.dashboard{max-width:1440px;padding-top:20px}
+body.ready>header{position:relative;top:auto}
+.restrictedGrid details[open]{grid-column:1/-1}
+.restrictedGrid details[open] summary img{max-width:360px;object-fit:contain}

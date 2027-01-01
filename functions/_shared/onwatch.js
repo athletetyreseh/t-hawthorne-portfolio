@@ -426,7 +426,11 @@ export async function workspace(db,token,q,control={}){
         Object.assign(item,{email:q.email,phone:q.phone,position:q.position?.trim()??old?.position??''})
       }else{
         check(typeof q.notes==='string'&&q.notes.length<=8000)
-        Object.assign(item,{notes:q.notes,by:name,stamp:Date.now()})
+        const documents=q.documents??old?.documents??[]
+        check(Array.isArray(documents)&&documents.length<=3)
+        for(const photo of documents)check(typeof photo==='string'&&photo.length<=100000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(photo))
+        check(encode(documents).length<=300100)
+        Object.assign(item,{notes:q.notes,by:name,stamp:Date.now(),documents,danger:q.danger===undefined?!!old?.danger:q.danger===true})
       }
       if(ownAccount){
         personalProfile=item

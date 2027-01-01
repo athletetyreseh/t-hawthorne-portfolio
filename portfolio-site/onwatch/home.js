@@ -233,7 +233,7 @@ function homeDashboard(tabs,change){
  }
  const faults=['Supervisor','Site manager'].includes(data.role)?data.tools.equipment.filter(x=>x.issue):[]
  if(faults.length||data.joins?.length||data.tools.notices?.length){
- const team=panel('Team board','Team')
+ const team=panel('Announcements','Team')
  if(faults.length)button(team,'●  Equipment issues · '+faults.length,()=>change('Team'))
  if(data.joins?.length)button(team,'●  '+data.joins.length+' pending site requests',()=>change('Team'))
  for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,(n.category||"Announcement")+" · "+n.details,n.stamp,'Team',data.activityPhotos?.[n.name])

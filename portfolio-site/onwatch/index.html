@@ -59,13 +59,13 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=15">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=16">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=10"></script>
 <script src="/onwatch/report-editor.js?v=7"></script>
-<script src="/onwatch/navigation.js?v=6"></script>
+<script src="/onwatch/navigation.js?v=7"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
 <link rel="stylesheet" href="/onwatch/master.css">
 <link rel="stylesheet" href="/onwatch/schedule-overview.css">
@@ -74,7 +74,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/inventory.js?v=4"></script>
 <script src="/onwatch/master.js?v=2"></script>
 <script src="/onwatch/torch.js"></script>
-<script src="/onwatch/home.js?v=21"></script>
+<script src="/onwatch/home.js?v=22"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -326,13 +326,15 @@ function pivot(){
  const dims=['Category','Incident location','Level','Report template','Account','Date','Month','Year','Weekday','Hour','AM / PM','Unix time','Month-year','Reporter']
  const styles=['Table','Table barchart','Heatmap','Row heatmap','Column heatmap','Line','Bar','Pie','Counters','Stacked bar','Area','Treemap']
  const calc=['Count','List unique values','Sum','Integer sum','Average','Sum over sum','80% upper bound','80% lower bound','Sum / total','Sum / row','Sum / column','Count / total','Count / row','Count / column']
- const config=el(main,'div'),names=['Category','Month-year','Table','Count']
+ const settings=el(main,'details');el(settings,'summary','Chart options')
+ const config=el(settings,'div'),names=['Category','Month-year','Table','Count']
  const rows=input(config,'Group by',dims),cols=input(config,'Compare with',['None',...dims],names[1]),style=input(config,'Display',styles),measure=input(config,'Calculation',calc)
  const numeric=['Entries','Level','Year','Month','Hour','Unix time','Key count']
  let num=input(config,'Value',[...numeric,...dims.filter(k=>!numeric.includes(k))]),den=input(config,'Denominator',numeric)
  let from=input(config,'From'),to=input(config,'Through'),flags=input(config,'Incident flags only')
  flags.type='checkbox';flags.checked=true;from.type=to.type='date'
- const options=el(main,'details');el(options,'summary','Filter values')
+ style.value='Pie';cols.value='None'
+ const options=el(settings,'details');el(options,'summary','Filter values')
  const facet=input(options,'Field',dims),filter=input(options,'Find'),items=el(options,'div')
  let selected=new Set(),all=[]
  const out=el(main,'div')
@@ -402,6 +404,20 @@ function pivot(){
    ctx.font='16px system-ui';ctx.lineWidth=3
    if(style.value==='Counters'){canvas.remove();let grid=el(out,'div');grid.className='row';rs.forEach((r,i)=>el(grid,'article',r+' · '+fmt(y[i])))}
    else if(style.value==='Pie'||style.value==='Treemap'){
+    if(style.value==='Pie'){
+      canvas.width=canvas.height=390
+      canvas.style.cssText='display:block;width:min(100%,310px);margin:auto;cursor:pointer'
+      canvas.onclick=e=>{
+        const rect=canvas.getBoundingClientRect()
+        const x=(e.clientX-rect.left)*390/rect.width-200,yPos=(e.clientY-rect.top)*390/rect.height-190
+        if(Math.hypot(x,yPos)>173)return
+        let portion=(Math.atan2(yPos,x)/(2*Math.PI)+1)%1
+        for(let i=0;i<y.length;i++){
+          portion-=y[i]/sum
+          if(portion<0){table.rows[i+1].lastChild.click();break}
+        }
+      }
+    }
     let pos=0
     rs.forEach((r,i)=>{let portion=sum?y[i]/sum:0;ctx.fillStyle=color(i)
      if(style.value==='Pie'){ctx.beginPath();ctx.moveTo(200,190);ctx.arc(200,190,173,pos*2*Math.PI,(pos+portion)*2*Math.PI);ctx.fill();if(i<14)ctx.fillText(r+'   '+fmt(y[i]),425,30+i*25)}
@@ -421,6 +437,12 @@ function pivot(){
   let detail=el(out,'div')
   for(let i=0;i<=rs.length;i++){
    let r=rs[i],row=el(table,'tr');el(row,'th',r==null?'Total':(i+1)+'. '+r)
+   if(r!=null){
+     const name=row.firstChild
+     name.style.cursor='pointer'
+     name.onclick=()=>row.lastChild.click()
+     if(style.value==='Pie')name.style.borderLeft='6px solid hsl('+(200+i*37)%360+' 50% 70%)'
+   }
    for(let j=0;j<=cs.length;j++){
     let c=cs[j],v=metric(r,c),td=el(row,'td',fmt(v));td.style.cssText='text-align:right;padding:10px;cursor:pointer'
     if(i<rs.length&&j<cs.length&&Number.isFinite(v)){
@@ -428,7 +450,7 @@ function pivot(){
      if(style.selectedIndex===1)td.style.background='linear-gradient(to right,#21405b '+100*v/peak+'%,transparent 0)'
      if([2,3,4].includes(style.selectedIndex))td.style.background='rgba(75,145,200,'+(.06+.6*v/bound)+')'
     }
-    td.tabIndex=0;td.onclick=()=>{detail.replaceChildren();el(detail,'h2','Matching reports');for(let x of find(r,c))el(detail,'article',x.Date+' · '+x.Reporter+' · '+x.source.template+' · '+(x.source['TrackTik number']?'TrackTik #'+x.source['TrackTik number']:'OW-'+x.source.id.slice(0,8).toUpperCase()));detail.scrollIntoView()}
+    td.tabIndex=0;td.onclick=()=>{detail.replaceChildren();el(detail,'h2','Matching reports');for(let x of find(r,c))button(detail,x.Date+' · '+x.Reporter+' · '+x.source.template+' · '+(x.source['TrackTik number']?'TrackTik #'+x.source['TrackTik number']:'OW-'+x.source.id.slice(0,8).toUpperCase()),()=>openSearchReport(x.source.id));detail.scrollIntoView()}
     td.onkeydown=e=>{if(e.key==='Enter')td.click()}
    }
   }
@@ -662,6 +684,47 @@ function registers(){
  if(tab==='Restricted persons'){
    const edit=data.rights.includes('operations')
    const grid=el(main,'div');grid.className='restrictedGrid'
+   function evidence(parent,x){
+     const files=[...(x.documents||[])]
+     const danger=input(parent,'Extra dangerous');danger.type='checkbox';danger.checked=!!x.danger
+     danger.parentElement.hidden=!edit
+     const gallery=el(parent,'div');gallery.className='personFiles'
+     const upload=input(parent,'Add document photo');upload.type='file';upload.accept='image/*'
+     function refresh(){
+       gallery.replaceChildren()
+       files.forEach((src,i)=>{
+         const tile=el(gallery,'div')
+         const view=button(tile,'',()=>{
+           const d=el(document.body,'dialog')
+           Object.assign(el(d,'img'),{src,alt:'Document photo'})
+           d.firstChild.style='max-width:85vw;max-height:78vh;display:block'
+           button(d,'Close',()=>d.close());d.onclose=()=>d.remove();d.showModal()
+         })
+         Object.assign(el(view,'img'),{src,alt:'Document '+(i+1)})
+         if(edit)button(tile,'Remove',()=>{files.splice(i,1);refresh()})
+       })
+       upload.parentElement.hidden=!edit||files.length>=3
+     }
+     upload.onchange=async()=>{
+       if(!upload.files.length)return
+       upload.disabled=true
+       try{
+         const image=await createImageBitmap(upload.files[0])
+         const canvas=document.createElement('canvas')
+         for(const size of [1280,960,720,480]){
+           const scale=Math.min(1,size/Math.max(image.width,image.height))
+           canvas.width=image.width*scale;canvas.height=image.height*scale
+           canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+           const src=canvas.toDataURL('image/jpeg',.72)
+           if(src.length<=100000){files.push(src);image.close();refresh();return}
+         }
+         throw Error()
+       }catch{alert('Choose a readable document photo.')}
+       finally{upload.disabled=false;upload.value=''}
+     }
+     refresh()
+     return ()=>({danger:danger.checked,documents:files})
+   }
    function record(x){
      if(!x.id){
        const form=el(main,'details');form.className='visitForm restrictedAdd'
@@ -676,9 +739,10 @@ function registers(){
        const name=input(namePane,'Name')
        const photo=photoEditor(photoPane,{},true)
        const notes=el(notesPane,'textarea');notes.setAttribute('aria-label','Notes');notes.placeholder='Notes and site instructions'
+       const extras=evidence(form,{})
        button(form,'Save to site',()=>{
          if(!name.value.trim()){name.focus();return}
-         api({op:'restriction',id:crypto.randomUUID(),previous:'',name:name.value,notes:notes.value,photo:photo()})
+         api({op:'restriction',id:crypto.randomUUID(),previous:'',name:name.value,notes:notes.value,...extras(),photo:photo()})
        }).className='primary'
        return form
      }
@@ -686,22 +750,26 @@ function registers(){
      const head=el(panel,'summary',x.name)
      if(x.photo){
        const img=document.createElement('img');img.src=x.photo;img.alt=''
-       img.style='width:42px;height:42px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:12px'
+       img.className='restrictedPortrait'
        head.prepend(img)
      }
+     else el(head,'span',initials(x.name)).className='personFallback'
+     if(x.danger){const warning=el(head,'b','⚠');warning.className='dangerFlag';warning.title='Extra dangerous';warning.setAttribute('aria-label',warning.title)}
+     if(x.notes)el(head,'small',x.notes)
+     const extras=evidence(panel,x)
      const getPhoto=photoEditor(panel,x,edit)
      if(edit){
        const name=input(panel,'Name',null,x.name)
        const notes=el(panel,'textarea');notes.setAttribute('aria-label','Notes');notes.value=x.notes||'';notes.placeholder='Notes and site instructions'
-       button(panel,'Save to site',()=>api({op:'restriction',id:x.id||crypto.randomUUID(),previous:x.revision||'',name:name.value,notes:notes.value,photo:getPhoto()}))
+       button(panel,'Save to site',()=>api({op:'restriction',id:x.id||crypto.randomUUID(),previous:x.revision||'',name:name.value,notes:notes.value,...extras(),photo:getPhoto()}))
        if(x.id)button(panel,'Remove from site',()=>{if(confirm('Remove this entry for everyone at the site?'))api({op:'removeRestriction',id:x.id,previous:x.revision})})
      }else el(panel,'p',x.notes)
      return panel
    }
-   const search=input(main,'Search by name or notes')
    if(edit)record({})
+   main.append(grid)
    const panels=tools.restricted.map(x=>[record(x),(x.name+' '+x.notes).toLowerCase()])
-   search.oninput=()=>{for(const [panel,text] of panels)panel.hidden=!text.includes(search.value.toLowerCase())}
+
    if(!panels.length)el(main,'small','No shared entries yet.')
  }
 }
@@ -712,7 +780,7 @@ const appArt={
  'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
  Access:20, Settings:22, 'My sites':18
 }
-const appNames={Activity:'Live site activity', Team:'Team board', Equipment:'Equipment inventory',
+const appNames={Activity:'Live site activity', Team:'Announcements', Equipment:'Equipment inventory',
  Analytics:'Incident analytics', Patrols:'Manage patrols', Access:'Team access'}
 const appKeywords={Activity:'home clock in clock out message board feed', Team:'announcements join requests',
  Equipment:'inventory keys radios access cards badges body cameras flashlights pepper spray handcuffs malfunction', Certifications:'guard card CPR credentials',
@@ -785,11 +853,11 @@ function draw(){
    })
    return
  }
- if(board){
-   const back=button(main,'←',()=>change('Home'))
-   back.className='board-back';back.setAttribute('aria-label','Back')
- }
- el(main,'h2',appNames[tab]||tab)
+ const titleBar=el(main,'div');titleBar.className='appTitle'
+ const back=button(titleBar,'',()=>change('Home'))
+ back.setAttribute('aria-label','Back')
+ back.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>'
+ el(titleBar,'h2',appNames[tab]||tab)
  if(tab==='More'){
    const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
    button(main,'★ Edit favorites',()=>settings('Account'))
@@ -831,17 +899,6 @@ function draw(){
      const reviews=el(main,'details')
      el(reviews,'summary','Clock review · '+data.clockReviews.length)
      for(const r of data.clockReviews)el(reviews,'p',r.actor+' · Clock '+(r.in?'in':'out')+' · '+new Date(r.stamp).toLocaleString('en-US',{timeZone:'America/Phoenix'})+' · '+r.reason)
-   }
-   if(data.joins&&tab==='Team'){
-     const section=el(main,'article')
-     el(section,'h3','Site access')
-     if(data.joinCode)el(section,'strong','Join code · '+data.joinCode)
-     button(section,data.joinCode?'Replace code':'Create join code',()=>{if(!data.joinCode||confirm('Invalidate the previous code?'))api({op:'joinCode'})})
-     for(const r of data.joins){
-       const row=el(section,'div');row.className='row'
-       el(row,'strong',r.name+' · '+r.login)
-       for(const approve of [true,false])button(row,approve?'Approve guard':'Decline',()=>{if(confirm((approve?'Give guard access to ':'Decline ')+r.name+'?'))api({op:'decideJoin',id:r.id,approve})})
-     }
    }
    if(tab==='Activity'){
      const who=el(main,'div');who.className='row'

@@ -55,7 +55,7 @@ function connectSearch(destinations,change){
  const index=[]
  function add(group,icon,title,detail,action,keywords=''){
    const text=normalizeQuery([title,detail,keywords].join(' '))
-   index.push({group,icon,title,detail,action,text})
+   index.push({group,icon,title,detail,action,text,digits:text.replace(/[^0-9]/g,'')})
  }
  function jump(route,text){
    change(route)
@@ -104,6 +104,12 @@ function connectSearch(destinations,change){
  for(const [kind,route] of Object.entries({equipment:'Equipment',restricted:'Restricted persons',visitors:'Visitors',notices:'Team',orders:'Post orders',shifts:'Schedule',locations:'Operations',contacts:'Operations',vehicles:'Operations',rules:'Operations'})){
    for(const r of data.tools[kind]||[]){
      const title=r.name||r.label||r.id
+     const fields=Object.entries(r).filter(([key,v])=>typeof v==='string'&&key!=='photo'&&!v.startsWith('data:')).map(([,v])=>v).join(' ')
+
+     if(kind==='restricted'){
+       add('Restricted persons',route,title,r.notes,()=>jump(route,title),fields+(r.danger?' danger dangerous':''))
+       continue
+     }
      if(kind==='visitors'){
        const details=[r.company,r.expected,r.until,r.card,r.contact,r.area,r.phone,r.approver,r.chg,r.jira,r.grid,
          r.departed?'Checked out':'Checked in'].filter(Boolean).join(' · ')
@@ -115,13 +121,19 @@ function connectSearch(destinations,change){
        })
        continue
      }
-     add(appNames[route]||route,route,title,[r.assigned,r.details,r.notes,r.state,r.holder].filter(Boolean).join(' · '),()=>jump(route,title),r.id)
+     add(appNames[route]||route,route,title,[r.assigned,r.details,r.notes,r.state,r.holder].filter(Boolean).join(' · '),()=>jump(route,title),fields)
    }
  }
+ for(const [id,profile] of Object.entries(data.staffProfiles||{})){
+   const person=data.staff?.find(row=>row.id===id)
+   if(person?.enabled)add('People','Directory',profile.name||person.name,[profile.position,profile.phone,profile.email].filter(Boolean).join(' · '),()=>jump('Access',person.name))
+ }
+ for(const item of data.tools.equipmentHistory||[])add('Equipment history','Equipment',item.label,item.event,()=>change('Equipment'),item.by)
  for(const [,time,who,kind,value] of data.activity)add('Activity','Activity',who,value,()=>jump('Activity',value),kind+' '+new Date(time).toLocaleDateString())
  function close(){results.hidden=true;field.setAttribute('aria-expanded','false')}
  function render(){
    const query=normalizeQuery(field.value)
+   results.scrollTop=0
    results.replaceChildren()
    if(!query){
      if(!recent().length)return close()
@@ -130,17 +142,23 @@ function connectSearch(destinations,change){
      button(results,'Clear',()=>{sessionStorage.removeItem(historyKey);close()})
    }else{
      const groups=new Map()
+     const digits=query.replace(/[^0-9]/g,'')
      for(const entry of index){
-       if(!query.split(' ').every(word=>entry.text.includes(word)||entry.text.split(' ').some(v=>nearWord(word,v))))continue
+       const numeric=digits.length>=3&&!/[a-z]/i.test(query)&&entry.digits.includes(digits)
+       const title=normalizeQuery(entry.title)
+       entry.rank=title===query?0:title.startsWith(query)?1:title.includes(query)?2:numeric||entry.text.includes(query)?3:4
+       if(!numeric&&!query.split(' ').every(word=>entry.text.includes(word)||entry.text.split(' ').some(v=>nearWord(word,v))))continue
        if(!groups.has(entry.group))groups.set(entry.group,[])
        groups.get(entry.group).push(entry)
      }
-     for(const [group,items] of groups){
+     const priority=group=>group==='Apps'?0:group==='Settings'?1:2
+     for(const items of groups.values())items.sort((a,b)=>a.rank-b.rank)
+     for(const [group,items] of [...groups].sort(([a,x],[b,y])=>priority(a)-priority(b)||x[0].rank-y[0].rank)){
        el(results,'h3',group+' · '+items.length)
        const list=el(results,'div')
        if(group==='Apps')list.className='launch-grid'
        const page=()=>{
-         for(const item of items.splice(0,6)){
+         for(const item of items.splice(0,list.children.length?items.length:5)){
            const b=appButton(list,item.icon,item.title,()=>{
              sessionStorage.setItem(historyKey,JSON.stringify([field.value,...recent().filter(t=>t!==field.value)].slice(0,8)))
              close();item.action()
@@ -148,7 +166,7 @@ function connectSearch(destinations,change){
            if(group!=='Apps')b.className='search-record'
            if(item.detail)el(b.lastChild,'small',item.detail.slice(0,155))
          }
-         if(items.length){const more=button(list,'Show more',()=>{more.remove();page()})}
+         if(items.length){const more=button(list,'Show all '+group+' ('+items.length+' more)',()=>{more.remove();page()})}
        }
        page()
      }
