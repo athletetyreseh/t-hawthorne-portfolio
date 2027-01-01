@@ -61,7 +61,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=18">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=19">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -976,24 +976,55 @@ function draw(){
     button(composer,'Post to site team',()=>{
       if(compose.value.trim())api({op:'postNote',id,text:compose.value,bold:JSON.stringify(bold),author:reply?.owner,excerpt:reply?.text})
     }).className='primary'
-    for(const post of [...data.tools.passdowns].reverse()){
-       const panel=el(main,'article');panel.dataset.note=post.id
-       panel.className='feedEntry noteEntry';feedHeading(panel,post.owner,post.stamp)
-       if(post.excerpt)el(panel,'blockquote',post.author+' · '+post.excerpt)
-       let text=el(panel,'p');text.style.whiteSpace='pre-wrap'
-       let spans=JSON.parse(post.bold),at=0
+    const thread=el(main,'section');thread.className='passdownThread'
+    if(!data.tools.passdowns.length)el(thread,'p','No shift notes yet')
+    for(const post of data.tools.passdowns){
+       const panel=el(thread,'article');panel.dataset.note=post.id
+       panel.className='passdownMessage';panel.classList.toggle('mine',!!post.mine)
+       const heading=feedHeading(panel,post.owner,post.stamp)
+       if(post.edited)el(heading.lastElementChild,'small','Edited')
+       const bubble=el(panel,'div');bubble.className='passdownBubble'
+       if(post.excerpt)el(bubble,'blockquote',post.author+' · '+post.excerpt)
+       const text=el(bubble,'p')
+       let spans=[],at=0
+       try{const saved=JSON.parse(post.bold||'[]');if(Array.isArray(saved))spans=saved}catch{}
+
        for(let i=0;i<spans.length;i+=2){
           text.append(post.text.slice(at,spans[i]))
           el(text,'strong',post.text.slice(spans[i],spans[i+1]));at=spans[i+1]
        }
        text.append(post.text.slice(at))
-       button(panel,'Reply',()=>{
+       const actions=el(bubble,'div');actions.className='passdownActions'
+       button(actions,'Reply',()=>{
          reply=post;preview.hidden=false;preview.textContent=post.owner+' · '+post.text.slice(0,200)
          button(preview,'Cancel',()=>{reply=null;preview.hidden=true})
          compose.focus()
        })
-       if(post.mine)button(panel,'Delete',()=>{if(confirm('Delete your shift note?'))api({op:'removeNote',id:post.id})})
-       button(panel,(post.liked?'Unlike':'Like')+' · '+post.likeCount,()=>api({op:'likeNote',id:post.id,liked:!post.liked}))
+       if(post.mine)button(actions,'Edit',()=>{
+         if(bubble.querySelector('textarea'))return
+         const form=el(bubble,'form'),field=el(form,'textarea')
+         field.value=post.text
+         let formatted=[...spans]
+         field.maxLength=500
+         field.oninput=()=>{formatted=[]}
+         button(form,'Bold selection',()=>{
+           if(field.selectionStart!==field.selectionEnd)formatted=[field.selectionStart,field.selectionEnd]
+           field.focus()
+         })
+         field.setAttribute('aria-label','Edit shift note')
+         const save=el(form,'button','Save')
+         button(form,'Cancel',()=>{form.remove();editing=false})
+         form.onsubmit=async e=>{
+           e.preventDefault()
+           if(!field.value.trim())return
+           save.disabled=true
+           await api({op:'editNote',id:post.id,text:field.value,previous:post.text,edited:post.edited||0,bold:JSON.stringify(formatted)})
+           save.disabled=false
+         }
+         field.focus()
+       })
+       if(post.mine)button(actions,'Delete',()=>{if(confirm('Delete your shift note?'))api({op:'removeNote',id:post.id})})
+       button(actions,(post.liked?'Unlike':'Like')+(post.likeCount?' · '+post.likeCount:''),()=>api({op:'likeNote',id:post.id,liked:!post.liked}))
     }
     main.append(composer)
  }

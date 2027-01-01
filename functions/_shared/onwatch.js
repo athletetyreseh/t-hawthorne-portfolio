@@ -536,12 +536,16 @@ export async function workspace(db,token,q,control={}){
     const record=get('credentials',q.person)?.body||{}
     if((record[q.kind]||'')!==q.previous)fail(409)
     put('credentials',q.person,{...record,[q.kind]:q.expiry})
-  }else if(op==='postNote'){
-    check(uuid(id)&&valid(q.text,500))
+  }else if(op==='postNote'||op==='editNote'){
+    check((op==='editNote'?valid(id,512):uuid(id))&&valid(q.text,500))
     const ranges=JSON.parse(q.bold||'[]')
     check(Array.isArray(ranges)&&ranges.length<=1000&&ranges.length%2===0&&ranges.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=q.text.length&&(!i||x>=ranges[i-1])))
     const old=get('passdowns',id)
-    if(old)need(old.owner===uid)
+    if(op==='editNote'){
+      need(old?.owner===uid)
+      if(old.body.text!==q.previous||(old.body.edited||0)!==(q.edited||0))fail(409)
+      put('passdowns',id,{...old.body,text:q.text,bold:encode(ranges),edited:Date.now()})
+    }else if(old)need(old.owner===uid)
     else put('passdowns',id,{id,text:q.text,bold:encode(ranges),owner:name,stamp:Date.now(),author:String(q.author||'').slice(0,120),excerpt:String(q.excerpt||'').slice(0,200)})
   }else if(op==='removeNote'){
     need(get('passdowns',id)?.owner===uid)
