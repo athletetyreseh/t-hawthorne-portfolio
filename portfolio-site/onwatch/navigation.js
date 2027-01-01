@@ -104,6 +104,17 @@ function connectSearch(destinations,change){
  for(const [kind,route] of Object.entries({equipment:'Equipment',restricted:'Restricted persons',visitors:'Visitors',notices:'Team',orders:'Post orders',shifts:'Schedule',locations:'Operations',contacts:'Operations',vehicles:'Operations',rules:'Operations'})){
    for(const r of data.tools[kind]||[]){
      const title=r.name||r.label||r.id
+     if(kind==='visitors'){
+       const details=[r.company,r.expected,r.until,r.card,r.contact,r.area,r.phone,r.approver,r.chg,r.jira,r.grid,
+         r.departed?'Checked out':'Checked in'].filter(Boolean).join(' · ')
+       add('Visitors','Visitors',title,details,()=>{
+         change('Visitors')
+         const row=[...main.querySelectorAll('[data-visit-id]')].find(item=>item.dataset.visitId===r.id)
+         row?.querySelector('.visitExpand[aria-expanded=false]')?.click()
+         row?.scrollIntoView({block:'center'})
+       })
+       continue
+     }
      add(appNames[route]||route,route,title,[r.assigned,r.details,r.notes,r.state,r.holder].filter(Boolean).join(' · '),()=>jump(route,title),r.id)
    }
  }

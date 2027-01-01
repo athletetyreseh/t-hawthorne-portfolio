@@ -110,6 +110,13 @@ function equipmentView(parent,view){
      if(item.photo)el(d,'small','Leave the photo blank to keep the current one.')
    }
    const photo=upload(d)
+   if(item&&!item.holder)button(d,'Delete item',()=>{
+     const confirmation=modal('Delete '+item.label+'?')
+     action(confirmation,'Delete',()=>({op:'inventoryDelete',id:item.id,previous:item.revision}),()=>{
+       d.close()
+       detail?.close()
+     })
+   })
    action(d,item?'Save changes':'Add item',()=>{
      if(!label.value.trim())throw Error('Enter an item name.')
      if(count&&!count.reportValidity())return
@@ -163,6 +170,7 @@ function equipmentView(parent,view){
        },()=>{chosen.clear();d.close()})
      })
    }
+   if(list.some(x=>x.visitorId)){el(d,'p','Return this card from the visitor record.');return}
    if(out&&list.some(x=>x.issue)){el(d,'p','Unavailable until repaired.');return}
    el(d,'p',out?'Check out to '+(view.profile.name||view.name)+'?':'Confirm return to '+view.site+'?')
    action(d,out?'Check out':'Check in',()=>({op:'inventoryBatch',out,items:list.map(x=>({id:x.id,previous:x.revision}))}),()=>chosen.clear())
@@ -215,7 +223,7 @@ function equipmentView(parent,view){
      picture(card,x);describe(card,x)
      const select=el(tile,'input')
      select.type='checkbox';select.ariaLabel='Select '+x.label;select.checked=chosen.has(x.id)
-     select.disabled=!select.checked&&(chosen.size>=25||chosen.size>0&&!!chosen.values().next().value.holder!==!!x.holder||!!x.issue&&!x.holder)
+     select.disabled=!select.checked&&(chosen.size>=25||chosen.size>0&&!!chosen.values().next().value.holder!==!!x.holder||!!x.issue&&!x.holder||!!x.visitorId)
      select.onclick=()=>{if(select.checked)chosen.set(x.id,x);else chosen.delete(x.id);render()}
    }
    const log=el(wrap,'details');el(log,'summary','Equipment history')

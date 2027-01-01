@@ -89,7 +89,7 @@ export async function workspace(db,token,q,control={}){
     // Only shared board and register fields are eligible for historical lookup.
     const fields={
       activity:['$[2]','$[4]'], passdowns:['$.owner','$.text'],
-      visitors:['$.name','$.by'], equipmentHistory:['$.label','$.event']
+      visitors:['$.name',"$.company","$.card","$.contact","$.area","$.phone","$.expected","$.until","$.approver","$.chg","$.jira","$.grid","$.by"], equipmentHistory:['$.label','$.event']
     }
     check(Object.hasOwn(fields,q.kind))
     const projection=fields[q.kind].map(path=>"coalesce(json_extract(body,'"+path+"'),'')")
@@ -156,6 +156,19 @@ export async function workspace(db,token,q,control={}){
     check(valid(id,512)&&encode(body).length<450000)
     writes.push(sql('INSERT OR REPLACE INTO ow_records VALUES(?,?,?,?,?,?)',site,kind,id,owner,stamp,encode(body)))
     records.set(key(kind,id),{kind,id,owner,stamp,body})
+  }
+  const displayName=personalProfile.name||name
+  const manageInventory=manager||role==='Supervisor'
+  function remove(kind,id){
+    writes.push(sql('DELETE FROM ow_records WHERE site=? AND kind=? AND id=?',site,kind,id))
+    records.delete(key(kind,id))
+  }
+  function visitorCard(item,visit){
+    const stamp=Date.now(),revision=crypto.randomUUID()
+    const changed={...item,holder:visit?.name||'',visitorId:visit?.id||'',revision,stamp,by:displayName}
+    put('equipment',item.id,changed)
+    const {id,label,type,number,holder,by}=changed
+    put('equipmentHistory',revision,{id,label,type,number,holder,by,stamp,revision,event:visit?'Issued to '+visit.name:'Visitor card returned'})
   }
   const categories=()=>{
     const overrides=get('incidentCatalog','site')?.body||{}
@@ -272,14 +285,35 @@ export async function workspace(db,token,q,control={}){
       check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date)
     }
     if(visit.until)check(visit.expected&&visit.until>=visit.expected)
-    if(!get('visitors',id))put('visitors',id,visit)
-  }else if(op==='visitorOut'){
-    const old=get('visitors',id)?.body
-    if(!old||old.departed)fail(409)
-    put('visitors',id,{...old,departed:Date.now(),outBy:name})
+    if(!get('visitors',id)){
+      if(q.cardId){
+        const item=get('equipment',q.cardId)?.body
+        if(!item||item.type!==2||item.holder||item.issue)fail(409)
+        visit.cardId=item.id
+        visit.card=item.number||item.label
+        visitorCard(item,visit)
+      }
+      put('visitors',id,visit)
+    }
+  }else if(op==='visitorOut'||op==='visitorDelete'){
+    const old=get('visitors',id)
+    if(!old)fail(409)
+    if(op==='visitorDelete')need(manageInventory||old.owner===uid)
+    else if(old.body.departed)fail(409)
+    const item=get('equipment',old.body.cardId)?.body
+    if(item?.visitorId===id)visitorCard(item,null)
+    if(op==='visitorDelete')remove('visitors',id)
+    else put('visitors',id,{...old.body,departed:Date.now(),outBy:displayName})
+  }else if(op==='inventoryDelete'){
+    need(manageInventory)
+    const item=get('equipment',id)?.body
+    if(!item||item.holder||item.revision!==q.previous)fail(409)
+    remove('equipment',id)
+    const revision=crypto.randomUUID(),{label,type,number}=item
+    put('equipmentHistory',revision,{id,label,type,number,holder:'',by:displayName,stamp:Date.now(),revision,event:'Deleted'})
   }else if(['inventory','inventoryEdit','inventoryBatch','inventoryCategory','inventoryIssue','inventoryResolve'].includes(op)){
-    const manage=manager||role==='Supervisor'
-    const actor=personalProfile.name||name
+    const manage=manageInventory
+    const actor=displayName
     function photo(){
       if(!q.photo)return ''
       check(typeof q.photo==='string'&&q.photo.length<=125000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(q.photo))
@@ -323,7 +357,7 @@ export async function workspace(db,token,q,control={}){
       check(Array.isArray(q.items)&&q.items.length>0&&q.items.length<=25&&typeof q.out==='boolean')
       for(const ref of q.items){
         const item=get('equipment',ref.id)?.body
-        if(!item||item.revision!==ref.previous||!!item.holder===q.out)fail(409)
+        if(!item||item.visitorId||item.revision!==ref.previous||!!item.holder===q.out)fail(409)
         check(!q.out||!item.issue)
         save({...item,holder:q.out?actor:''},q.out?'Issued to '+actor:'Returned by '+item.holder)
       }
@@ -347,7 +381,7 @@ export async function workspace(db,token,q,control={}){
         check(count===null||Number.isInteger(count)&&count>0&&count<=999)
         save({...old,id:itemId,label,type,holder:old?.holder||'',number,count,color:q.color||'#828282',photo:photo()||old?.photo||''},edit?'Updated':'Added')
       }else{
-        check(!holder||!old.issue)
+        check(!old.visitorId&&(!holder||!old.issue))
         save({...old,holder},holder?'Issued to '+holder:'Returned by '+old.holder)
       }
     }
@@ -589,6 +623,12 @@ export async function workspace(db,token,q,control={}){
     result.joins=[...records.values()].filter(r=>r.kind==='joinRequest'&&r.body.status==='Pending').map(({id,body})=>({id,name:body.name,login:body.login}))
   }
   if(manager){result.mailPilot=mailPilot;result.staff=staff;result.routing=get('routing','site')?.body||{}}
+  const [accountProfiles]=await db.batch([sql(`SELECT l.member,p.body FROM ow_links l
+    JOIN ow_account_profiles p ON p.account=l.account
+    JOIN ow_members m ON m.id=l.member AND m.site=? AND m.enabled=1`,site)])
+  const profiles=new Map(accountProfiles.results.map(row=>[row.member,JSON.parse(row.body)]))
+  const profileFor=id=>id===uid?personalProfile:profiles.get(id)||get('profile',id)?.body||{}
+  result.activityPhotos={}
   const counts=new Map()
   for(const {kind,id,owner,body} of records.values()){
     if(kind==='training'){
@@ -602,13 +642,23 @@ export async function workspace(db,token,q,control={}){
       }
       if(body.state!=='Archived')counts.set(body.template,(counts.get(body.template)||0)+1)
     }else if(kind==='activity'){
-      result.activity.push(body)
+      const profile=profileFor(owner)
+      const who=profile.name||body[2]
+      const label=who!==body[2]&&body[3]==='scans'?body[4].replace(/^\[Officer\] [^·]+ · /,''):body[4]
+      result.activity.push([body[0],body[1],who,body[3],label])
+      if(profile.photo)result.activityPhotos[who]=profile.photo
       if(body[3]==='hours'&&/^Clocked (in|out) · ([01]\d|2[0-3]):[0-5]\d$/.test(body[4])&&body[1]<Date.now()+300000){
         if(!duty.has(owner)||body[1]>=duty.get(owner)[1])duty.set(owner,body)
       }
     }
     else if(kind==='passdowns'||shared.has(kind)||can(permissions[kind])||kind==='shifts'&&body.assigned===name||kind==='requests'&&[body.assigned,body.owner].includes(name)){
       const {likes=[],acks=[],...entry}=body
+      if(kind==='passdowns'||kind==='notices'){
+        const profile=profileFor(owner)
+        if(profile.name)entry[kind==='passdowns'?'owner':'name']=profile.name
+        if(profile.photo)result.activityPhotos[entry[kind==='passdowns'?'owner':'name']]=profile.photo
+      }
+      if(kind==='visitors')entry.canDelete=manageInventory||owner===uid
       if(kind==='passdowns')entry.mine=owner===uid
       if(['notices','orders'].includes(kind)){
         entry.seen=acks.includes(uid)
@@ -623,7 +673,7 @@ export async function workspace(db,token,q,control={}){
     if(!person.enabled||!event)continue
     if(person.id===uid)result.lastClock={id:event[0],stamp:event[1],value:event[4]}
     if(event[4].startsWith('Clocked in'))result.duty.push({
-      name:person.name,stamp:event[1],time:event[4].slice(-5),photo:get('profile',person.id)?.body.photo||''
+      name:profileFor(person.id).name||person.name,stamp:event[1],time:event[4].slice(-5),photo:profileFor(person.id).photo||''
     })
   }
   const phoenixOffset=7*3600000

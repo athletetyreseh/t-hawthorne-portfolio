@@ -208,27 +208,27 @@ function homeDashboard(tabs,change){
  function row(card,name,message,time,target,photo,method){
    const line=button(card,'',()=>change(target))
    line.className='board-item'
-   if(method)scanBadge(line,method)
-   else{
+   {
      const avatar=el(line,'span',initials(name))
      avatar.className='site-avatar'
      if(photo){avatar.replaceChildren();el(avatar,'img').src=photo}
    }
    const copy=el(line,'div')
    el(copy,'strong',name)
+   if(method)scanBadge(copy,method)
    if(time)el(copy,'small',new Date(time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Phoenix'}))
    el(copy,'p',message)
  }
  if(data.tools.passdowns.length){
  const notes=panel('Pass-down','Pass-down');notes.classList.add('primary-feed')
  for(const p of data.tools.passdowns.slice(-10).reverse())
-   row(notes,p.owner,p.text,p.stamp,'Pass-down',data.duty.find(person=>person.name===p.owner)?.photo)
+   row(notes,p.owner,p.text,p.stamp,'Pass-down',data.activityPhotos?.[p.owner])
  }
  if(data.activity.length){
  const live=panel('Live site activity','Activity');live.classList.add('primary-feed')
  for(const [,time,name,kind,text] of data.activity.slice(0,10)){
    const entry=activityDetails(name,kind,text)
-   row(live,entry.who,kind==='scans'?'Scanned · '+entry.message:entry.message,time,'Activity',null,entry.method)
+   row(live,entry.who,kind==='scans'?'Scanned · '+entry.message:entry.message,time,'Activity',data.activityPhotos?.[name],entry.method)
  }
  }
  const faults=['Supervisor','Site manager'].includes(data.role)?data.tools.equipment.filter(x=>x.issue):[]
@@ -236,12 +236,12 @@ function homeDashboard(tabs,change){
  const team=panel('Team board','Team')
  if(faults.length)button(team,'●  Equipment issues · '+faults.length,()=>change('Team'))
  if(data.joins?.length)button(team,'●  '+data.joins.length+' pending site requests',()=>change('Team'))
- for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,(n.category||"Announcement")+" · "+n.details,n.stamp,'Team')
+ for(const n of (data.tools.notices||[]).slice(-3).reverse())row(team,n.name,(n.category||"Announcement")+" · "+n.details,n.stamp,'Team',data.activityPhotos?.[n.name])
  }
  const visitors=data.tools.visitors.filter(v=>!v.departed)
  if(visitors.length){
  const list=panel('Visitors · '+visitors.length,'Visitors')
- for(const v of visitors.slice(-3).reverse())row(list,v.name,'Checked in',v.arrived,'Visitors')
+ for(const v of visitors.slice(-3).reverse())row(list,v.name,[v.company,v.card&&'Card '+v.card,v.area].filter(Boolean).join(' · ')||'Checked in',v.arrived,'Visitors',v.photo)
  }
  boards.dataset.count=boards.childElementCount
  boards.hidden=!boards.childElementCount

@@ -59,22 +59,22 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=13">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=14">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=10"></script>
 <script src="/onwatch/report-editor.js?v=7"></script>
-<script src="/onwatch/navigation.js?v=5"></script>
+<script src="/onwatch/navigation.js?v=6"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
 <link rel="stylesheet" href="/onwatch/master.css">
 <link rel="stylesheet" href="/onwatch/schedule-overview.css">
 <script src="/onwatch/schedule-overview.js"></script>
 <link rel="stylesheet" href="/onwatch/inventory.css?v=5">
-<script src="/onwatch/inventory.js?v=3"></script>
+<script src="/onwatch/inventory.js?v=4"></script>
 <script src="/onwatch/master.js?v=2"></script>
 <script src="/onwatch/torch.js"></script>
-<script src="/onwatch/home.js?v=20"></script>
+<script src="/onwatch/home.js?v=21"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -532,7 +532,9 @@ function registers(){
  }
  if(tab==='Visitors'){
    const form=el(main,'details');form.className='visitForm'
-   el(form,'summary','＋  Add visitor')
+   const addVisitor=el(form,'summary')
+   addVisitor.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M19 7v8m-4-4h8"/></svg>'
+   el(addVisitor,'span','Add visitor')
    const fields={name:'Visitor name',company:'Company',expected:'Expected date',until:'Through (optional)',card:'Card number',contact:'Point of contact',phone:'Contact phone',area:'Area',approver:'Approver',chg:'CHG',jira:'Jira',grid:'GRID (data center only)'}
    const groups=[
      ['Name','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0','name'],
@@ -559,7 +561,12 @@ function registers(){
      const host=keys.includes('grid')?el(pane,'details'):pane
      if(host!==pane)el(host,'summary','CHG / Jira / GRID')
      for(const key of keys){
-       const field=controls[key]=input(host,fields[key])
+       const cards=key==='card'?tools.equipment.filter(item=>item.type===2&&!item.holder&&!item.issue):null
+       const field=controls[key]=input(host,fields[key],cards?['No card']:null)
+       if(cards){
+         field.options[0].value=''
+         for(const item of cards)el(field,'option',item.number?item.number+' · '+item.label:item.label).value=item.id
+       }
        field.maxLength=120
        if(key==='expected'||key==='until')field.type='date'
        if(key==='phone')field.type='tel'
@@ -585,7 +592,7 @@ function registers(){
      const visit=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value.trim()]))
      if(!visit.name){select(0);controls.name.focus();return}
      if(visit.until&&(!visit.expected||visit.until<visit.expected)){select(3);alert('Enter a valid expected date range.');return}
-     api({op:'visitorIn',id:crypto.randomUUID(),...visit,photo:photo()})
+     api({op:'visitorIn',id:crypto.randomUUID(),...visit,card:'',cardId:visit.card,photo:photo()})
    }).className='primary'
    for(const out of [false,true]){
      el(main,'h3',out?'Recent departures':'On site')
@@ -593,18 +600,34 @@ function registers(){
      if(!list.length)el(main,'small',out?'No departures':'No visitors on site')
      for(const x of list){
        const row=el(main,'article');row.className='visitBar'
-       const info=el(row,'div')
+       row.dataset.visitId=x.id
+       const header=el(row,'div');header.className='visitHeader'
+       const clock=el(header,'span')
+       clock.className=out?'visitClock out':'visitClock'
+       clock.setAttribute('role','img')
+       clock.setAttribute('aria-label',out?'Checked out':'Checked in')
+       clock.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+       const info=el(header,'div');info.className='visitInfo'
        if(x.photo){const img=el(info,'img');img.src=x.photo;img.alt=x.name}
        else el(info,'span').innerHTML=tabs[0].innerHTML
        for(const [title,value] of [['Name',x.name],['Company',x.company],['Expected',[x.expected,x.until].filter(Boolean).join(' – ')],['Card',x.card],['POC',x.contact],['Area',x.area]]){
          const cell=el(info,'div');el(cell,'small',title);el(cell,'strong',value||'—')
        }
-       const extra=['phone','approver','chg','jira','grid'].filter(k=>x[k])
-       if(extra.length){const more=el(row,'details');el(more,'summary','Contact & references');for(const k of extra)el(more,'div',fields[k]+' · '+x[k])}
-       const status=el(row,'footer');status.className=out?'departed':'arrived'
-       el(status,'span','Checked in · '+stamp(x.arrived)+' · '+x.by)
-       if(out)el(status,'span','Checked out · '+stamp(x.departed)+' · '+x.outBy)
-       else button(status,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
+       const detail=el(row,'section');detail.className='visitDetail';detail.hidden=true
+       const expand=button(header,'⌄',()=>{
+         detail.hidden=!detail.hidden
+         expand.setAttribute('aria-expanded',String(!detail.hidden))
+       })
+       expand.className='visitExpand'
+       expand.setAttribute('aria-label','Visitor details')
+       expand.setAttribute('aria-expanded','false')
+       for(const key of ['phone','approver','chg','jira','grid'])if(x[key])el(detail,'div',fields[key]+' · '+x[key])
+       el(detail,'div','Checked in · '+stamp(x.arrived)+' · '+x.by)
+       if(out)el(detail,'div','Checked out · '+stamp(x.departed)+' · '+x.outBy)
+       else button(detail,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
+       if(x.canDelete)button(detail,'Delete visitor',()=>{
+         if(confirm('Delete the visit for '+x.name+'?'))api({op:'visitorDelete',id:x.id})
+       })
      }
    }
 
@@ -716,7 +739,10 @@ function draw(){
    })
    return
  }
- if(board)button(main,'← Back',()=>change('Home'))
+ if(board){
+   const back=button(main,'←',()=>change('Home'))
+   back.className='board-back';back.setAttribute('aria-label','Back')
+ }
  el(main,'h2',appNames[tab]||tab)
  if(tab==='More'){
    const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
