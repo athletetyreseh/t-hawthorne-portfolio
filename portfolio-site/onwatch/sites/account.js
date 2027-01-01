@@ -8,7 +8,7 @@ if(/^#invite=([A-F0-9]{12}|[A-F0-9]{32})$/.test(location.hash)){
   history.replaceState(null,'',location.pathname)
 }
 const params = new URLSearchParams(location.search);
-let screen = params.has('companies') ? 'companies' : params.has('manage') ? 'manage' : 'sites';
+let screen = params.has('signup') ? 'signup' : params.has('companies') ? 'companies' : params.has('manage') ? 'manage' : 'sites';
 if (location.hash.startsWith('#android=')) {
   const challenge = location.hash.slice(9);
   if (/^[a-zA-Z0-9_-]{43}$/.test(challenge)) {
@@ -151,6 +151,14 @@ async function render() {
     }
     return;
   }
+  const billingReturn = sessionStorage.getItem('owBillingReturn')
+  if(billingReturn && !challenge && !sessionStorage.getItem('siteInvite')){
+    sessionStorage.removeItem('owBillingReturn')
+    if(Number(billingReturn)>Date.now()){
+      location.replace('/onwatch/billing/')
+      return
+    }
+  }
   const code=sessionStorage.getItem('siteInvite')
   if(code){
     title.textContent='Join site'
@@ -173,6 +181,7 @@ async function render() {
   const companies = account.companies || [];
   if (screen === 'companies') {
     title.textContent = 'Companies';
+    if(account.owner)link(panel,'Review plan requests','/onwatch/billing/#requests');
     if(account.mailTest){
       button(panel,'Send test PDF to my email',async()=>{
         await api('testReportMail');
@@ -189,6 +198,7 @@ async function render() {
       add(card,'summary',company.name);
       add(card,'p',company.address || 'Company address has not been added');
       if (company.role === 'Admin') {
+        link(card,'Billing and plans','/onwatch/billing/?company='+encodeURIComponent(company.id));
         const settings = add(card,'details');
         add(settings,'summary','General information');
         const entry = add(settings,'form');

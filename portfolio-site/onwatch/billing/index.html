@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Company billing — OnWatch</title>
+<link rel="icon" href="/onwatch/logo.png">
+<link rel="stylesheet" href="/onwatch/front/site.css">
+<link rel="stylesheet" href="billing.css">
+<script type="module" src="billing.js"></script>
+</head>
+<body>
+<header class="wrap"><a class="brand" href="/"><i></i>OnWatch</a><a href="/onwatch/sites/" id="account">My account</a></header>
+<main class="wrap">
+<p class="kicker"><a href="/#pricing">← Compare plans</a></p>
+<h1>Company billing</h1>
+<p class="introtext">Review the proposed pricing and choose a billing contact. OnWatch will review your request before arranging payment. No charge today.</p>
+<p role="status" id="status">Checking account…</p>
+<div id="layout" hidden>
+<section>
+<div id="auth" hidden>
+<h3>Sign in to request a plan</h3>
+<p>Only company administrators can submit or update a plan request.</p>
+<a class="pill" href="/onwatch/sites/">Sign in</a> <a class="secondary" href="/onwatch/sites/?signup=1">Create account</a>
+</div>
+<form id="setup" hidden>
+<h3>Set up a company</h3>
+<p>You don’t administer any companies yet. If your company is already on OnWatch, ask its administrator to handle billing.</p>
+<label>New company name<input required maxlength="55" name="name"></label>
+<button class="pill">Create company</button>
+</form>
+<form id="billing" hidden>
+<label>Company<select id="company"></select></label>
+<div id="current" hidden><strong></strong><p></p><button type="button" id="withdraw">Withdraw request</button></div>
+<label>Billing email<input type="email" id="email" autocomplete="email" required maxlength="254" placeholder="billing@example.com"></label>
+<button class="pill" id="submit">Request plan</button>
+</form>
+</section>
+<article>
+<h3>Plan details</h3>
+<label>Plan<select id="plan"></select></label>
+<label>Billing cycle<select id="cycle"><option value="monthly">Monthly</option><option value="annual">Yearly · 2 months free</option></select></label>
+<p id="capacity"></p>
+<output id="total"></output>
+<ul id="features"></ul>
+</article>
+</div>
+<section id="requests" hidden><h2>Plan requests</h2><div></div></section>
+</main>
+</body></html>

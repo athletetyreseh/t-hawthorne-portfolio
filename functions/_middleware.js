@@ -1,6 +1,6 @@
 // This Pages deployment also serves the existing portfolio. Only expose OnWatch
 // and its required application endpoints on the OnWatch hostname.
-export function onRequest({request,next}){
+export async function onRequest({request,next,env}){
   const url=new URL(request.url)
   const path=url.pathname
   if(['t-hawthorne.com','www.t-hawthorne.com'].includes(url.hostname)&&
@@ -9,10 +9,16 @@ export function onRequest({request,next}){
     return Response.redirect(url,302)
   }
   if(!['onwatchops.com','www.onwatchops.com'].includes(url.hostname))return next()
-  if(url.hostname==='www.onwatchops.com'||url.pathname==='/'){
+  if(url.hostname==='www.onwatchops.com'){
     url.hostname='onwatchops.com'
-    if(url.pathname==='/')url.pathname='/onwatch/'
     return Response.redirect(url,308)
+  }
+  if(path==='/'&&['GET','HEAD'].includes(request.method)){
+    url.pathname='/onwatch/front/'
+    const asset=await env.ASSETS.fetch(new Request(url,request))
+    const response=new Response(asset.body,asset)
+    response.headers.delete('X-Robots-Tag')
+    return response
   }
   if(['GET','HEAD'].includes(request.method)&&(path.startsWith('/private/')||path.startsWith('/badges/'))){
     url.hostname='t-hawthorne.com'

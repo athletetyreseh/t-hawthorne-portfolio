@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OnWatch — Security patrols, reports and shift handoffs</title>
+<meta name="description" content="Run security patrols, document incidents, track keys and hand off shifts in OnWatch. Explore the Android and web app and compare plans by site.">
+<meta name="theme-color" content="#080809">
+<link rel="canonical" href="https://onwatchops.com/">
+<link rel="icon" href="/onwatch/logo.png">
+<link rel="preload" href="/onwatch/front/geist.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/onwatch/front/site.css">
+<script type="module" src="/onwatch/front/site.js"></script>
+</head>
+<body>
+<a class="notice" href="#product" data-view="notes">See how Pass-down connects shifts <span class="arr">→</span></a>
+<header class="wrap">
+<a class="brand" href="/" aria-label="OnWatch home"><i></i>OnWatch</a>
+<nav id="links"><a href="#product">Product</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="/onwatch/billing/">Billing</a></nav>
+<div class="actions"><a class="login" href="/onwatch/sites/">Sign in</a><a class="pill" href="/onwatch/sites/?signup=1">Get started <span class="chev"></span></a>
+<button id="menu" aria-label="Navigation" aria-controls="links" aria-expanded="false"><span></span><span></span></button></div>
+</header>
+<main>
+<section class="wrap intro">
+<h1>Meet OnWatch<br><span>Security operations in one place.</span></h1>
+<div class="ctas"><a class="pill" href="/onwatch/sites/?signup=1">Get started <span class="chev"></span></a><a class="tour" href="#product" data-view="home"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8.8" stroke="currentColor"/><path d="M8 6.5v7l5.5-3.5Z" fill="currentColor"/></svg> Take a tour</a></div>
+<div class="stage" aria-label="Interactive patrol preview with sample data">
+<aside class="apps glass"><strong><i></i> OnWatch</strong>
+<a href="#product" data-view="home"><b class="art home"></b>Shift</a>
+<a href="#product" data-view="activity"><b class="art patrol"></b>Patrol</a>
+<a href="#product" data-view="notes"><b class="art notes"></b>Pass-down</a>
+<a href="#product" data-view="keys"><b class="art keys"></b>Equipment</a>
+<a href="#product" data-view="activity"><b class="art activity"></b>Live activity</a>
+</aside>
+<div class="dashboard glass">
+<div class="split"><label class="site"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0116 0Z"/><circle cx="12" cy="10" r="2.6"/></svg><select aria-label="Preview site" id="location"><option>Union Square</option><option>Harbor Center</option></select><span class="chev"></span></label><small>Sample data</small></div>
+<div class="split metric"><div>Checkpoint scans<output id="number"></output></div>
+<div class="switch" id="ranges" role="group" aria-label="Chart time range"><button data-range="24">24h</button><button data-range="7">7d</button><button data-range="30">30d</button></div></div>
+<div class="plot"><div id="grid"></div><div id="bars" tabindex="0" role="group" aria-label="Checkpoint scans. Use left and right arrow keys to inspect values."></div><div id="tip" hidden></div><div id="axis"></div></div>
+<div class="stats"></div>
+</div>
+<aside class="feed glass"><strong><em></em> Live activity</strong><div id="events"></div></aside>
+</div>
+</section>
+<section class="wrap block features" id="product">
+<div><p class="kicker">Product tour</p><h2>From the first scan<br><span>to the next shift.</span></h2>
+<div class="steps">
+<button data-view="home"><b class="art home"></b>Start a shift<span>Clock in and see who’s on duty. Open a post order or check the latest site updates before heading out.</span></button>
+<button data-view="activity"><b class="art activity"></b>Follow a patrol<span>Scan QR codes or tap NFC tags at checkpoints. Supervisors can see who scanned each point, when and how.</span></button>
+<button data-view="keys"><b class="art keys"></b>Track keys and equipment<span>See which keys are available and who checked out the rest. Use photos to identify the right set.</span></button>
+<button data-view="notes"><b class="art notes"></b>Hand off with Pass-down<span>Leave a note for the next officer, reply to a question or add a photo so the next shift has the details.</span></button>
+</div></div>
+<div class="showcase"><div class="phone"><img id="screen" alt="OnWatch home with shift totals and Pass-down notes" width="412" height="830" src="/onwatch/front/home.jpg" loading="lazy"></div></div>
+</section>
+<section id="pricing" class="wrap block">
+<div class="split plansHeading"><div><p class="kicker">Preview pricing</p><h2>Choose your coverage.</h2></div>
+<div class="switch" id="cycles" role="group" aria-label="Billing cycle"><button data-cycle="monthly">Monthly</button><button data-cycle="annual">Yearly <span>Save 2 months</span></button></div></div>
+<div id="plans"></div>
+<p class="fine">Proposed prices in USD per company. Staff working across sites count once. All plans start with a request for review. <a href="/onwatch/billing/">Manage billing →</a></p>
+</section>
+<section class="wrap block faq" id="faq">
+<h2>Common questions</h2>
+<div>
+<details><summary>Can my team use phones and computers?</summary><p>Yes. Use OnWatch on Android for patrols in the field and open the same site on the web to review scans, reports and shift notes.</p></details>
+<details><summary>How do officers prove they visited a checkpoint?</summary><p>Managers pair a QR code or NFC tag with the checkpoint. Each recorded visit includes the officer, time and scan method. A checkpoint can also require a photo.</p></details>
+<details><summary>What can I include in a report?</summary><p>Record the time, location, incident category and narrative. Attach photos and export a PDF with your company’s logo and contact information.</p></details>
+<details><summary>How do I get my team started?</summary><p>Create an account, set up your company and add a site. Invite your team from the workspace. If your company already uses OnWatch, ask your manager for an invitation.</p></details>
+<details><summary>When will I be charged?</summary><p>Creating an account and requesting a plan won’t charge you. Your company administrator chooses a plan and a billing contact. OnWatch reviews the request and follows up before payment.</p></details>
+</div>
+</section>
+</main>
+<footer class="wrap"><a class="brand" href="/"><i></i>OnWatch</a><a href="#product">Product</a><a href="#pricing">Pricing</a><a href="/onwatch/billing/">Billing</a><a href="/onwatch/sites/">Sign in</a></footer>
+</body></html>

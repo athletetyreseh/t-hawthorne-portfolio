@@ -1,3 +1,4 @@
+import {billing} from '../_shared/billing.js'
 import {loginProviders,authenticateProvider} from '../_shared/onwatch-login.js'
 import {sendNotice} from '../_shared/report-notice.js'
 import {setup,hash,reply} from '../_shared/onwatch.js'
@@ -186,6 +187,9 @@ export async function accounts({env,request},verifiedOwner=''){
       return reply(result,result.error?503:200)
     }
     const companyAccess=id=>sql('SELECT c.id,c.name,c.address,ca.role FROM ow_companies c JOIN ow_company_accounts ca ON ca.company=c.id WHERE ca.account=? AND c.id=?',a.id,id).first()
+    if(['billing','billingQueue','reviewBilling','requestPlan','withdrawPlan'].includes(op)){
+      return await billing({db,sql,list,companyAccess,check,owner,q,now})
+    }
     // Associate the two existing workspaces with company metadata while keeping
     // their site identifiers, report history and membership credentials intact.
     if(owner&&['list','create'].includes(op)){
