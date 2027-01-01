@@ -59,7 +59,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=14">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=15">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -496,6 +496,16 @@ document.addEventListener('click',event=>{
    else if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()
  }
 })
+function feedHeading(parent,name,time){
+ const heading=el(parent,parent.tagName==='DETAILS'?'summary':'header')
+ const avatar=el(heading,'span');avatar.className='site-avatar'
+ const photo=data.activityPhotos?.[name]
+ if(photo)Object.assign(el(avatar,'img'),{src:photo,alt:''})
+ else avatar.textContent=initials(name)
+ const identity=el(heading,'div');el(identity,'strong',name)
+ el(identity,'small',new Date(time).toLocaleString())
+ return heading
+}
 function registers(){
  const tools=data.tools
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
@@ -509,13 +519,23 @@ function registers(){
    el(main,'strong',data.sitePosition||p.position||data.role)
    const assigned=el(main,'section')
    el(assigned,'h3','Assigned sites')
-   const rows=el(assigned,'div')
+   const rows=el(assigned,'div');rows.className='assignedSites'
    const renderSites=sites=>{
      rows.replaceChildren()
      for(const x of sites){
-       const b=button(rows,(x.siteLabel||x.site)+' · '+x.role+(x.id===data.id?' ✓':''),switchWorkspace)
-       if(x.company)el(b,'small',x.company)
-       for(const logo of [x.logo,x.clientLogo])if(logo?.startsWith('data:image/'))Object.assign(el(b,'img'),{src:logo,width:42,height:42,alt:''})
+       const b=button(rows,'',async()=>{
+         if(x.id===data.id)return
+         if(editing&&!confirm('Discard unsaved changes and switch sites?'))return
+         try{await siteAccount({op:'open',id:x.id});location.reload()}
+         catch(error){$('#error').textContent=error.message}
+       })
+       const logo=x.clientLogo||x.logo
+       const emblem=el(b,'span')
+       if(logo?.startsWith('data:image/'))Object.assign(el(emblem,'img'),{src:logo,width:36,height:36,alt:''})
+       else emblem.textContent=initials(x.siteLabel||x.site)
+       const label=el(b,'div');el(label,'strong',x.siteLabel||x.site)
+       el(label,'small',[x.company,x.role].filter(Boolean).join(' · '))
+       el(b,'span',x.id===data.id?'Current':'→')
      }
    }
    renderSites([data])
@@ -602,10 +622,15 @@ function registers(){
        const row=el(main,'article');row.className='visitBar'
        row.dataset.visitId=x.id
        const header=el(row,'div');header.className='visitHeader'
-       const clock=el(header,'span')
+       const punch=()=>{
+         if(out&&x.returnVisit)return
+         if(!confirm((out?'Check in ':'Check out ')+x.name+'?'))return
+         api(out?{op:'visitorReturn',id:crypto.randomUUID(),previous:x.id}:{op:'visitorOut',id:x.id})
+       }
+       const clock=button(header,'',punch)
+       clock.disabled=!!(out&&x.returnVisit)
        clock.className=out?'visitClock out':'visitClock'
-       clock.setAttribute('role','img')
-       clock.setAttribute('aria-label',out?'Checked out':'Checked in')
+       clock.setAttribute('aria-label',out?'Check in again':'Check out')
        clock.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
        const info=el(header,'div');info.className='visitInfo'
        if(x.photo){const img=el(info,'img');img.src=x.photo;img.alt=x.name}
@@ -618,13 +643,14 @@ function registers(){
          detail.hidden=!detail.hidden
          expand.setAttribute('aria-expanded',String(!detail.hidden))
        })
+       header.addEventListener('click',event=>{if(!event.target.closest('button'))expand.click()})
        expand.className='visitExpand'
        expand.setAttribute('aria-label','Visitor details')
        expand.setAttribute('aria-expanded','false')
        for(const key of ['phone','approver','chg','jira','grid'])if(x[key])el(detail,'div',fields[key]+' · '+x[key])
        el(detail,'div','Checked in · '+stamp(x.arrived)+' · '+x.by)
        if(out)el(detail,'div','Checked out · '+stamp(x.departed)+' · '+x.outBy)
-       else button(detail,'Check out',()=>{if(confirm('Check out '+x.name+'?'))api({op:'visitorOut',id:x.id})})
+       else button(detail,'Check out',punch)
        if(x.canDelete)button(detail,'Delete visitor',()=>{
          if(confirm('Delete the visit for '+x.name+'?'))api({op:'visitorDelete',id:x.id})
        })
@@ -635,9 +661,29 @@ function registers(){
  if(tab==='Equipment')equipmentView(main,data)
  if(tab==='Restricted persons'){
    const edit=data.rights.includes('operations')
+   const grid=el(main,'div');grid.className='restrictedGrid'
    function record(x){
-     const panel=el(main,'details')
-     const head=el(panel,'summary',x.name||'Add to site register')
+     if(!x.id){
+       const form=el(main,'details');form.className='visitForm restrictedAdd'
+       el(form,'summary','＋ Add restricted person')
+       const tabs=el(form,'div');tabs.className='visitIcons'
+       const rail=el(form,'div');rail.className='visitRail'
+       const namePane=el(rail,'div'),photoPane=el(rail,'div'),notesPane=el(rail,'div')
+       for(const [icon,label,pane] of [['♙','Name',namePane],['▣','Photo',photoPane],['≡','Notes',notesPane]]){
+         const tab=button(tabs,icon,()=>rail.scrollTo({left:pane.offsetLeft,behavior:'smooth'}))
+         tab.setAttribute('aria-label',label)
+       }
+       const name=input(namePane,'Name')
+       const photo=photoEditor(photoPane,{},true)
+       const notes=el(notesPane,'textarea');notes.setAttribute('aria-label','Notes');notes.placeholder='Notes and site instructions'
+       button(form,'Save to site',()=>{
+         if(!name.value.trim()){name.focus();return}
+         api({op:'restriction',id:crypto.randomUUID(),previous:'',name:name.value,notes:notes.value,photo:photo()})
+       }).className='primary'
+       return form
+     }
+     const panel=el(grid,'details')
+     const head=el(panel,'summary',x.name)
      if(x.photo){
        const img=document.createElement('img');img.src=x.photo;img.alt=''
        img.style='width:42px;height:42px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:12px'
@@ -846,25 +892,26 @@ function draw(){
     }
  }
  if(tab==='Pass-down'){
-    const compose=el(main,'textarea');compose.placeholder='Add a shift note';compose.setAttribute('aria-label','New pass-down');compose.maxLength=500
+    const composer=el(main,'section');composer.className='passdownComposer'
+    const compose=el(composer,'textarea');compose.placeholder='Add a shift note';compose.setAttribute('aria-label','New pass-down');compose.maxLength=500
     const id=crypto.randomUUID()
-    const preview=el(main,'blockquote')
+    const preview=el(composer,'blockquote')
     preview.hidden=true
     let reply=null,bold=[]
     compose.oninput=()=>{bold=[]}
-    button(main,'Bold selection',()=>{
+    button(composer,'Bold selection',()=>{
       const start=compose.selectionStart,end=compose.selectionEnd
       if(start===end)return
       bold=[start,end]
       compose.focus()
       compose.setSelectionRange(start,end)
     })
-    button(main,'Post to site team',()=>{
+    button(composer,'Post to site team',()=>{
       if(compose.value.trim())api({op:'postNote',id,text:compose.value,bold:JSON.stringify(bold),author:reply?.owner,excerpt:reply?.text})
     }).className='primary'
     for(const post of [...data.tools.passdowns].reverse()){
        const panel=el(main,'article');panel.dataset.note=post.id
-       el(panel,'strong',post.owner+' · '+new Date(post.stamp).toLocaleString())
+       panel.className='feedEntry noteEntry';feedHeading(panel,post.owner,post.stamp)
        if(post.excerpt)el(panel,'blockquote',post.author+' · '+post.excerpt)
        let text=el(panel,'p');text.style.whiteSpace='pre-wrap'
        let spans=JSON.parse(post.bold),at=0
@@ -881,6 +928,7 @@ function draw(){
        if(post.mine)button(panel,'Delete',()=>{if(confirm('Delete your shift note?'))api({op:'removeNote',id:post.id})})
        button(panel,(post.liked?'Unlike':'Like')+' · '+post.likeCount,()=>api({op:'likeNote',id:post.id,liked:!post.liked}))
     }
+    main.append(composer)
  }
  if(tab==='Schedule'&&data.operationsView)scheduleOverview()
  else if(tab==='Schedule')masterPlanner()
@@ -890,12 +938,14 @@ function draw(){
  }
  if(tab==='Activity'){
  if(!data.activity.length)el(main,'small','No shared activity yet.')
- for(const [,time,name,kind,text] of data.activity){
+ for(const [id,time,name,kind,text] of data.activity){
    const entry=activityDetails(name,kind,text)
-   const a=el(main,'article')
-   scanBadge(a,entry.method)
-   el(a,'small',entry.who+' · '+new Date(time).toLocaleString())
-   el(a,'div',entry.message)
+   const a=el(main,'details');a.className='feedEntry'
+   const heading=feedHeading(a,entry.who,time)
+   scanBadge(heading,entry.method)
+   el(heading,'span',entry.message)
+   el(a,'p',kind.charAt(0).toUpperCase()+kind.slice(1)+' · '+entry.message)
+   if(kind==='reports'&&data.reports.some(record=>record.id===id))button(a,'Open report',()=>openSearchReport(id))
  }
  }
  if(tab.endsWith('reports')||tab==='Reports'){
@@ -978,13 +1028,15 @@ function draw(){
  const day=String(r['Date & time']||r.Date||'').slice(0,10)
  const when=day.match(/^\d{4}-\d{2}-\d{2}$/)?day:(r.submitted||r.updated)?new Date(r.submitted||r.updated).toLocaleDateString('sv-SE'):''
  if(start.value&&when<start.value||end.value&&(!when||when>end.value)||template.selectedIndex&&template.value!==r.template||state.selectedIndex&&state.value!==r.state)continue
- const id=r['TrackTik number']?'TrackTik #'+r['TrackTik number']:'OW-'+r.id.slice(0,8).toUpperCase()
+ const id=r.reportNumber||(r['TrackTik number']?'#'+r['TrackTik number']:'OW-'+r.id.slice(0,8).toUpperCase())
  const text=[id,data.site,when,Number(r.form)===0?'DAR':'',...Object.values(r).filter(v=>typeof v==='string'&&!v.startsWith('data:'))].join(' ').toLowerCase()
  if(!terms.every(term=>text.includes(term)))continue
- const a=el(list,'details');a.dataset.reportId=r.id
+ const a=el(list,'details');a.dataset.reportId=r.id;a.style.setProperty('--report-hue',String((Number(r.form)||0)*137.508%360))
  const summary=el(a,'summary')
  const plus=el(summary,'span','+');plus.className='previewPlus'
- for(const v of [id,r.template,when,r.owner,r.state])el(summary,'span',v||'—')
+ el(summary,'span',id).className='reportNumber'
+ const templateName=String(r.template||'').replace(data.site+' · ','')
+ for(const v of [templateName,when,r.owner,r.state])el(summary,'span',v||'—')
  reportPreview(a,plus,r,id)
  const brief=[r['Incident type'],r.Location,r.Description||r.Narrative||r.Notes].filter(Boolean).join(' · ')
  if(brief)el(a,'p',brief.slice(0,550))

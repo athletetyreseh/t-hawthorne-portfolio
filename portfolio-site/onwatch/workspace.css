@@ -251,3 +251,28 @@ article.visitBar{margin:6px 0}
 .visitDetail button{margin:8px 8px 0 0}
 .visitForm>summary{display:flex;align-items:center;gap:8px}
 .board-item div .scan-method{display:inline-flex;width:18px;height:18px;vertical-align:middle;margin-left:6px}
+
+.visitClock{padding:0;min-width:36px;min-height:36px;background:transparent;border:0}
+.visitHeader{cursor:pointer}
+.report-history [data-report-id]>summary{background:hsl(var(--report-hue) 32% 19%);color:#fff;border:0;border-radius:10px;min-height:44px;padding:5px 8px;grid-template-columns:24px minmax(0,1fr) minmax(0,1.6fr) repeat(3,minmax(0,1fr));font-size:13px}
+.report-history [data-report-id]>summary .previewPlus{width:23px;line-height:29px;background:#ffffff20;color:#bbb;transform:none}
+.report-history [data-report-id][open]>summary .previewPlus{transform:rotate(45deg)}
+.reportNumber{background:#0006;padding:5px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.report-history [data-report-id]>summary{grid-template-columns:24px max-content minmax(0,1fr)}.report-history .previewPlus{grid-row:span 2}}
+.assignedSites{display:grid;gap:8px}
+.assignedSites button{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;text-align:left;gap:12px;padding:10px 12px}
+.assignedSites img{object-fit:contain;border-radius:8px}
+.assignedSites small,.feedEntry small{display:block}
+input[type=file]{max-width:min(100%,20rem)}
+.feedEntry>summary,.noteEntry>header{display:flex;align-items:center;gap:10px;list-style:none}
+.feedEntry>summary>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feedEntry>p,.noteEntry>blockquote{margin-left:46px}
+.feedEntry>summary::-webkit-details-marker{display:none}
+.restrictedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:12px}
+.restrictedGrid details{align-self:start}
+.restrictedGrid summary{display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.restrictedGrid .restrictedPortrait{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.restrictedGrid input,.restrictedGrid textarea,.restrictedAdd textarea{width:100%;min-width:0}
+.passdownComposer{margin-top:12px;padding:12px;background:var(--canvas,#141414);border:1px solid #8884;border-radius:14px}
+.passdownComposer textarea{width:100%;min-height:76px}
+.noteEntry{border-bottom:1px solid #8884;margin-bottom:8px}

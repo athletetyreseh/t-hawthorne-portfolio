@@ -295,6 +295,23 @@ export async function workspace(db,token,q,control={}){
       }
       put('visitors',id,visit)
     }
+  }else if(op==='visitorReturn'){
+    check(uuid(id)&&uuid(q.previous))
+    const previous=get('visitors',q.previous)?.body
+    if(!previous?.departed)fail(409)
+    if(previous.returnVisit!==id){
+      if(previous.returnVisit||get('visitors',id))fail(409)
+      const {departed,outBy,card,cardId,returnVisit,...details}=previous
+      const visit={...details,id,arrived:Date.now(),by:displayName}
+      const item=get('equipment',cardId)?.body
+      if(item?.type===2&&!item.holder&&!item.issue){
+        visit.cardId=item.id
+        visit.card=item.number||item.label
+        visitorCard(item,visit)
+      }
+      put('visitors',id,visit)
+      put('visitors',previous.id,{...previous,returnVisit:id})
+    }
   }else if(op==='visitorOut'||op==='visitorDelete'){
     const old=get('visitors',id)
     if(!old)fail(409)
