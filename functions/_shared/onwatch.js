@@ -63,6 +63,11 @@ function shiftSpan(x){
   if(times[1]<times[0])times[1]+=86400000
   return times
 }
+const ratingTargets={scans:100,reports:10,days:10}
+function activityScore(counts){
+  const completion=Object.entries(ratingTargets).map(([key,target])=>Math.min(1,counts[key]/target))
+  return Number((5*completion.reduce((sum,value)=>sum+value,0)/completion.length).toFixed(2))
+}
 export async function workspace(db,token,q,control={}){
   need(valid(token,256)&&token.length>=24)
   check(q&&typeof q==='object'&&!Array.isArray(q))
@@ -77,6 +82,34 @@ export async function workspace(db,token,q,control={}){
   need(member)
   if(q.expectedMember&&q.expectedMember!==member.id)fail(409)
   if(q.op==='joinCode'||q.op==='decideJoin')await setup(db)
+  if(q.op==='leaderboard'){
+    need(q.expectedMember===member.id)
+    const [page]=await db.batch([sql(`WITH totals AS (
+      SELECT owner,
+        SUM(kind='activity' AND json_extract(body,'$[3]')='scans') AS scans,
+        SUM(kind='report' AND COALESCE(json_extract(body,'$.state'),'')<>'Archived') AS reports,
+        COUNT(DISTINCT CASE WHEN kind='activity' AND json_extract(body,'$[3]')='hours'
+          AND json_extract(body,'$[4]') LIKE 'Clocked in%'
+          THEN date(json_extract(body,'$[1]')/1000.0,'unixepoch','-7 hours') END) AS days
+      FROM ow_records WHERE site=? AND kind IN ('activity','report') GROUP BY owner
+    )
+    SELECT m.id, m.role, COALESCE(NULLIF(TRIM(json_extract(p.body,'$.name')),''),
+      NULLIF(TRIM(json_extract(local.body,'$.name')),''),m.name) AS name,
+      COALESCE(t.scans,0) AS scans, COALESCE(t.reports,0) AS reports, COALESCE(t.days,0) AS days
+      FROM ow_members m LEFT JOIN totals t ON t.owner=m.id
+      LEFT JOIN ow_links l ON l.member=m.id
+      LEFT JOIN ow_account_profiles p ON p.account=l.account
+      LEFT JOIN ow_records local ON local.site=m.site AND local.kind='profile' AND local.id=m.id
+      WHERE m.site=? AND m.enabled=1`,member.site,member.site)])
+    const employees=page.results.map(person=>({...person,score:activityScore(person)}))
+    employees.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)||a.id.localeCompare(b.id))
+    let rank=0
+    employees.forEach((person,index)=>{
+      if(index===0||employees[index-1].score!==person.score)rank=index+1
+      person.rank=rank
+    })
+    return {site:member.site,targets:ratingTargets,employees}
+  }
   if(q.op==='chat'){
     need(q.expectedMember===member.id)
     const linked=await sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ow_company_sites'").first()
@@ -787,7 +820,7 @@ export async function workspace(db,token,q,control={}){
   if(manager)result.staffProfiles=Object.fromEntries(staff.filter(member=>member.enabled).map(member=>[member.id,get('profile',member.id)?.body||{}]))
   result.reportSeverity=get('reportSeverity','site')?.body||{}
   rating.days=attendance.size
-  rating.score=Number((5*(Math.min(1,rating.scans/100)+Math.min(1,rating.reports/10)+Math.min(1,rating.days/10))/3).toFixed(2))
+  rating.score=activityScore(rating)
   result.today={scans:0,reports:0,hours:0}
   for(const [,stamp,,kind] of result.activity){
     if(stamp>=midnight&&stamp<midnight+86400000&&Object.hasOwn(result.today,kind))result.today[kind]++

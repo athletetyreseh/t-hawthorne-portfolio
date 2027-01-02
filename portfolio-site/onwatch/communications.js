@@ -1,12 +1,29 @@
 function profileRating(){
- const r=data.rating
- if(r){
-   const card=el(main,'section');card.className='scoreCard'
-   el(card,'small','SITE ACTIVITY RATING')
-   el(card,'h2',r.scans+r.days+r.reports?r.score.toFixed(2)+' / 5':'No activity yet')
-   el(card,'p',r.scans+' scans · '+r.reports+' reports · '+r.days+' days clocked in')
-   el(card,'small','Equal weight for 100 scans, 10 reports and 10 attendance days. Based on recorded site activity.')
+ const rating=data.rating
+ if(rating){
+   const card=button(main,'',()=>{
+     const dialog=el(document.body,'dialog')
+     dialog.className='ratingDialog'
+     dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+     dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()})
+     const panel=el(dialog,'section')
+     button(panel,'Close',()=>dialog.close()).className='ratingsClose'
+     ratingLeaderboard(panel)
+     dialog.showModal()
+   })
+   card.className='scoreCard'
+   card.setAttribute('aria-label',rating.score.toFixed(2)+' out of 5. Open employee leaderboard')
+   el(card,'small','RATING')
+   const score=el(card,'div',rating.score.toFixed(2));score.className='ratingNumber'
+   el(score,'span','of 5.00')
+   const stars=el(card,'div','★★★★★');stars.className='ratingStars'
+   stars.style.setProperty('--filled',20*rating.score+'%')
+   stars.setAttribute('aria-hidden','true')
+   el(card,'span','›').className='ratingChevron'
  }
+ const billing=el(main,'a','Billing')
+ billing.href='/onwatch/billing/'
+ billing.className='profileBilling'
  const slide=el(main,'label');el(slide,'span','Swipe to sign out').style.gridArea='1/1'
  slide.className='exitSlide'
  const bar=el(slide,'input')
@@ -72,4 +89,58 @@ async function directChat(){
    if(!box.isConnected||session!==token)return clearInterval(timer)
    if(!document.hidden)update()
  },5000)
+}
+
+async function ratingLeaderboard(parent){
+ const page=el(parent,'section');page.className='ratingPage'
+ const loading=el(page,'p','Loading employee ratings…')
+ const currentSite=data.id
+ try{
+   const response=await fetch('/onwatch/v1',{
+     method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},
+     body:JSON.stringify({op:'leaderboard',expectedMember:currentSite})
+   })
+   if(!response.ok)throw Error('Could not load the leaderboard.')
+   const {employees,site,targets}=await response.json()
+   if(!page.isConnected||currentSite!==data?.id)return
+   function list(restore){
+     page.replaceChildren()
+     el(page,'h2','Employee leaderboard')
+     el(page,'p',site+' · All recorded activity')
+     const rows=el(page,'ol');rows.className='ratingRows'
+     employees.forEach(employee=>{
+       const row=button(el(rows,'li'),'',()=>details(employee))
+       el(row,'span','#'+employee.rank).className='employeeRank'
+       el(row,'span',initials(employee.name)).className='site-avatar'
+       const identity=el(row,'span')
+       el(identity,'strong',employee.name)
+       el(identity,'small',employee.id===currentSite?'You · '+employee.role:employee.role)
+       el(row,'strong',employee.score.toFixed(2)).className='employeeScore'
+       el(row,'span','›').setAttribute('aria-hidden','true')
+       if(restore===employee.id)row.focus()
+     })
+   }
+   function details(employee){
+     page.replaceChildren()
+     button(page,'← Leaderboard',()=>list(employee.id)).focus()
+     el(page,'h2',employee.name)
+     el(page,'p','#'+employee.rank+' at '+site+' · '+employee.score.toFixed(2)+' of 5.00')
+     for(const [field,label,unit] of [
+       ['days','Attendance','days clocked in'],['scans','Checkpoint scans','recorded scans'],['reports','Reports','submitted reports']
+     ]){
+       const section=el(page,'article');section.className='ratingMetric'
+       el(section,'h3',label)
+       el(section,'p',employee[field]+' '+unit+' · target '+targets[field])
+       const meter=el(section,'progress')
+       meter.max=targets[field];meter.value=Math.min(targets[field],employee[field])
+       meter.setAttribute('aria-label',label+' progress toward target')
+       el(section,'small',Math.round(100*Math.min(1,employee[field]/targets[field]))+'% of target')
+     }
+     el(page,'p','The score averages the three percentages, capped at 100% each. Attendance counts distinct local days with a recorded clock-in. Reports exclude archived reports.')
+   }
+   list()
+ }catch{
+   loading.textContent='Could not load employee ratings.'
+   button(page,'Retry',()=>{page.remove();ratingLeaderboard(parent)})
+ }
 }

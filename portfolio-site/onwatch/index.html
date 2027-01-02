@@ -61,7 +61,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=20">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=21">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -77,7 +77,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/master.js?v=2"></script>
 <script src="/onwatch/torch.js"></script>
 <script src="/onwatch/announcements.js?v=2"></script>
-<script src="/onwatch/communications.js"></script><script src="/onwatch/home.js?v=24"></script>
+<script src="/onwatch/communications.js?v=2"></script><script src="/onwatch/home.js?v=24"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -176,6 +176,7 @@ $('#login').onsubmit=async e=>{
  }catch(e){token='';$('#error').textContent=e.message}
 }
 if(location.hash==='#chat-app'){tab='Chat';document.body.classList.add('news-app')}
+else if(location.hash==='#ratings-app'){tab='Leaderboard';document.body.classList.add('news-app')}
 else if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
 else resume().finally(()=>document.documentElement.classList.remove('restoring'))
 
@@ -813,7 +814,7 @@ function draw(){
  let can=r=>data.rights.includes(r)
  let tabs=['Home','More','Shift','Directory','Post orders','Checkpoint history','Activity','Create report','Patrol','Site tools',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
- tabs.push('Communications','Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
+ tabs.push('Communications','Schedule','Training','Billing');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
  if(data.credentials)tabs.push('Certifications')
 
  if(can('patrol'))tabs.push('Patrols')
@@ -826,7 +827,7 @@ function draw(){
    addEventListener('load',()=>settings('Appearance'),{once:true})
    if(document.readyState==='complete')settings('Appearance')
  }
- if(tab!=='Chat'&&!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
+ if(tab!=='Chat'&&tab!=='Leaderboard'&&!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
    const destination=can('reports')?'Reports':'My reports'
@@ -838,6 +839,7 @@ function draw(){
 
  function change(t){
    if(t==='Create report'){reportEditor();return}
+   if(t==='Billing'){location.assign('/onwatch/billing/');return}
    if(t==='Settings'){settings();return}
    if(t==='My sites'){switchWorkspace();return}
    if(editing&&t!==tab&&!confirm('Leave this page and discard unsaved changes?'))return
@@ -852,7 +854,7 @@ function draw(){
    }
    if(t!==tab){tab=t;editing=false;draw()}
  }
- if(document.body.classList.contains('news-app')){if(tab==='Chat')directChat();else announcements(main);return}
+ if(document.body.classList.contains('news-app')){if(tab==='Chat')directChat();else if(tab==='Leaderboard')ratingLeaderboard(main);else announcements(main);return}
  drawDock(tabs,change)
  connectSearch([...new Set([...tabs,...boardTabs,'Settings','My sites'])],change)
  homeHeader(change)

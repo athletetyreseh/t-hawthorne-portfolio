@@ -15,7 +15,7 @@ export function localDB(){
    try{
     const result=queries.map(({text,args})=>{
      const statement=db.prepare(text)
-     return /^SELECT/i.test(text)?{results:statement.all(...args)}:{meta:statement.run(...args)}
+     return /^(SELECT|WITH)/i.test(text)?{results:statement.all(...args)}:{meta:statement.run(...args)}
     })
     db.exec('COMMIT')
     return result
@@ -248,4 +248,29 @@ test('Direct conversations check company scope, participant, retries and revocat
  await assert.rejects(a.chat({...send,expectedMember:b.id}),{status:409})
  await db.batch([db.prepare("UPDATE ow_members SET enabled=0 WHERE site='East'")])
  await assert.rejects(a.chat(send),{status:403})
+})
+
+test('Employee leaderboard uses site records, groups local attendance days and keeps ties',async()=>{
+ const db=localDB()
+ const {key}=await bootstrap(db,'Alpha','Site manager')
+ const {id}=await workspace(db,key,{})
+ const beta=await bootstrap(db,'Beta','Other site')
+ const outsider=(await workspace(db,beta.key,{})).id
+ await db.batch([
+   db.prepare("INSERT INTO ow_members VALUES('officer','Alpha','Officer','digest','Guard','[]',1)"),
+   db.prepare("INSERT INTO ow_members VALUES('disabled','Alpha','Disabled','other','Guard','[]',0)"),
+   db.prepare("INSERT INTO ow_members VALUES('tie','Alpha','Tie','third','Guard','[]',1)"),
+   ...[[0,'hours','Clocked in · 08:00'],[1,'hours','Clocked in · 08:01'],[2,'scans','Lobby']].map(([i,kind,label])=>
+     db.prepare("INSERT INTO ow_records VALUES('Alpha','activity',?,?,?,?)").bind('event'+i,'officer',Date.UTC(2026,11,14,15,i),JSON.stringify(['event'+i,Date.UTC(2026,11,14,15,i),'Officer',kind,label]))),
+   db.prepare("INSERT INTO ow_records VALUES('Alpha','report','r1','officer',0,'{}')"),
+   db.prepare("INSERT INTO ow_records VALUES('Alpha','report','r2','officer',0,'{\"state\":\"Archived\"}')")
+ ])
+ const {employees}=await workspace(db,key,{op:'leaderboard',expectedMember:id})
+ assert.deepEqual(employees.map(({name,rank,scans,reports,days,score})=>({name,rank,scans,reports,days,score})),[
+  {name:'Officer',rank:1,scans:1,reports:1,days:1,score:.35},
+  {name:'Site manager',rank:2,scans:0,reports:0,days:0,score:0},
+  {name:'Tie',rank:2,scans:0,reports:0,days:0,score:0}
+ ])
+ assert.deepEqual((await workspace(db,beta.key,{op:'leaderboard',expectedMember:outsider})).employees.map(p=>p.id),[outsider])
+ await assert.rejects(workspace(db,key,{op:'leaderboard',expectedMember:outsider}),{status:409})
 })

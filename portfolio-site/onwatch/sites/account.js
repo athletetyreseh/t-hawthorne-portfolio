@@ -179,6 +179,7 @@ async function render() {
   const sites = account.sites || [];
   const pending = account.pending || [];
   const companies = account.companies || [];
+  if(account.owner||companies.some(company=>company.role==='Admin'))link(actions,'Billing','/onwatch/billing/');
   if (screen === 'companies') {
     title.textContent = 'Companies';
     if(account.owner)link(panel,'Review plan requests','/onwatch/billing/#requests');
