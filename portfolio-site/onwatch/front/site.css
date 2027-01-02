@@ -272,3 +272,11 @@ tr:nth-child(4) .volume b{background:#b497ff}
 #trend span:before,#trend span:after{content:"";display:inline-block;width:16px;vertical-align:middle;border-top:2px solid;margin-right:6px}
 #trend span:after{border-top:2px dashed #9999ab;margin:0 6px 0 18px}
 #trend span{margin-right:0}
+
+.hero{position:relative;isolation:isolate;--glow:#0975eb}
+.aurora{container-type:size;position:absolute;inset:-42px -4vw -34px;z-index:-1;pointer-events:none}
+.aurora i{--size:min(43vw,310px,96cqh);position:absolute;inset:0 auto auto 0;width:var(--size);height:var(--size);color:var(--glow);transition:color 1.35s ease-in-out}
+.aurora i:nth-child(2){--size:min(36vw,228px,78cqh);opacity:.78}
+.aurora i:nth-child(3){--size:min(30vw,165px,58cqh);opacity:.68}
+.aurora i:before{content:"";position:absolute;width:var(--size);aspect-ratio:1;background:radial-gradient(closest-side,currentColor,transparent 97%);opacity:.16;mask-image:radial-gradient(closest-side,black 40%,transparent)}
+.hero .pulse .art{box-shadow:0 18px 50px #0008}

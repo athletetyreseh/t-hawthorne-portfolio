@@ -255,9 +255,32 @@ const features=[
   [12,'Manage operations'], [18,'Switch sites'], [7,'Post announcements'], [21,'Browse references'],
   [16,'Set patrol routes'], [22,'Adjust settings'], [18,'Review billing']
 ]
+// Saturation-weighted rim colors, indexed by launcher_art.jpg tile.
+const tileColors=[
+  '#eb3f44','#eba008','#07eb77','#0975eb','#8f34eb',
+  '#0847eb','#03a1eb','#3c2eeb','#3eeb27','#9229eb',
+  '#6b7aeb','#eb1146','#09ebe9','#10dfeb','#a02deb',
+  '#055ceb','#31e3eb','#6822eb','#1660eb','#c3ceeb',
+  '#eb3691','#eb960f','#aabeeb','#0e34eb','#eb990a'
+]
 const pulse=$('.pulse')
+const hero=$('.hero')
+// Each path stays within the space left after subtracting the orb diameter.
+for(const [i,orb] of all('.aurora i').entries()){
+  const positions=Array.from({length:7},(_,j)=>{
+    const x=((i+j)%3+Math.random())/3
+    const y=Math.random()
+    return {transform:`translate(calc(${x*100}cqw - ${x*100}%),calc(${y*100}cqh - ${y*100}%))`,easing:'ease-in-out'}
+  })
+  const drift=orb.animate([...positions,positions[0]],{
+    duration:34000+i*6400,iterations:Infinity
+  })
+  if(paused)drift.pause()
+  pause.addEventListener('click',()=>paused?drift.pause():drift.play())
+}
 function showFeature(index){
   const [tile,text]=features[index]
+  hero.style.setProperty("--glow",tileColors[tile])
   const frame=document.createElement('span')
   frame.dataset.path=index%5
   const icon=document.createElement('b')
