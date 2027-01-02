@@ -29,14 +29,17 @@ show('home')
 
 function cycle(value){
   select('#cycles','cycle',value)
-  const staff=$('#team').valueAsNumber
-  if(!$('#team').validity.valid){$('#plans').textContent='Enter a whole number from 1 to 100,000';return}
-  $('#plans').innerHTML=plans.map(plan=>'<article><h3>'+plan.name+'</h3><p>'+plan.capacity+' included</p><p class="extras">'+(staff>plan.included?(staff-plan.included)+' extra staff · +$'+(price(plan,value,staff)-price(plan,value)):'No additional staff fees')+'</p><strong>$'+price(plan,value,staff).toLocaleString('en-US')+'</strong> / '+(value==='annual'?'year':'month')+
-    '<a class="pill" href="/onwatch/billing/?plan='+plan.id+'&staff='+staff+'&cycle='+value+'">Request '+plan.name+' <span class="chev"></span></a><ul>'+
-    plan.features.map(f=>'<li>'+f+'</li>').join('')+'</ul></article>').join('')
+  const period=value==='annual'?'year':'month'
+  $('#plans').innerHTML=plans.map(plan=>{
+    const planPrice=price(plan,value).toLocaleString('en-US')
+    const destination='/onwatch/billing/?plan='+plan.id+'&cycle='+value
+    return '<article><h3>'+plan.name+'</h3>'+
+      '<p class="planPrice"><span>Starting at</span><strong>$'+planPrice+'</strong> / '+period+'</p>'+
+      '<ul>'+plan.features.map(feature=>'<li>'+feature+'</li>').join('')+'</ul>'+
+      '<a class="pill" href="'+destination+'">Choose '+plan.name+' <span class="chev"></span></a></article>'
+  }).join('')
 }
 for(const b of all('#cycles button'))b.onclick=()=>cycle(b.dataset.cycle)
-$('#team').oninput=()=>cycle($('#cycles [aria-pressed=true]').dataset.cycle)
 cycle('monthly')
 
 // Demonstration only. Never load workspace or employee data on a public page.
