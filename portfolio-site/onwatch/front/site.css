@@ -207,27 +207,27 @@ footer .brand{margin-right:auto;color:white}
 .hero-copy{position:relative}
 .hero-copy h1{max-width:66%;text-wrap:balance}
 .pulse{position:absolute;right:0;top:0;width:34%;height:100%;pointer-events:none;--size:clamp(82px,9vw,136px)}
-.pulse span{position:absolute;left:50%;top:46%;width:var(--size);height:var(--size);translate:-50% -50%;--delay:0s;--x:-85%;--y:56%;--tilt:-34deg}
-.pulse span:nth-child(2){--delay:-16s;--x:52%;--y:78%;--tilt:32deg}
-.pulse span:nth-child(3){--delay:-12s;--x:-90%;--y:-28%}
-.pulse span:nth-child(4){--delay:-8s;--x:60%;--y:-35%;--tilt:26deg}
-.pulse span:nth-child(5){--delay:-4s;--x:-40%;--y:90%}
-.pulse .art,.pulse small{position:absolute;opacity:0;animation:launch 20s var(--delay) infinite both}
+.pulse span{position:absolute;left:50%;top:46%;width:var(--size);height:var(--size);translate:-50% -50%;--x:-85%;--y:56%;--tilt:-34deg}
+.pulse span[data-path="1"]{--x:52%;--y:78%;--tilt:32deg}
+.pulse span[data-path="2"]{--x:-90%;--y:-28%}
+.pulse span[data-path="3"]{--x:60%;--y:-35%;--tilt:26deg}
+.pulse span[data-path="4"]{--x:-40%;--y:90%}
+.pulse .art,.pulse small{position:absolute;opacity:0;animation:launch 4s both}
 .pulse .art{inset:0;width:100%;height:100%;box-shadow:0 18px 50px #0009,0 0 64px #879aff29}
 .pulse small{top:calc(100% + 16px);left:50%;translate:-50% 0;white-space:nowrap;background:#373739;border-radius:12px;padding:7px 13px;animation-name:caption;font-size:14px;font-weight:500}
 .pulse small:before{content:"";position:absolute;background:inherit;width:9px;height:9px;left:50%;top:0;transform:translate(-50%,-40%) rotate(45deg)}
 @keyframes launch{
- 0%,20%,100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.08) rotate(var(--tilt))}
- 2.3%{opacity:1;transform:translateY(-9%) scale(1.14) rotate(6deg)}
- 3.6%,17%{opacity:1;transform:none}
- 7%{opacity:1;transform:translate(3%,-7%) rotate(3deg)}
- 10.5%{opacity:1;transform:translate(-2%,1%) rotate(-2deg)}
- 14%{opacity:1;transform:translate(-3%,-6%) rotate(-4deg)}
- 18%{opacity:1;transform:scale(1.06)}
+ 0%,100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.08) rotate(var(--tilt))}
+ 11.5%{opacity:1;transform:translateY(-9%) scale(1.14) rotate(6deg)}
+ 18%,85%{opacity:1;transform:none}
+ 35%{opacity:1;transform:translate(3%,-7%) rotate(3deg)}
+ 52.5%{opacity:1;transform:translate(-2%,1%) rotate(-2deg)}
+ 70%{opacity:1;transform:translate(-3%,-6%) rotate(-4deg)}
+ 90%{opacity:1;transform:scale(1.06)}
 }
 @keyframes caption{
- 0%,3.6%,17%,100%{opacity:0;transform:translateY(-8px) scale(.8)}
- 5%,15.5%{opacity:1;transform:none}
+ 0%,18%,85%,100%{opacity:0;transform:translateY(-8px) scale(.8)}
+ 25%,77.5%{opacity:1;transform:none}
 }
 .paused .pulse :is(.art,small){animation:none}
 .paused .pulse span:first-child :is(.art,small){opacity:1}
@@ -253,9 +253,9 @@ footer .brand{margin-right:auto;color:white}
 @media(max-width:1050px){.actions{gap:10px}.actions .pill{display:none}}
 @media(max-width:650px){#trend{display:block}.actions .talk{padding:7px 10px}.actions{font-size:13px}.schedule strong:nth-child(8n+1){z-index:1}}
 @media(max-width:365px){header .brand{font-size:17px;gap:3px}header .brand i{width:30px;background-size:64px}.actions{gap:7px;font-size:12px}.actions .login{white-space:nowrap}}
-.pulse small i{font-style:normal;position:relative;opacity:0;animation:typeLetter 20s calc(var(--delay) + var(--at)) steps(1,end) infinite}
-.pulse small i:after{content:"";position:absolute;top:10%;height:80%;left:100%;width:1px;background:currentColor;opacity:0;animation:caret 20s calc(var(--delay) + var(--at)) steps(1,end) infinite}
-@keyframes typeLetter{0%{opacity:1}20%,100%{opacity:0}}
-@keyframes caret{0%{opacity:1}.325%,100%{opacity:0}}
+.pulse small i{font-style:normal;position:relative;opacity:0;animation:typeLetter 65ms var(--at) steps(1,end) forwards}
+.pulse small i:after{content:"";position:absolute;top:10%;height:80%;left:100%;width:1px;background:currentColor;opacity:0;animation:caret 65ms var(--at) steps(1,end) forwards}
+@keyframes typeLetter{from,to{opacity:1}}
+@keyframes caret{0%{opacity:1}100%{opacity:0}}
 .paused .pulse small i{animation:none;opacity:1}
 .paused .pulse small i:after{display:none}

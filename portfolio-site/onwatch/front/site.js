@@ -218,13 +218,37 @@ rows[0].click()
 const totals=days.map((_,i)=>counts.reduce((sum,n)=>sum+Math.floor((n+6-i)/7),0))
 $('#trend').innerHTML='<strong>Daily reports</strong><svg viewBox="0 0 350 48" aria-hidden="true"><polyline fill="none" stroke="#5bd2ae" stroke-width="2" points="'+totals.map((n,i)=>(25+i*50)+','+(46-n*5)).join(' ')+'"/></svg><table aria-label="Daily report totals"><tr>'+days.map(d=>'<th>'+d+'</th>').join('')+'</tr><tr>'+totals.map(n=>'<td>'+n+'</td>').join('')+'</tr></table>'
 
-// Keep every letter on the icon's timeline, including after a pause or tab switch.
-for(const caption of all('.pulse small')){
-  const letters=Array.from(caption.textContent,(character,index)=>{
+// Launcher sprite tiles follow the workspace's appArt map. Shared icons
+// get distinct captions and are spaced apart in the rotation.
+const features=[
+  [3,'Scan checkpoints'], [4,'File a report'], [0,'Schedule shifts'],
+  [2,'Message your team'], [17,'Analyze incidents'], [6,'Follow live activity'],
+  [13,'Clock in'], [1,'Track keys'], [8,'Check in visitors'],
+  [11,'Review restrictions'], [12,'Read post orders'], [14,'Review scans'], [2,'Share shift notes'],
+  [7,'Find a teammate'], [4,'Browse reports'], [10,'Train your team'],
+  [9,'Track credentials'], [5,'Track renewals'], [21,'Edit templates'],
+  [18,'Open site tools'], [20,'Manage team access'], [15,'Edit your profile'],
+  [12,'Manage operations'], [18,'Switch sites'], [7,'Post announcements'], [21,'Browse references'],
+  [16,'Set patrol routes'], [22,'Adjust settings'], [18,'Review billing']
+]
+const pulse=$('.pulse')
+function showFeature(index){
+  const [tile,text]=features[index]
+  const frame=document.createElement('span')
+  frame.dataset.path=index%5
+  const icon=document.createElement('b')
+  icon.className='art'
+  icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
+  const caption=document.createElement('small')
+  Array.from(text).forEach((character,i)=>{
     const letter=document.createElement('i')
     letter.textContent=character
-    letter.style.setProperty('--at',(1000+index*65)+'ms')
-    return letter
+    letter.style.setProperty('--at',(1000+i*65)+'ms')
+    caption.append(letter)
   })
-  caption.replaceChildren(...letters)
+  frame.append(icon,caption)
+  // Only animate the current feature. Pausing cancels the animation.
+  icon.onanimationend=()=>showFeature((index+1)%features.length)
+  pulse.replaceChildren(frame)
 }
+showFeature(0)
