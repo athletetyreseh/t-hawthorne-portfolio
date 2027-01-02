@@ -1,7 +1,4 @@
-function profileRating(){
- const rating=data.rating
- if(rating){
-   const card=button(main,'',()=>{
+function openLeaderboard(){
      const dialog=el(document.body,'dialog')
      dialog.className='ratingDialog'
      dialog.addEventListener('close',()=>dialog.remove(),{once:true})
@@ -10,7 +7,12 @@ function profileRating(){
      button(panel,'Close',()=>dialog.close()).className='ratingsClose'
      ratingLeaderboard(panel)
      dialog.showModal()
-   })
+}
+function profileRating(){
+ const rating=data.rating
+ if(rating){
+   const card=button(main,'',openLeaderboard)
+
    card.className='scoreCard'
    card.setAttribute('aria-label',rating.score.toFixed(2)+' out of 5. Open employee leaderboard')
    el(card,'small','RATING')
@@ -28,9 +30,11 @@ function profileRating(){
  slide.className='exitSlide'
  const bar=el(slide,'input')
  bar.type='range';bar.min=0;bar.max=100;bar.value=0
+ bar.setAttribute('aria-label','Swipe to sign out')
+ bar.oninput=()=>slide.style.setProperty('--progress',bar.value+'%')
  bar.onchange=()=>{
    if(+bar.value>=94&&confirm('Sign out? Your current shift will remain unchanged.'))leave()
-   bar.value=0
+   bar.value=0;bar.oninput()
  }
 }
 async function directChat(){

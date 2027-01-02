@@ -144,6 +144,19 @@ export async function accounts({env,request},verifiedOwner=''){
       return await session(id,reply({}))
     }
     const memberships=account=>list(sql('SELECT m.id,m.site,m.name,m.role,c.id AS companyId,c.name AS company,cs.label AS siteLabel FROM ow_links l JOIN ow_members m ON m.id=l.member AND m.site=l.site LEFT JOIN ow_company_sites cs ON cs.site=m.site LEFT JOIN ow_companies c ON c.id=cs.company WHERE l.account=? AND m.enabled=1 ORDER BY m.site',account))
+    if(op==='mobileLogos'){
+      const key=request.headers.get('Authorization')?.match(/^Bearer (owm_[A-Za-z0-9_-]{24,252})$/)?.[1]
+      check(key)
+      const sites=await list(sql(`SELECT m.id,
+        COALESCE(NULLIF(json_extract(p.body,'$.clientLogo'),''),json_extract(p.body,'$.propertyLogo'),'') AS logo
+        FROM ow_mobile t JOIN ow_members source ON source.id=t.member AND source.enabled=1
+        JOIN ow_links own ON own.member=source.id AND own.site=source.site
+        JOIN ow_links l ON l.account=own.account JOIN ow_members m ON m.id=l.member AND m.site=l.site AND m.enabled=1
+        LEFT JOIN ow_company_sites c ON c.site=m.site LEFT JOIN ow_properties p ON p.company=c.company AND p.site=c.site
+        WHERE t.token=? AND t.expires>?`,await hash(key),now))
+      check(sites.length>0)
+      return reply({sites})
+    }
     if(op==='mobileSites'){
       const bearer=request.headers.get('Authorization')?.match(/^Bearer (\S{24,256})$/)?.[1]
       check(bearer)
@@ -307,7 +320,7 @@ export async function accounts({env,request},verifiedOwner=''){
         const row=await sql('SELECT body FROM ow_properties WHERE company=? AND site=?',site.companyId,site.site).first()
         const item=JSON.parse(row?.body||'{}')
         site.logo=item.propertyLogo||(await sql('SELECT logo FROM ow_report_brand WHERE company=?',site.companyId).first())?.logo
-        site.clientLogo=item.clientLogo
+        site.clientLogo=item.clientLogo;site.propertyLogo=item.propertyLogo
       }
       for(const company of companies)if(company.role==='Admin'){
         const brand=await sql('SELECT logo,enabled FROM ow_report_brand WHERE company=?',company.id).first()

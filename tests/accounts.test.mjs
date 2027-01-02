@@ -51,10 +51,12 @@ test('Membership requests, approval isolation, mobile exchange, revocation',asyn
  assert.equal(r.role,'Guard')
  assert.equal(r.joins,undefined)
  assert.equal(r.joinCode,undefined)
- const lookup=(token,known=[])=>onRequest({env,request:new Request(origin+'/onwatch/account',{
+ const lookup=(token,known=[],op='mobileSites')=>onRequest({env,request:new Request(origin+'/onwatch/account',{
    method:'POST',headers:{'X-OnWatch':'Android',authorization:'Bearer '+token,'content-type':'application/json'},
-   body:JSON.stringify({op:'mobileSites',known})
+   body:JSON.stringify({op,known})
  })})
+ const logos=()=>lookup(site.key,[],'mobileLogos')
+ assert.equal((await logos()).status,200)
  const refreshed=await (await lookup(site.key,sites)).json()
  assert.equal(refreshed.sites.length,3)
  assert.ok(refreshed.sites.every(member=>!member.key))
@@ -62,6 +64,7 @@ test('Membership requests, approval isolation, mobile exchange, revocation',asyn
  const refreshedKeys=await (await lookup(site.key)).json()
  assert.ok(refreshedKeys.sites.every(member=>member.key?.startsWith('owm_')))
  await account('revoke')
+ assert.equal((await logos()).status,403)
  assert.equal((await lookup(site.key)).status,403)
  assert.equal((await call()).status,403)
 })

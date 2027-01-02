@@ -61,11 +61,11 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=21">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=22">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
-<script defer src="/onwatch/settings.js?v=10"></script>
+<script defer src="/onwatch/settings.js?v=11"></script>
 <script src="/onwatch/report-editor.js?v=7"></script>
 <script src="/onwatch/navigation.js?v=9"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
@@ -78,7 +78,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/master.js?v=3"></script>
 <script src="/onwatch/torch.js"></script>
 <script src="/onwatch/announcements.js?v=2"></script>
-<script src="/onwatch/communications.js?v=2"></script><script src="/onwatch/home.js?v=24"></script>
+<script src="/onwatch/communications.js?v=3"></script><script src="/onwatch/home.js?v=24"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -181,7 +181,8 @@ else if(location.hash==='#ratings-app'){tab='Leaderboard';document.body.classLis
 else if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
 else resume().finally(()=>document.documentElement.classList.remove('restoring'))
 
-function patrolWorkspace(){
+const steps='<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><g transform="rotate(-12 18 28)"><rect x="14" y="18" width="8" height="13" rx="4"/><rect x="15" y="32" width="6" height="6" rx="2"/></g><g transform="rotate(12 30 20)"><rect x="26" y="10" width="8" height="13" rx="4"/><rect x="27" y="24" width="6" height="6" rx="2"/></g></svg>'
+function patrolWorkspace(selected,back){
  const library=data.patrols||[]
  const area=el(main,'section')
  area.className='patrols'
@@ -253,6 +254,34 @@ function patrolWorkspace(){
   area.replaceChildren()
   const name=input(area,'Patrol name',null,route.name)
   name.maxLength=70;name.oninput=()=>route.name=name.value
+  const cover=el(area,'img');cover.alt='Patrol photo';cover.className='routeCover'
+  const file=el(area,'input');file.type='file';file.accept='image/*';file.hidden=true
+  const pick=button(area,'Add patrol photo',()=>file.click())
+  const remove=button(area,'Remove photo',()=>{route.cover='';file.value='';refresh()})
+  function refresh(){
+    cover.hidden=remove.hidden=!route.cover
+    if(route.cover)cover.src='data:image/jpeg;base64,'+route.cover
+    pick.textContent=route.cover?'Change patrol photo':'Add patrol photo'
+  }
+  refresh()
+  file.onchange=async()=>{
+   if(!file.files.length)return
+   const save=area.querySelector('.saveRoute')
+   if(save)save.disabled=true
+   try{
+    const image=await createImageBitmap(file.files[0])
+    const canvas=document.createElement('canvas')
+    const scale=Math.min(1,550/Math.max(image.width,image.height))
+    canvas.width=Math.max(1,image.width*scale);canvas.height=Math.max(1,image.height*scale)
+    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);image.close()
+    for(let q=.87;q>.06;q-=.1){
+     const value=canvas.toDataURL('image/jpeg',q).split(',')[1]
+     if(value.length<=18000){route.cover=value;refresh();return}
+    }
+    throw Error()
+   }catch{error.textContent='Choose a smaller, readable photo.'}
+   finally{if(save)save.disabled=false}
+  }
   const bar=el(area,'article');bar.className='row'
   el(bar,'strong','Checkpoints · '+route.points.length)
   if(route.points.length>1)button(bar,ordering?'Done':'Reorder',()=>edit(route,!ordering))
@@ -283,8 +312,8 @@ function patrolWorkspace(){
    if(!route.name||!route.points.length||route.points.length>150){error.textContent='Enter a patrol name and add 1–150 checkpoints.';return}
    if(library.some(r=>r.id!==route.id&&r.name.toLowerCase()===route.name.toLowerCase())){error.textContent='That patrol name is already in use.';return}
    api({op:'patrol',item:route,previous:route.version})
-  }).className='primary'
-  button(area,'Cancel',()=>{editing=false;list()})
+  }).className='primary saveRoute'
+  button(area,'Cancel',()=>{editing=false;back?back():list()})
  }
  function point(route,i){
   const old=route.points[i]||{}
@@ -327,7 +356,7 @@ function patrolWorkspace(){
   button(area,'Cancel',()=>edit(route))
   if(old.name)button(area,'Remove',()=>{if(confirm('Remove '+old.name+' from this patrol?')){route.points.splice(i,1);edit(route)}}).className='remove'
  }
- list()
+ if(selected)edit(selected===true?fresh():structuredClone(selected));else list()
 }
 
 function pivot(){
@@ -490,14 +519,33 @@ function builder(){
  }
 }
 
-function photoEditor(parent,record,editable){
- const image=el(parent,'img')
+function photoEditor(parent,record,editable,compact=false){
+ const trigger=compact?button(parent,'',()=>dialog.showModal()):parent
+ let dialog
+ if(compact){
+   trigger.className='photoTrigger';trigger.setAttribute('aria-label','Profile photo options')
+   el(trigger,'span',initials(record.name||data.name))
+   dialog=el(parent,'dialog');dialog.className='photoOptions'
+   el(dialog,'strong','Profile photo')
+ }
+ const image=el(trigger,'img')
  image.alt='Profile photo';image.style='width:96px;height:96px;object-fit:cover;border-radius:50%;display:block'
  let photo=record.photo||''
- const update=()=>{image.hidden=!photo;if(photo)image.src=photo}
+ const update=()=>{
+   image.style.display=photo?'block':'none'
+   if(photo)image.src=photo
+   if(compact){
+     trigger.firstChild.hidden=!!photo
+     if(dialog.querySelector('.removePhoto'))dialog.querySelector('.removePhoto').hidden=!photo
+   }
+ }
  update()
  if(editable){
    const file=input(parent,'Choose photo');file.type='file';file.accept='image/*'
+   if(compact){
+     file.parentElement.hidden=true
+     button(dialog,'Choose photo',()=>{dialog.close();file.click()})
+   }
    file.onchange=async()=>{
      const source=file.files[0];if(!source)return
      try{
@@ -508,12 +556,19 @@ function photoEditor(parent,record,editable){
        canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close()
        for(let quality=.85;quality>.1;quality-=.15){
          const encoded=canvas.toDataURL('image/jpeg',quality)
-         if(encoded.length<=125000){photo=encoded;update();return}
+         if(encoded.length<=125000){photo=encoded;update();if(compact)parent.dispatchEvent(new Event('photochange'));return}
        }
        throw Error()
      }catch{$('#error').textContent='Choose a smaller, readable image.'}
    }
-   button(parent,'Remove photo',()=>{photo='';file.value='';editing=true;update()})
+   const remove=button(dialog||parent,'Remove photo',()=>{
+     photo='';file.value='';editing=true;update()
+     if(compact){dialog.close();parent.dispatchEvent(new Event('photochange'))}
+   })
+   if(compact){
+     remove.className='removePhoto';update()
+     button(dialog,'Cancel',()=>dialog.close())
+   }
  }
  return ()=>photo
 }
@@ -541,13 +596,24 @@ function registers(){
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
 
  if(tab==='Profile'){
-   profileRating()
-
    const p=data.profile
-   if(data.profileScope==='account')el(main,'small','Your profile follows your account across assigned sites.')
-   const tools=el(main,'div');tools.className='portrait'
-   const getPhoto=photoEditor(tools,p,true)
-   el(main,'strong',data.sitePosition||p.position||data.role)
+   const tools=el(main,'section');tools.className='profileIdentity'
+   const getPhoto=photoEditor(tools,p,true,true)
+   const identity=el(tools,'div')
+   el(identity,'strong',p.name||data.name)
+   el(identity,'span',p.phone||'Add phone')
+   el(identity,'span',p.email||'Add email')
+   const pencil=button(tools,'',()=>{
+     box.hidden=!box.hidden
+     pencil.setAttribute('aria-expanded',String(!box.hidden))
+     save.hidden=false
+     if(!box.hidden)name.focus()
+   })
+   pencil.setAttribute('aria-label','Edit contact details')
+   pencil.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>'
+   el(main,'small',data.sitePosition||p.position||data.role)
+   const editor=el(main,'section');editor.className='profileEditor'
+   profileRating()
    const assigned=el(main,'section')
    el(assigned,'h3','Assigned sites')
    const rows=el(assigned,'div');rows.className='assignedSites'
@@ -560,26 +626,41 @@ function registers(){
          try{await siteAccount({op:'open',id:x.id});location.reload()}
          catch(error){$('#error').textContent=error.message}
        })
-       const logo=x.clientLogo||x.logo
+       const logo=x.clientLogo||x.propertyLogo
        const emblem=el(b,'span')
        if(logo?.startsWith('data:image/'))Object.assign(el(emblem,'img'),{src:logo,width:36,height:36,alt:''})
        else emblem.textContent=initials(x.siteLabel||x.site)
        const label=el(b,'div');el(label,'strong',x.siteLabel||x.site)
-       el(label,'small',[x.company,x.role].filter(Boolean).join(' · '))
-       el(b,'span',x.id===data.id?'Current':'→')
+       b.setAttribute('aria-current',String(x.id===data.id));b.title=[x.company,x.role].filter(Boolean).join(' · ')
      }
    }
    renderSites([data])
    siteAccount({op:'list',logos:true}).then(({sites})=>{if(sites?.length)renderSites(sites)}).catch(()=>{})
-   const box=el(main,'article')
+   const box=el(editor,'article');box.hidden=true
    const name=input(box,'Display name',null,p.name||data.name),phone=input(box,'Phone',null,p.phone),email=input(box,'Email',null,p.email)
    email.type='email';phone.type='tel'
    for(const [field,path] of [[name,'M5 21v-2a7 5 0 0 1 14 0v2 M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0'],[email,'M2 5h20v14H2z M2 5l10 8L22 5'],[phone,'M4 3h5l1 5-3 2q2 5 7 7l2-3 5 1v5Q5 21 4 3Z']]){
      field.parentElement.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="vertical-align:middle;margin-right:6px"><path d="'+path+'"/></svg>')
    }
-   button(main,'Save profile',()=>{
+   const save=button(editor,'Save profile',()=>{
      if(email.reportValidity())api({op:'profile',name:name.value,phone:phone.value,email:email.value,photo:getPhoto(),previous:p.revision||''})
-   }).className='primary'
+   })
+   save.className='primary';save.hidden=true
+   tools.addEventListener('photochange',()=>{save.hidden=false;editing=true})
+   const cert=el(main,'details');cert.className='profileCert'
+   el(cert,'summary','Certifications')
+   for(const kind of ['CPR','Guard Card']){
+     const previous=data.credentials?.[data.id]?.[kind]||''
+     const row=el(cert,'div');row.className='row'
+     if(data.staff){
+       const field=input(row,kind+' expiration',null,previous);field.type='date'
+       button(row,'Save',()=>{
+         if(field.value!==previous&&(field.value||confirm('Clear this expiration date?')))
+           api({op:'credential',person:data.id,kind,previous,expiry:field.value})
+       })
+     }else el(row,'p',kind+' · '+(previous||'No date recorded'))
+   }
+   main.append(main.querySelector('.exitSlide'))
  }
  if(tab==='Visitors'){
    const form=el(main,'details');form.className='visitForm'
@@ -790,7 +871,7 @@ const appArt={
  Access:20, Settings:22, 'My sites':18
 }
 const appNames={Activity:'Live site activity', Team:'Announcements', Equipment:'Equipment inventory',
- Analytics:'Incident analytics', Patrols:'Manage patrols', Access:'Team access'}
+ Analytics:'Incident analytics', Patrols:'Import patrols', Access:'Team info'}
 const appKeywords={Activity:'home clock in clock out message board feed', Team:'announcements join requests',
  Equipment:'inventory keys radios access cards badges body cameras flashlights pepper spray handcuffs malfunction', Certifications:'guard card CPR credentials',
  Operations:'post orders locations contacts', 'My reports':'incident DAR daily activity', Reports:'incident DAR daily activity'}
@@ -801,6 +882,7 @@ function appButton(parent,destination,label,activate){
  const count=attention(destination==='Communications'?'Team':destination)
  if(count&&!parent.classList.contains("metrics")){el(icon,'b',count).className='attention';control.setAttribute('aria-label',label+' · '+count+' need attention')}
  icon.setAttribute('aria-hidden','true')
+ if(destination==='Patrol'){icon.classList.add('walkIcon');icon.innerHTML=steps}
  const tile=appArt[destination]??18
  icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
  el(control,'span',label)
@@ -821,7 +903,7 @@ function draw(){
  if(can('patrol'))tabs.push('Patrols')
  tabs.push('Operations');tabs.push('Templates')
  if(data.profile)tabs.push('Equipment','Restricted persons','Profile')
- if(data.staff)tabs.push('Access','Reference catalogue')
+ tabs.push('Access');
  if(tab==='ReportLanding')tab=can('reports')?'Reports':'My reports'
  if(location.hash==='#appearance'){
    history.replaceState(null,'',location.pathname)
@@ -868,9 +950,9 @@ function draw(){
    return
  }
  const titleBar=el(main,'div');titleBar.className='appTitle'
- const back=button(titleBar,'',()=>change(['Pass-down','Chat','Team'].includes(tab)?'Communications':'Home'))
+ const back=button(titleBar,'',()=>change(tab==='Patrols'?'Patrol':['Pass-down','Chat','Team'].includes(tab)?'Communications':'Home'))
  back.setAttribute('aria-label','Back')
- back.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>'
+ back.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12H8M11 5l-7 7 7 7"/></svg>'
  el(titleBar,'h2',appNames[tab]||tab)
  if(tab==='Communications'){
    for(const [target,title,hint] of [['Pass-down','Pass-down','Shift notes and handoffs'],['Team','Team notifications','Announcements, BOLOs and alerts'],['Chat','Chat','Private messages across your company']]){
@@ -906,7 +988,7 @@ function draw(){
    }
  }
  if(tab==='Directory')for(const name of data.directory)personRow(main,name)
- if(tab==='Reference catalogue')for(const category of incidentOptions)el(main,'article',category)
+
    if(tab==='Shift'&&data.clockReviews?.length){
      const reviews=el(main,'details')
      el(reviews,'summary','Clock review · '+data.clockReviews.length)
@@ -1067,7 +1149,18 @@ function draw(){
  }
  }
  if(tab.endsWith('reports')||tab==='Reports'){
- button(main,'＋ Create report',()=>reportEditor()).className='primary'
+ const actions=el(main,'div');actions.className='reportTools'
+ button(actions,'＋ Create report',()=>reportEditor())
+ if(data.staff)button(actions,'Reference catalogue',()=>{
+   const dialog=el(document.body,'dialog');dialog.className='ratingDialog'
+   const body=el(dialog,'section')
+   button(body,'Close',()=>dialog.close()).className='ratingsClose'
+   el(body,'h2','Reference catalogue')
+   for(const category of incidentOptions)el(body,'article',category)
+   dialog.onclose=()=>dialog.remove()
+   dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+   dialog.showModal()
+ })
  if(data.role==='Site manager')historyImport(main)
  const archive=el(main,'section');archive.className='report-history'
  if(can('operations')){
@@ -1212,6 +1305,8 @@ function draw(){
  if(!data.counts.length)el(main,'small','No submitted reports.')
  }
  if(tab==='Access'){
+   button(main,'Employee leaderboard  →',openLeaderboard).className='profileBilling'
+   if(!data.staff)return
  if(data.joins){
    const invite=el(main,'article')
    el(invite,'strong','Site invitation')
@@ -1252,8 +1347,25 @@ function draw(){
  button(a,'Save access',()=>api({op:'access',id:u.id,role:r.value,rights:rights.filter((k,i)=>grants[i].checked),enabled:enabled.checked}))
  }}
  if(tab==='Patrol'){
-   if(can('patrol'))appButton(main,'Patrols','Manage patrols',()=>change('Patrols')).className='search-record'
-   for(const route of data.patrols||[])appButton(main,'Patrol',route.name+' · '+route.points.length+' checkpoints',()=>patrolRun(route)).className='search-record'
+   const panel=el(main,'section')
+   const edit=route=>{panel.remove();patrolWorkspace(route,draw)}
+   if(can('patrol')){
+     button(panel,'＋ New patrol',()=>edit(true))
+     button(panel,'Import patrols',()=>change('Patrols'))
+   }
+   const cards=el(panel,'div');cards.className='routeCards'
+   for(const [i,route] of (data.patrols||[]).entries()){
+     const card=el(cards,'div')
+     const start=button(card,'',()=>patrolRun(route))
+     if(route.cover)Object.assign(el(start,'img'),{src:'data:image/jpeg;base64,'+route.cover,alt:''})
+     else {const icon=el(start,'span');icon.innerHTML=steps;icon.style.color=['#79d9bc','#92baf0','#edaf7e','#c2a3eb'][i%4]}
+     el(start,'strong',route.name)
+     el(start,'small',route.points.length+' checkpoints')
+     if(can('patrol')){
+       const pencil=button(card,'',()=>edit(route));pencil.setAttribute('aria-label','Edit '+route.name)
+       pencil.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>'
+     }
+   }
  }
  if(tab==='Patrols')patrolWorkspace()
  if(['Operations','Post orders'].includes(tab)){

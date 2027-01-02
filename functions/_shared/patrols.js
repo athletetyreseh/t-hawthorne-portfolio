@@ -51,6 +51,11 @@ export function savePatrol({q,site,records,get,put,check,fail,valid,uuid}){
   return point
  })
  const body={id:x.id,name:x.name,slot:x.slot,points,version:crypto.randomUUID()}
+ const cover=x.cover??old?.cover
+ if(cover){
+  check(typeof cover==='string'&&cover.length<=18000&&/^\/9j\/[A-Za-z0-9+/]+=*$/.test(cover))
+  body.cover=cover
+ }
  check(JSON.stringify(body).length<=400000)
  put(builtin?'patrolBase':'routes',x.id,body)
 }

@@ -10,10 +10,11 @@ test('patrol revisions isolate sites and roles, preserve order and reject stale 
  const guard=(await run({op:'invite',role:'Guard',name:'Officer'})).key
  const first=(await run()).patrols[0]
  assert.deepEqual(first.points.map(p=>p.name),['Block 23','Garage'])
- const item={...first,name:'West loop',points:[first.points[1],{name:'Desk',tag:'desk',nfc:'UID:1234',lat:33,lng:-112,radius:50,floor:'P1'}]}
+ const item={...first,cover:'/9j/AA==',name:'West loop',points:[first.points[1],{name:'Desk',tag:'desk',nfc:'UID:1234',lat:33,lng:-112,radius:50,floor:'P1'}]}
  const save={op:'patrol',previous:'',item}
  await assert.rejects(run(save,guard),{status:403})
  const saved=(await run(save)).patrols[0]
+ assert.equal(saved.cover,item.cover)
  assert.ok(saved.version)
  assert.deepEqual((await run({},guard)).patrols[0],saved)
  assert.equal((await run({},city)).patrols[0].name,'Block 22')
