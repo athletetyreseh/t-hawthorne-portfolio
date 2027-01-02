@@ -76,6 +76,15 @@ async function load(keep=false){
 }
 async function queue(){
   if(!account.owner)return
+  const {inquiries}=await api('salesQueue')
+  $('#sales').hidden=false
+  $('#sales div').textContent=inquiries.length?'':'No inquiries yet.'
+  for(const lead of inquiries){
+    const row=document.createElement('p')
+    row.style.overflowWrap='anywhere'
+    row.textContent=[new Date(lead.created).toLocaleString(),lead.company,lead.name,lead.email,lead.message].filter(Boolean).join(' · ')
+    $('#sales div').append(row)
+  }
   const {requests}=await api('billingQueue')
   $('#requests').hidden=false
   const items=$('#requests div')

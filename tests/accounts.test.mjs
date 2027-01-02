@@ -20,6 +20,7 @@ test('Membership requests, approval isolation, mobile exchange, revocation',asyn
  await account('signup',{...credentials,email:'test'},400)
  await account('signup',{...credentials,confirmPassword:'does not match'},400)
  await account('signup',{...credentials,email:'Test@Example.Invalid'})
+ await account('salesQueue',{},403)
  await account('signup',credentials,409)
  await account('logout')
  await account('login',{...credentials,password:'incorrect pass'},403)
@@ -341,11 +342,17 @@ test('Owner domain handoff preserves memberships and rejects replay',async()=>{
    method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)
  })})
  const origin=destination.origin
+ const inquiry={op:'salesInquiry',name:'Test',company:'Example',email:'lead@example.invalid'}
+ assert.equal((await call(origin,{...inquiry,email:'invalid'})).status,400)
+ assert.equal((await call(origin,inquiry)).status,200)
+ assert.equal((await call(origin,{op:'salesQueue'})).status,403)
  const command={op:'ownerHandoff',code,verifier}
  assert.equal((await call(origin,{...command,verifier:crypto.randomUUID()})).status,403)
  const redeemed=await call(origin,command)
  assert.equal(redeemed.status,200)
  const cookie=redeemed.headers.get('set-cookie').split(';')[0]
+ const sales=await (await call(origin,{op:'salesQueue'},cookie)).json()
+ assert.equal(sales.inquiries[0].email,inquiry.email)
  const account=await (await call(origin,{op:'list'},cookie)).json()
  assert.ok(account.owner)
  assert.equal(account.sites[0].site,'Block 23')

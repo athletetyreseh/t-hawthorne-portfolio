@@ -98,10 +98,19 @@ export async function accounts({env,request},verifiedOwner=''){
       await db.batch([sql('DELETE FROM ow_sessions WHERE token=?',digest)])
       return setCookie(reply({}),cookie,'',0)
     }
-    if(['signup','login','join','pair','claim','create','joinCompany','createCompany','testReportMail'].includes(op)){
+    if(['salesInquiry','signup','login','join','pair','claim','create','joinCompany','createCompany','testReportMail'].includes(op)){
       const k=await hash((request.headers.get('CF-Connecting-IP')||'test')+op+Math.floor(now/600000))
       await db.batch([sql('INSERT INTO ow_limits VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1',k,now+600000)])
       check((await sql('SELECT n FROM ow_limits WHERE k=?',k).first()).n<=25,429,'Try again in ten minutes.')
+    }
+    const salesTable=()=>db.batch([sql('CREATE TABLE IF NOT EXISTS ow_sales(id TEXT PRIMARY KEY,created INTEGER,email TEXT,name TEXT,company TEXT,message TEXT)')])
+    if(op==='salesInquiry'){
+      check(request.headers.get('Origin')===url.origin,403)
+      const [email,name,company,message]=['email','name','company','message'].map(key=>typeof q[key]==='string'?q[key].trim():'')
+      check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&email.length<=254&&name&&name.length<=120&&company&&company.length<=160&&message.length<=1200,400,'Check your contact information.')
+      await salesTable()
+      await db.batch([sql('INSERT INTO ow_sales VALUES(?,?,?,?,?,?)',crypto.randomUUID(),now,email,name,company,message)])
+      return reply({saved:true})
     }
     if(op==='ownerHandoff'){
       check(url.hostname==='onwatchops.com'&&/^[a-f0-9-]{72}$/.test(q.code||'')&&/^[a-f0-9-]{36}$/.test(q.verifier||''))
@@ -182,6 +191,11 @@ export async function accounts({env,request},verifiedOwner=''){
     if(!a&&op==='list')return reply({google,providers})
     check(a)
     const owner=a.login.startsWith('owner:')&&!!a.email&&a.email===env.OWNER_EMAIL?.toLowerCase()
+    if(op==='salesQueue'){
+      check(owner)
+      await salesTable()
+      return reply({inquiries:await list(sql('SELECT * FROM ow_sales ORDER BY created DESC LIMIT 200'))})
+    }
     if(op==='testReportMail'){
       check(owner&&env.ONWATCH_OWNER_TEST==='yes')
       const report={id:crypto.randomUUID(),template:'Block 23 DAR',owner:'Test Officer',filedPosition:'Security Officer',

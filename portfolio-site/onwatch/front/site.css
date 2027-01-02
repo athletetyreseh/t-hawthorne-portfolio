@@ -201,3 +201,30 @@ footer .brand{margin-right:auto;color:white}
 #plans .planPrice strong{margin:2px 0 0}
 #plans ul{flex:1;margin:16px 0 24px}
 #plans li:first-child{margin-top:0}
+
+.talk{border:1px solid #ffffff36;border-radius:30px;padding:9px 15px;white-space:nowrap}
+.talk:hover{background:#242427}
+.intro{position:relative}
+.pulse{position:absolute;right:1%;top:90px;width:25%;height:96px}
+.pulse span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;opacity:0;animation:pop 10.5s infinite}
+.pulse span:nth-child(2){animation-delay:3.5s}
+.pulse span:nth-child(3){animation-delay:7s}
+.pulse .art{width:58px;height:58px;box-shadow:0 8px 50px #789eff45}
+@keyframes pop{0%,33.33%,100%{opacity:0;transform:translateY(10px) scale(.83)}6%{opacity:1;transform:scale(1.04)}10%,27%{opacity:1;transform:none}}
+.paused .pulse span{animation:none}
+.paused .pulse span:first-child{opacity:1}
+#screen{min-height:320px;display:grid;justify-items:center;align-content:center;gap:26px;text-align:center}
+#screen b{width:136px;height:136px;box-shadow:0 22px 65px #0008}
+#screen strong{max-width:21ch;font-size:24px;font-weight:500;letter-spacing:-.035em}
+.schedule label{min-width:0;text-align:center;background:#222226;border-radius:8px;padding-bottom:8px}
+.schedule label:nth-child(n+18){background:#1c2636}
+.schedule label:nth-child(n+26){background:#192b27}
+.schedule label select{width:100%;background:transparent;border:none;padding:7px 4px}
+.schedule option{background:#222226}
+.schedule label span{font-size:11px;color:#ccc}
+.schedule strong:not(:nth-child(8n+1)){position:static}
+#trend{display:grid;grid-template-columns:1fr 2fr;align-items:center;font-size:12px;margin:14px 0}
+#trend svg{width:100%;max-height:66px;grid-column:2}
+#trend table{grid-column:2;width:100%;table-layout:fixed;text-align:center;color:#bbb}
+@media(max-width:1050px){.pulse{position:relative;top:auto;right:auto;width:100%;height:60px;margin-bottom:20px}.pulse span{justify-content:flex-start}.pulse .art{width:44px;height:44px}.actions{gap:10px}.actions .pill{display:none}}
+@media(max-width:650px){#trend{display:block}.talk{padding:7px 10px}.actions{font-size:13px}.schedule strong:nth-child(8n+1){z-index:1}}

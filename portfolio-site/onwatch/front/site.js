@@ -21,8 +21,8 @@ const screens={
 }
 function show(view){
   select('.steps','view',view)
-  $('#screen').src='/onwatch/front/'+view+'.jpg'
-  $('#screen').alt=screens[view]
+  $('#screen b').className='art '+view
+  $('#screen strong').textContent=screens[view]
 }
 for(const el of all('[data-view]'))el.onclick=()=>show(el.dataset.view)
 show('home')
@@ -132,6 +132,7 @@ function move(next){
   scheduleRotation()
 }
 function updatePause(){
+  document.body.classList.toggle('paused',paused)
   pause.textContent=paused?'▷':'Ⅱ'
   pause.setAttribute('aria-label',paused?'Resume rotation':'Pause rotation')
   scheduleRotation()
@@ -192,12 +193,16 @@ for(const [i,post] of ['Lobby','Dock','Patrol'].entries()){
       if(conflict)conflict.value='Open'
       coverage()
     }
-    roster.append(cell)
+    const slot=document.createElement('label')
+    const time=document.createElement('span')
+    time.textContent=['06:00–14:00','07:00–15:00','08:00–16:00'][i]
+    slot.append(cell,time)
+    roster.append(slot)
   })
 }
 function coverage(){
   const open=[...roster.querySelectorAll('select')].filter(c=>c.value==='Open').length
-  $('#shift').textContent='06:00 – 14:00   ·   '+(21-open)+' of 21 posts covered   ·   '+open+' open'
+  $('#shift').textContent=(21-open)+' of 21 posts covered   ·   '+open+' open'
 }
 coverage()
 const categories=['Access control','Alarm','Parking','Other']
@@ -209,3 +214,6 @@ rows.forEach((b,i)=>b.onclick=()=>{
   $('#cases').textContent=Array.from({length:counts[i]},(_,j)=>'#'+(3180-i*20-j)+' · '+categories[i]+' · '+days[j%7]+' · '+sites[0].points[j%5]).join('\n')
 })
 rows[0].click()
+
+const totals=days.map((_,i)=>counts.reduce((sum,n)=>sum+Math.floor((n+6-i)/7),0))
+$('#trend').innerHTML='<strong>Daily reports</strong><svg viewBox="0 0 350 48" aria-hidden="true"><polyline fill="none" stroke="#5bd2ae" stroke-width="2" points="'+totals.map((n,i)=>(25+i*50)+','+(46-n*5)).join(' ')+'"/></svg><table aria-label="Daily report totals"><tr>'+days.map(d=>'<th>'+d+'</th>').join('')+'</tr><tr>'+totals.map(n=>'<td>'+n+'</td>').join('')+'</tr></table>'
