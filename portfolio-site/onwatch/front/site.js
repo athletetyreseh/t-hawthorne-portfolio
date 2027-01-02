@@ -15,14 +15,14 @@ function select(group,key,value){
 }
 const screens={
   home:'OnWatch home with shift totals and Pass-down notes',
-  activity:'On-duty officers and recent NFC and QR scans',
+  activity:'Officers and recent NFC and QR scans',
   keys:'Key inventory with checked-in and checked-out sets',
   notes:'Pass-down messages between officers'
 }
 function show(view){
   select('.steps','view',view)
-  $('#screen b').className='art '+view
-  $('#screen strong').textContent=screens[view]
+  $('#screen').src='/onwatch/front/tour-'+view+'.jpg'
+  $('#screen').alt='Demo · '+screens[view]
 }
 for(const el of all('[data-view]'))el.onclick=()=>show(el.dataset.view)
 show('home')
@@ -107,6 +107,7 @@ fetch('/onwatch/device',{method:'POST'}).then(r=>r.ok?r.json():null).then(sessio
 }).catch(()=>{})
 
 const deck=$('.deck'),slides=[$('.apps'),$('.dashboard'),$('.feed'),...all('.sample')],controls=[...all('.controls button')]
+let finishCaption=()=>{}
 const pause=$('#pause')
 let currentSlide=0, timer, paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 function cancelClick(e){e.preventDefault();e.stopImmediatePropagation()}
@@ -133,6 +134,7 @@ function move(next){
 }
 function updatePause(){
   document.body.classList.toggle('paused',paused)
+  if(paused)finishCaption()
   pause.textContent=paused?'▷':'Ⅱ'
   pause.setAttribute('aria-label',paused?'Resume rotation':'Pause rotation')
   scheduleRotation()
@@ -205,18 +207,40 @@ function coverage(){
   $('#shift').textContent=(21-open)+' of 21 posts covered   ·   '+open+' open'
 }
 coverage()
+function renderAnalytics(){
 const categories=['Access control','Alarm','Parking','Other']
-const counts=[16,12,8,4]
-all('.analysis tbody')[0].innerHTML=categories.map((name,i)=>'<tr><td><button>'+name+'</button></td><td>'+counts[i]+'</td><td>'+counts[i]*2.5+'%</td></tr>').join('')
+const daily=[[2,3,1,4,2,3,1],[1,2,1,3,1,2,2],[1,1,0,2,1,1,2],[0,1,0,0,1,1,1]]
+const sum=values=>values.reduce((a,b)=>a+b,0)
+const counts=daily.map(sum)
+const total=sum(counts)
+const totals=days.map((_,i)=>sum(daily.map(row=>row[i])))
+const previous=[3,4,5,4,6,5,5]
+const x=i=>26+i*48
+const y=n=>128-n*11
+const grid=[0,5,10].map(n=>`<path d="M18 ${y(n)}H324" stroke="#ffffff20"/><text x="2" y="${y(n)+4}">${n}</text>`).join('')
+const labels=days.map((day,i)=>`<text text-anchor="middle" x="${x(i)}" y="148">${day}</text>`).join('')
+function line(values,color,dash){
+  return `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" points="${values.map((n,i)=>x(i)+','+y(n)).join(' ')}"/>`
+}
+$('#trend').innerHTML=`<strong>Daily incidents</strong>
+<svg viewBox="0 0 332 158" role="img" aria-label="Monday to Sunday. This week: ${totals.join(', ')}. Last week: ${previous.join(', ')}">
+${grid}${labels}${line(previous,'#9999ab','5 4')}${line(totals,'#65dfbb','none')}
+${totals.map((n,i)=>`<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="#65dfbb"/><text x="${x(i)}" y="${y(n)-9}" text-anchor="middle">${n}</text>`).join('')}</svg>
+<div><span>This week · ${total}</span> Last week · ${sum(previous)}</div>`
+$('.analysis tbody').innerHTML=categories.map((name,i)=>`<tr><td><button>${name}</button></td><td><div class="volume"><b style="width:${counts[i]/Math.max(...counts)*100}%"></b></div>${counts[i]}</td><td>${counts[i]*100/total}%</td></tr>`).join('')
 const rows=all('.analysis button')
 rows.forEach((b,i)=>b.onclick=()=>{
   rows.forEach(other=>other.setAttribute('aria-pressed',String(other===b)))
-  $('#cases').textContent=Array.from({length:counts[i]},(_,j)=>'#'+(3180-i*20-j)+' · '+categories[i]+' · '+days[j%7]+' · '+sites[0].points[j%5]).join('\n')
+  let j=0
+  $('#cases').textContent=daily[i].flatMap((n,d)=>Array.from({length:n},()=>{
+    const id=3180-i*20-j++
+    return '#'+id+' · '+categories[i]+' · '+days[d]+' · '+sites[0].points[id%5]
+  })).join('\n')
+  $('#cases').scrollTop=0
 })
 rows[0].click()
-
-const totals=days.map((_,i)=>counts.reduce((sum,n)=>sum+Math.floor((n+6-i)/7),0))
-$('#trend').innerHTML='<strong>Daily reports</strong><svg viewBox="0 0 350 48" aria-hidden="true"><polyline fill="none" stroke="#5bd2ae" stroke-width="2" points="'+totals.map((n,i)=>(25+i*50)+','+(46-n*5)).join(' ')+'"/></svg><table aria-label="Daily report totals"><tr>'+days.map(d=>'<th>'+d+'</th>').join('')+'</tr><tr>'+totals.map(n=>'<td>'+n+'</td>').join('')+'</tr></table>'
+}
+renderAnalytics()
 
 // Launcher sprite tiles follow the workspace's appArt map. Shared icons
 // get distinct captions and are spaced apart in the rotation.
@@ -240,12 +264,21 @@ function showFeature(index){
   icon.className='art'
   icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
   const caption=document.createElement('small')
-  Array.from(text).forEach((character,i)=>{
-    const letter=document.createElement('i')
-    letter.textContent=character
-    letter.style.setProperty('--at',(1000+i*65)+'ms')
-    caption.append(letter)
-  })
+  // Reserve the final width. Only one caret exists during typing.
+  caption.dataset.label=text
+  const typed=document.createElement('em')
+  caption.append(typed)
+  function type(){
+    if(!frame.isConnected)return
+    const elapsed=icon.getAnimations()[0]?.currentTime??0
+    const length=paused?text.length:Math.max(0,1+Math.floor((elapsed-1000)/65))
+    typed.textContent=text.slice(0,length)
+    typed.classList.toggle('typing',length>0&&length<text.length)
+    if(length<text.length)requestAnimationFrame(type)
+  }
+  icon.onanimationstart=type
+  typed.textContent=paused?text:''
+  finishCaption=()=>{typed.textContent=text;typed.classList.remove('typing')}
   frame.append(icon,caption)
   // Only animate the current feature. Pausing cancels the animation.
   icon.onanimationend=()=>showFeature((index+1)%features.length)

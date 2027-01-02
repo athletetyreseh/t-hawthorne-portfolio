@@ -9,8 +9,8 @@
 <link rel="canonical" href="https://onwatchops.com/">
 <link rel="icon" href="/onwatch/logo.png">
 <link rel="preload" href="/onwatch/front/geist.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/onwatch/front/site.css?v=7">
-<script type="module" src="/onwatch/front/site.js?v=7"></script>
+<link rel="stylesheet" href="/onwatch/front/site.css?v=8">
+<script type="module" src="/onwatch/front/site.js?v=8"></script>
 </head>
 <body>
 <a class="notice" href="#product" data-view="notes">See how Pass-down connects shifts <span class="arr">→</span></a>
@@ -56,9 +56,9 @@
 </div>
 <div class="sample glass" hidden>
 <small>Union Square · Sample week</small>
-<h3>Incident analytics</h3><p>Compare incident counts and percentages. Select a category to see the reports behind it.</p>
-<div class="analysis"><div class="pie">40<br>reports</div><table><thead><tr><th>Category</th><th>Reports</th><th>Share</th></tr></thead><tbody></tbody></table></div>
-<div id="trend"></div><output id="cases"></output>
+<h3>Incident analytics</h3><p>Compare daily incidents with last week. Select a category to review its reports.</p>
+<div class="analysis"><div id="trend"></div><div class="breakdown"><div class="mix"><strong>Reports by category</strong><div class="pie" aria-hidden="true"></div></div><table><thead><tr><th>Category</th><th>Reports</th><th>Share</th></tr></thead><tbody></tbody></table></div></div>
+<output id="cases"></output>
 </div></div>
 </section>
 <section class="wrap block features" id="product">
@@ -69,7 +69,7 @@
 <button data-view="keys"><b class="art keys"></b>Track keys and equipment<span>See which keys are available and who checked out the rest. Use photos to identify the right set.</span></button>
 <button data-view="notes"><b class="art notes"></b>Hand off with Pass-down<span>Leave a note for the next officer, reply to a question or add a photo so the next shift has the details.</span></button>
 </div></div>
-<div class="showcase"><div id="screen" aria-live="polite"><b></b><strong></strong></div></div>
+<div class="showcase"><div class="phone"><img id="screen" src="/onwatch/front/tour-home.jpg" alt="Demo shift overview" width="577" height="1162" loading="lazy"></div></div>
 </section>
 <section id="pricing" class="wrap block">
 <div class="split plansHeading"><div><h2>Plans and pricing</h2></div>
