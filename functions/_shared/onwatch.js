@@ -77,6 +77,24 @@ export async function workspace(db,token,q,control={}){
   need(member)
   if(q.expectedMember&&q.expectedMember!==member.id)fail(409)
   if(q.op==='joinCode'||q.op==='decideJoin')await setup(db)
+  if(q.op==='chat'){
+    need(q.expectedMember===member.id)
+    const linked=await sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ow_company_sites'").first()
+    const [contacts]=await db.batch([sql(`SELECT m.id,m.name,m.site FROM ow_members m
+      WHERE m.enabled=1 AND m.id<>? AND (m.site=? ${linked?`OR m.site IN
+      (SELECT other.site FROM ow_company_sites home JOIN ow_company_sites other ON home.company=other.company WHERE home.site=?)`:''})
+      ORDER BY m.name`,member.id,member.site,...(linked?[member.site]:[]))])
+    if(!q.peer)return {people:contacts.results}
+    need(contacts.results.some(p=>p.id===q.peer))
+    const thread=JSON.stringify([member.id,q.peer].sort())
+    await db.batch([sql('CREATE TABLE IF NOT EXISTS ow_chat(thread TEXT, sender TEXT, id TEXT, stamp INTEGER, message TEXT, PRIMARY KEY(thread,sender,id))')])
+    if(q.message!==undefined){
+      check(uuid(q.id)&&typeof q.message==='string'&&q.message.trim().length>0&&q.message.length<=2000)
+      await db.batch([sql('INSERT OR IGNORE INTO ow_chat VALUES(?,?,?,?,?)',thread,member.id,q.id,Date.now(),q.message.trim())])
+    }
+    const [page]=await db.batch([sql('SELECT sender,stamp,message,rowid AS seq FROM ow_chat WHERE thread=? AND rowid<? ORDER BY rowid DESC LIMIT 100',thread,Number.isSafeInteger(q.before)?q.before:Number.MAX_SAFE_INTEGER)])
+    return {messages:page.results.reverse()}
+  }
   if(q.op==='equipmentPhoto'){
     check(uuid(q.id))
     const row=await sql("SELECT body FROM ow_records WHERE site=? AND kind='equipmentPhoto' AND id=?",member.site,q.id).first()
@@ -690,8 +708,15 @@ export async function workspace(db,token,q,control={}){
   const profiles=new Map(accountProfiles.results.map(row=>[row.member,JSON.parse(row.body)]))
   const profileFor=id=>id===uid?personalProfile:profiles.get(id)||get('profile',id)?.body||{}
   result.activityPhotos={}
+  const attendance=new Set()
+  const rating=result.rating={scans:0,reports:0,days:0}
   const counts=new Map()
   for(const {kind,id,owner,body} of records.values()){
+    if(kind==='report'&&owner===uid&&body.state!=='Archived')rating.reports++
+    if(kind==='activity'&&owner===uid){
+      if(body[3]==='scans')rating.scans++
+      if(body[3]==='hours'&&/^Clocked in/i.test(body[4]))attendance.add(Math.floor((body[1]-7*3600000)/86400000))
+    }
     if(kind==='training'){
       if(manager||body.traineeId===uid||body.trainerId===uid)result.training.packets.unshift(body)
     }else if(kind==='credentials'){
@@ -761,6 +786,8 @@ export async function workspace(db,token,q,control={}){
   result.incidentCategories=categories()
   if(manager)result.staffProfiles=Object.fromEntries(staff.filter(member=>member.enabled).map(member=>[member.id,get('profile',member.id)?.body||{}]))
   result.reportSeverity=get('reportSeverity','site')?.body||{}
+  rating.days=attendance.size
+  rating.score=Number((5*(Math.min(1,rating.scans/100)+Math.min(1,rating.reports/10)+Math.min(1,rating.days/10))/3).toFixed(2))
   result.today={scans:0,reports:0,hours:0}
   for(const [,stamp,,kind] of result.activity){
     if(stamp>=midnight&&stamp<midnight+86400000&&Object.hasOwn(result.today,kind))result.today[kind]++

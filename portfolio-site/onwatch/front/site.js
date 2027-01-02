@@ -103,9 +103,10 @@ fetch('/onwatch/device',{method:'POST'}).then(r=>r.ok?r.json():null).then(sessio
   }
 }).catch(()=>{})
 
-const deck=$('.deck'),slides=[...all('.stage,.sample')],controls=[...all('.controls button')]
+const deck=$('.deck'),slides=[$('.apps'),$('.dashboard'),$('.feed'),...all('.sample')],controls=[...all('.controls button')]
 const pause=$('#pause')
 let currentSlide=0, timer, paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+function cancelClick(e){e.preventDefault();e.stopImmediatePropagation()}
 let held=false,hover=false,start
 function scheduleRotation(){
   clearTimeout(timer)
@@ -116,9 +117,13 @@ function move(next){
   const previous=currentSlide
   currentSlide=(next+slides.length)%slides.length
   slides.forEach((slide,i)=>{
-    slide.hidden=i!==currentSlide
-    controls[i].setAttribute('aria-pressed',String(!slide.hidden))
+    slide.hidden=i>=3&&i!==currentSlide
+    slide.classList.toggle('frontCard',i===currentSlide)
+    slide.inert=i!==currentSlide
+    controls[i].setAttribute('aria-pressed',String(i===currentSlide))
   })
+  $('.stage').hidden=currentSlide>=3
+  $('.stage').dataset.index=currentSlide
   if(previous!==currentSlide&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
     slides[currentSlide].animate([{opacity:0,transform:'translateX('+(next>previous?32:-32)+'px)'},{opacity:1,transform:'none'}],{duration:380})
   scheduleRotation()
@@ -130,13 +135,17 @@ function updatePause(){
 }
 pause.onclick=()=>{paused=!paused;updatePause()}
 slides.forEach((_,i)=>controls[i].onclick=()=>move(i))
+deck.addEventListener('keydown',e=>{
+  if(e.target.closest('select,input,#bars'))return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(currentSlide+(e.key==='ArrowRight'?1:-1));controls[currentSlide].focus()}
+})
 deck.onpointerenter=e=>{hover=e.pointerType==='mouse';scheduleRotation()}
 deck.onpointerleave=()=>{hover=false;scheduleRotation()}
 deck.onpointerdown=e=>{
   held=true
-  if(e.isPrimary&&!e.target.closest('select,button,a,.schedule')){
+  if(e.isPrimary&&!e.target.closest('select,.schedule,.controls')){
     start=[e.clientX,e.clientY]
-    deck.setPointerCapture(e.pointerId)
+    if(!e.target.closest('a,button'))deck.setPointerCapture(e.pointerId)
   }
   scheduleRotation()
 }
@@ -145,7 +154,11 @@ window.addEventListener('pointerup',e=>{
   held=false
   if(start){
     const dx=e.clientX-start[0],dy=e.clientY-start[1]
-    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(currentSlide-Math.sign(dx))
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)){
+      deck.addEventListener('click',cancelClick,{capture:true,once:true})
+      setTimeout(()=>deck.removeEventListener('click',cancelClick,true),350)
+      move(currentSlide-Math.sign(dx))
+    }
     start=null
   }
   scheduleRotation()
@@ -155,7 +168,7 @@ deck.onfocusin=deck.oninput=deck.onclick=scheduleRotation
 deck.addEventListener('scroll',scheduleRotation,true)
 deck.onfocusout=()=>setTimeout(scheduleRotation)
 document.addEventListener('visibilitychange',scheduleRotation)
-move(0)
+move(1)
 updatePause()
 
 const officers=['Avery','Sam','Jordan','Riley','Open']

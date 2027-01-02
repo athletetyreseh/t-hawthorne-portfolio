@@ -413,3 +413,16 @@ body:has(.message-editor) #workspace-search{display:none!important}
 .passdownActions button:hover{background:#fff1}
 .passdownBubble textarea{width:100%;min-height:88px}
 .passdownComposer{margin-bottom:85px}
+main .commLink,.scoreCard,.conversation{display:block;width:min(100%,640px);margin:12px auto;border-radius:18px;padding:20px;background:#18181a;text-align:left;color:white}
+.commLink small,.conversation small{display:block;color:#aaa;margin-top:6px}
+main .passdownThread{width:min(100%,670px);gap:25px;grid-template-columns:minmax(0,1fr);padding-bottom:115px}
+main .passdownThread .passdownMessage{grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+main .passdownMessage>header{position:static;width:auto;height:auto;min-height:0;margin:0;box-shadow:none}
+main .passdownBubble{font-size:16px;line-height:1.48;max-width:min(81%,510px);padding:12px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+main .passdownActions{margin-top:6px;display:flex;flex-wrap:wrap;gap:7px}
+.conversation .passdownThread{max-height:48dvh;overflow:auto;padding:12px 0}
+.conversation .passdownBubble{margin:0}
+.conversation select,.conversation textarea{width:100%}
+.exitSlide{display:grid;place-items:center;color:#ffb7ad;background:#191919;border-radius:50px;max-width:460px;margin:20px auto}
+.exitSlide input{grid-area:1/1;width:100%;appearance:none;background:transparent;border:0;accent-color:#e54e41;cursor:grab;padding:4px}
+.exitSlide input::-webkit-slider-thumb{appearance:none;width:44px;height:44px;background:#dc483c;border-radius:50%}

@@ -11,11 +11,16 @@
 </head>
 <body>
 <header class="wrap"><a class="brand" href="/"><i></i>OnWatch</a><a href="/onwatch/sites/" id="account">My account</a></header>
-<main class="wrap">
+<div class="portal"><div class="rail"><strong>Workspace</strong><a href="/onwatch/">Home</a><a href="/onwatch/sites/">My sites</a><a href="/onwatch/sites/?companies=1">Companies</a><a aria-current="page" href="/onwatch/billing/">Billing</a></div><main class="wrap">
 <p class="kicker"><a href="/#pricing">← Compare plans</a></p>
 <h1>Company billing</h1>
 <p class="introtext">Review the proposed pricing and choose a billing contact. OnWatch will review your request before arranging payment. No charge today.</p>
 <p role="status" id="status">Checking account…</p>
+<section id="usage" hidden></section>
+<div id="overview" hidden>
+<section><small>Plan estimate</small><h3 id="summaryPlan"></h3><p id="summaryCost"></p></section>
+<section><small>Staff coverage</small><h3 id="count"></h3><p id="additional"></p></section>
+</div>
 <div id="layout" hidden>
 <section>
 <div id="auth" hidden>
@@ -29,7 +34,7 @@
 <label>New company name<input required maxlength="55" name="name"></label>
 <button class="pill">Create company</button>
 </form>
-<form id="billing" hidden>
+<form id="billing" hidden><h3>Company and payment</h3>
 <label>Company<select id="company"></select></label>
 <div id="current" hidden><strong></strong><p></p><button type="button" id="withdraw">Withdraw request</button></div>
 <label>Billing email<input type="email" id="email" autocomplete="email" required maxlength="254" placeholder="billing@example.com"></label>
@@ -46,5 +51,5 @@
 </article>
 </div>
 <section id="requests" hidden><h2>Plan requests</h2><div></div></section>
-</main>
+<section class="ledger"><h3>Billing history</h3><p>No online charges. Plan requests are reviewed before payment.</p><a href="#layout">Manage plan ↑</a></section></main></div>
 </body></html>

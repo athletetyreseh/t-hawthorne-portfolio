@@ -178,3 +178,22 @@ footer .brand{margin-right:auto;color:white}
  .analysis table{font-size:12px;width:100%}.analysis :is(td,th){padding:5px 0}
  .est{display:grid;gap:12px}.est p{font-size:14px}
 }
+.stage[data-index="0"] .dashboard,.stage[data-index="2"] .dashboard{opacity:.55;top:26px}
+.stage aside.frontCard{display:block;z-index:3;left:17%;right:auto;top:0;width:66%;filter:none;padding:30px 5%;min-height:440px}
+.stage aside.frontCard strong{font-size:20px}
+.stage aside.frontCard a,.stage aside.frontCard #events>div{font-size:16px;padding:14px;gap:16px}
+.stage aside.frontCard a:after{content:'→';margin-left:auto}
+.stage aside.frontCard .art{width:34px;height:34px}
+.stage:not([data-index="1"]):after{inset:90% 0 0}
+.stage[data-index="0"] .dashboard{margin-right:0}
+.stage[data-index="2"] .dashboard{margin-left:0}
+.stage[data-index="0"] .feed,.stage[data-index="2"] .apps{z-index:0}
+@media(max-width:730px){
+.controls button{font-size:clamp(10px,2.7vw,13px);padding:9px 4px}
+.stage:not([data-index="1"]){min-height:450px}
+.stage:not([data-index="1"])>:not(.frontCard){display:none}
+.stage aside.frontCard{width:100%;left:0;position:relative;margin:0;min-height:430px}
+.stage aside.frontCard #events{display:block}
+.stage aside.frontCard #events>div{display:flex;padding:12px}
+}
+@media(max-width:730px){.deck{overflow-x:clip}}

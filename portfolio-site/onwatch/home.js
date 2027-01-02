@@ -172,9 +172,9 @@ function homeDashboard(tabs,change){
 
  const aliases={'Live activity':'Activity','Team board':'Team','Activity log':'Checkpoint history','Incident analytics':'Analytics','Team access':'Access'}
  const pins=(data.shortcuts?.pins||[]).map(pin=>pin==='Reports'&&!tabs.includes('Reports')?'My reports':aliases[pin]||pin)
- const apps=new Set(['Create report','Equipment','Schedule','Pass-down','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
+ const apps=new Set(['Create report','Equipment','Schedule','Communications','Patrol','Patrols','Reports','My reports','LifeOps',...boardTabs,...tabs,'Settings'])
  for(const t of apps){
-   if(t==='Home'||t==='More'||t==='Patrols'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
+   if(t==='Pass-down'||t==='Team'||t==='Home'||t==='More'||t==='Patrols'||t==='Create report'||!(tabs.includes(t)||boardTabs.includes(t)||t==='Settings'))continue
    appButton(rail,t,appNames[t]||t,()=>change(t))
  }
  arrange()

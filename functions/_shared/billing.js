@@ -20,7 +20,14 @@ export async function billing({db,sql,list,companyAccess,check,owner,q,now}){
       JOIN ow_companies c ON c.id=r.company WHERE r.status!='withdrawn'
       ORDER BY r.status, r.submitted DESC`))})
   }
-  if(q.op==='billing')return reply({request:await sql('SELECT * FROM ow_plan_requests WHERE company=?',q.company).first()})
+  if(q.op==='billing'){
+    const usage=await sql(`SELECT COUNT(DISTINCT s.site) AS sites,
+      COUNT(DISTINCT CASE WHEN m.enabled=1 THEN COALESCE(l.account,m.id) END) AS active,
+      COUNT(DISTINCT COALESCE(l.account,m.id)) AS total
+      FROM ow_company_sites s LEFT JOIN ow_members m ON m.site=s.site
+      LEFT JOIN ow_links l ON l.member=m.id WHERE s.company=?`,q.company).first()
+    return reply({usage,request:await sql('SELECT * FROM ow_plan_requests WHERE company=?',q.company).first()})
+  }
   check(typeof q.revision==='string'&&typeof q.company==='string',400)
   const revision=crypto.randomUUID()
   let statement

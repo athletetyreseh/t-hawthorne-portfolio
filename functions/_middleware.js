@@ -14,10 +14,11 @@ export async function onRequest({request,next,env}){
     return Response.redirect(url,308)
   }
   if(path==='/'&&['GET','HEAD'].includes(request.method)){
-    url.pathname='/onwatch/front/'
+    const signedIn=/(?:^|; *)__Host-ow-device=.+/.test(request.headers.get('Cookie')||'')
+    url.pathname=signedIn?'/onwatch/':'/onwatch/front/'
     const asset=await env.ASSETS.fetch(new Request(url,request))
     const response=new Response(asset.body,asset)
-    response.headers.delete('X-Robots-Tag')
+    if(!signedIn)response.headers.delete('X-Robots-Tag')
     return response
   }
   if(['GET','HEAD'].includes(request.method)&&(path.startsWith('/private/')||path.startsWith('/badges/'))){

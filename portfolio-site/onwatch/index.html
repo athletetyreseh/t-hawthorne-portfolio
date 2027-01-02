@@ -61,7 +61,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
  <input id="workspace-query" type="search" aria-label="Search OnWatch" placeholder="Search OnWatch" autocomplete="off" aria-controls="search-results" aria-expanded="false">
  <div id="search-results" hidden></div>
 </section><nav aria-label="Workspace"></nav><main></main>
-<link rel="stylesheet" href="/onwatch/workspace.css?v=19">
+<link rel="stylesheet" href="/onwatch/workspace.css?v=20">
 <link rel="stylesheet" href="/onwatch/training.css">
 <link rel="stylesheet" href="/onwatch/settings.css">
 <dialog id="prefs" aria-label="Settings"></dialog>
@@ -77,7 +77,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/master.js?v=2"></script>
 <script src="/onwatch/torch.js"></script>
 <script src="/onwatch/announcements.js?v=2"></script>
-<script src="/onwatch/home.js?v=23"></script>
+<script src="/onwatch/communications.js"></script><script src="/onwatch/home.js?v=24"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -152,8 +152,9 @@ async function api(payload={},background=false){
  $('#sync').textContent='Synced · '+new Date().toLocaleTimeString()
  if(result.certificationSyncPending)$('#error').textContent='Saved in OnWatch. Open LifeOps to refresh renewals.'
  if(result.unchanged)return
- if(background&&(document.querySelector('.report-editor[open],.stockDialog[open]')||!safe()||tab!==sidebar||data?.revision===result.revision&&!noticeTransition()))return
+ if(background&&(tab==='Chat'||document.querySelector('.report-editor[open],.stockDialog[open]')||!safe()||tab!==sidebar||data?.revision===result.revision&&!noticeTransition()))return
  document.documentElement.classList.remove('restoring');editing=false;document.body.classList.add('ready');$('#entry').hidden=true
+ if(token==='device'&&location.hostname==='onwatchops.com'&&location.pathname==='/onwatch/'&&!location.hash)history.replaceState(null,'','/'+location.search)
  data=result;$('#login').hidden=true;$('#login').style.display='none';$('#gear').hidden=false
  $('#who').textContent=data.site+'   /   '+data.name+'   ·   '+data.role
  draw()
@@ -174,7 +175,8 @@ $('#login').onsubmit=async e=>{
  await api()
  }catch(e){token='';$('#error').textContent=e.message}
 }
-if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
+if(location.hash==='#chat-app'){tab='Chat';document.body.classList.add('news-app')}
+else if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
 else resume().finally(()=>document.documentElement.classList.remove('restoring'))
 
 function patrolWorkspace(){
@@ -537,6 +539,7 @@ function registers(){
  const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Phoenix'})
 
  if(tab==='Profile'){
+   profileRating()
 
    const p=data.profile
    if(data.profileScope==='account')el(main,'small','Your profile follows your account across assigned sites.')
@@ -779,7 +782,7 @@ function registers(){
 }
 const appArt={
  Shift:13,Directory:7,'Checkpoint history':14,'Post orders':12,'Reference catalogue':21,
- Patrol:3,'Create report':4,'Site tools':18,Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
+ Communications:2,Patrol:3,'Create report':4,'Site tools':18,Home:18, Schedule:0, Equipment:1, 'Pass-down':2, Patrols:16, Reports:4, 'My reports':4,
  LifeOps:5, Activity:6, Team:7, Visitors:8, Certifications:9, Training:10,
  'Restricted persons':11, Operations:12, Profile:15, Analytics:17, Templates:21,
  Access:20, Settings:22, 'My sites':18
@@ -793,7 +796,7 @@ function appButton(parent,destination,label,activate){
  const control=button(parent,'',activate)
  const icon=el(control,'i')
  icon.className='launch-icon'
- const count=attention(destination)
+ const count=attention(destination==='Communications'?'Team':destination)
  if(count&&!parent.classList.contains("metrics")){el(icon,'b',count).className='attention';control.setAttribute('aria-label',label+' · '+count+' need attention')}
  icon.setAttribute('aria-hidden','true')
  const tile=appArt[destination]??18
@@ -810,7 +813,7 @@ function draw(){
  let can=r=>data.rights.includes(r)
  let tabs=['Home','More','Shift','Directory','Post orders','Checkpoint history','Activity','Create report','Patrol','Site tools',can('reports')?'Reports':'My reports']
  if(can('analytics'))tabs.push('Analytics')
- tabs.push('Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
+ tabs.push('Communications','Schedule','Training');if(data.role==='Site manager'||can('lifeops'))tabs.push('LifeOps')
  if(data.credentials)tabs.push('Certifications')
 
  if(can('patrol'))tabs.push('Patrols')
@@ -823,7 +826,7 @@ function draw(){
    addEventListener('load',()=>settings('Appearance'),{once:true})
    if(document.readyState==='complete')settings('Appearance')
  }
- if(!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
+ if(tab!=='Chat'&&!tabs.includes(tab)&&!boardTabs.includes(tab))tab='Home'
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
    const destination=can('reports')?'Reports':'My reports'
@@ -849,7 +852,7 @@ function draw(){
    }
    if(t!==tab){tab=t;editing=false;draw()}
  }
- if(document.body.classList.contains('news-app')){announcements(main);return}
+ if(document.body.classList.contains('news-app')){if(tab==='Chat')directChat();else announcements(main);return}
  drawDock(tabs,change)
  connectSearch([...new Set([...tabs,...boardTabs,'Settings','My sites'])],change)
  homeHeader(change)
@@ -862,10 +865,17 @@ function draw(){
    return
  }
  const titleBar=el(main,'div');titleBar.className='appTitle'
- const back=button(titleBar,'',()=>change('Home'))
+ const back=button(titleBar,'',()=>change(['Pass-down','Chat','Team'].includes(tab)?'Communications':'Home'))
  back.setAttribute('aria-label','Back')
  back.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>'
  el(titleBar,'h2',appNames[tab]||tab)
+ if(tab==='Communications'){
+   for(const [target,title,hint] of [['Pass-down','Pass-down','Shift notes and handoffs'],['Team','Team notifications','Announcements, BOLOs and alerts'],['Chat','Chat','Private messages across your company']]){
+     const row=button(main,title,()=>change(target));row.className='commLink';el(row,'small',hint)
+   }
+   return
+ }
+ if(tab==='Chat'){directChat();return}
  if(tab==='More'){
    const grid=el(main,'div');grid.className='launch-grid expanded all-apps'
    button(main,'★ Edit favorites',()=>settings('Account'))
@@ -873,7 +883,7 @@ function draw(){
    const favorites=(data.shortcuts?.pins||[]).map(x=>aliases[x]||x)
    const options=[...new Set([...tabs,...boardTabs,'My sites','Settings'])]
    for(const t of options.sort((a,b)=>Number(favorites.includes(b))-Number(favorites.includes(a)))){
-     if(t!=='More'&&t!=='Home'&&t!=='Patrols')appButton(grid,t,(favorites.includes(t)?'★ ':'')+(appNames[t]||t),()=>change(t))
+     if(t!=='Team'&&t!=='Pass-down'&&t!=='More'&&t!=='Home'&&t!=='Patrols')appButton(grid,t,(favorites.includes(t)?'★ ':'')+(appNames[t]||t),()=>change(t))
    }
    button(main,'Refresh',()=>api())
    return

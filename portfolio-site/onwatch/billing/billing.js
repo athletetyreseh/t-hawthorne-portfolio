@@ -32,7 +32,12 @@ function summary(){
   const extra=Math.max(0,count-item.included)
   $('#submit').disabled=!staff.validity.valid
   $('#capacity').textContent=item.capacity+' included'+(extra?' + '+extra+' extra at $'+extraRate+'/month each':'')
-  if(!staff.validity.valid){$('#total').textContent='Enter a whole number from 1 to 100,000';return}
+  if(!staff.validity.valid){$('#overview').hidden=true;$('#total').textContent='Enter a whole number from 1 to 100,000';return}
+  $('#overview').hidden=false
+  $('#summaryPlan').textContent=item.name
+  $('#summaryCost').textContent=money(price(item,cycle.value,count),cycle.value)
+  $('#count').textContent=count+' staff'
+  $('#additional').textContent=item.included+' included · '+extra+' additional'
   $('#total').textContent=money(price(item,cycle.value,count),cycle.value)
   $('#features').replaceChildren(...item.features.map(f=>{const li=document.createElement('li');li.textContent=f;return li}))
   return price(item,cycle.value,count)
@@ -54,7 +59,10 @@ async function load(keep=false){
   current=undefined
   $('#current').hidden=true
   $('#email').value=''
-  const {request}=await api('billing',{company:company.value})
+  $('#usage').hidden=true
+  const {request,usage}=await api('billing',{company:company.value})
+  $('#usage').textContent=usage.sites+' sites   ·   '+usage.active+' active staff   ·   '+(usage.total-usage.active)+' inactive   ·   '+usage.total+' total staff'
+  $('#usage').hidden=false
   current=request||null
   const active=current&&current.status!=='withdrawn'
   $('#submit').textContent=active?'Update request':'Request plan'

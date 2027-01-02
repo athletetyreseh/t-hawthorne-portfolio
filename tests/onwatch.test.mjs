@@ -229,3 +229,23 @@ test('Announcements enforce audience, separate read and acknowledgment, protect 
  previous=(await act('noticeArchive',key)).tools.notices[0].revision
  assert.equal((await act('noticeDelete',key)).tools.notices?.length||0,0)
 })
+
+test('Direct conversations check company scope, participant, retries and revocation',async()=>{
+ const db=localDB()
+ async function user(site){
+  const {key}=await bootstrap(db,site,site+' Admin')
+  const {id}=await workspace(db,key,{})
+  return {id,chat:fields=>workspace(db,key,{op:'chat',expectedMember:id,...fields})}
+ }
+ const a=await user('West'),b=await user('East'),c=await user('North')
+ await db.batch([db.prepare('CREATE TABLE ow_company_sites(site TEXT PRIMARY KEY,company TEXT)'),
+ db.prepare("INSERT INTO ow_company_sites VALUES('West','A'),('East','A'),('North','B')")])
+ assert.deepEqual((await a.chat()).people.map(p=>p.id),[b.id])
+ const send={peer:b.id,id:crypto.randomUUID(),message:'Test'}
+ await a.chat(send);await a.chat(send)
+ assert.equal((await b.chat({peer:a.id})).messages.length,1)
+ await assert.rejects(c.chat(send),{status:403})
+ await assert.rejects(a.chat({...send,expectedMember:b.id}),{status:409})
+ await db.batch([db.prepare("UPDATE ow_members SET enabled=0 WHERE site='East'")])
+ await assert.rejects(a.chat(send),{status:403})
+})
