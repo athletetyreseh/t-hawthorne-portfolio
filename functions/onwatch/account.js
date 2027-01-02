@@ -111,18 +111,27 @@ export async function accounts({env,request},verifiedOwner=''){
       return await session(row.account,reply({}))
     }
     if(op==='signup'||op==='login'){
-      check(typeof q.login==='string'&&/^[a-z0-9._-]{3,48}$/i.test(q.login)&&typeof q.password==='string'&&q.password.length>=12&&q.password.length<=256,400,'Choose a username and a password of at least 12 characters.')
-      const login=q.login.toLowerCase()
+      const creating=op==='signup'
+      const input=creating?q.email:q.login
+      const login=typeof input==='string'?input.trim().toLowerCase():''
+      const emailLogin=login.length<=254&&/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(login)
+      check(emailLogin||!creating&&/^[a-z0-9._-]{3,48}$/.test(login),400,creating?'Enter a valid email address.':'Enter your email or existing username.')
+      check(typeof q.password==='string'&&q.password.length>=12&&q.password.length<=256,400,'Use a password of at least 12 characters.')
+      if(creating){
+        check(text(q.name,60),400,'Enter your full name.')
+        check(q.password===q.confirmPassword,400,'The passwords do not match.')
+      }
       const existing=await sql('SELECT * FROM ow_accounts WHERE login=?',login).first()
-      const salt=existing?.salt||random(),proof=await password(q.password,salt)
-      if(op==='login'){
+      if(!creating){
+        const proof=await password(q.password,existing?.salt||random())
         check(existing&&await hash(proof)===await hash(existing.proof))
         return await session(existing.id,reply({}))
       }
-      check(!existing,409,'Username already taken.')
-      check(text(q.name,60),400,'Enter your full name.')
-      const id=crypto.randomUUID()
-      await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,?,?,'')",id,login,q.name.trim(),salt,proof)])
+      check(!existing,409,'An account already uses this email.')
+      const id=crypto.randomUUID(),salt=random(),proof=await password(q.password,salt)
+      // Keep unverified email addresses in the password login identifier.
+      const [saved]=await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,?,?,'') ON CONFLICT(login) DO NOTHING",id,login,q.name.trim(),salt,proof)])
+      check(saved.meta.changes===1,409,'An account already uses this email.')
       return await session(id,reply({}))
     }
     const memberships=account=>list(sql('SELECT m.id,m.site,m.name,m.role,c.id AS companyId,c.name AS company,cs.label AS siteLabel FROM ow_links l JOIN ow_members m ON m.id=l.member AND m.site=l.site LEFT JOIN ow_company_sites cs ON cs.site=m.site LEFT JOIN ow_companies c ON c.id=cs.company WHERE l.account=? AND m.enabled=1 ORDER BY m.site',account))
@@ -381,7 +390,7 @@ export async function accounts({env,request},verifiedOwner=''){
         check(batch[0].meta.changes,409,'Invitation expired.')
         return reply({id})
       }
-      const body=JSON.stringify({account:a.id,name:a.name,login:a.email||'@'+a.login,status:'Pending'})
+      const body=JSON.stringify({account:a.id,name:a.name,login:a.email||(a.login.includes('@')?a.login:'@'+a.login),status:'Pending'})
       const result=await db.batch([
         sql("INSERT INTO ow_records SELECT site,'joinRequest',?,?,?,? FROM ow_codes WHERE site=? AND code=? AND NOT EXISTS (SELECT 1 FROM ow_records WHERE site=? AND kind='joinRequest' AND owner=? AND json_extract(body,'$.status')='Pending')",crypto.randomUUID(),a.id,now,body,site,code,site,a.id),
         sql('UPDATE ow_versions SET version=version+1 WHERE site=?',site)

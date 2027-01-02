@@ -16,8 +16,11 @@ test('Membership requests, approval isolation, mobile exchange, revocation',asyn
    cookie=response.headers.get('set-cookie')?.split(';')[0]||cookie
    return result
  }
- const credentials={name:'Test User',login:'test',password:'example test only'}
- await account('signup',credentials)
+ const credentials={name:'Test User',login:'test@example.invalid',email:'test@example.invalid',password:'example test only',confirmPassword:'example test only'}
+ await account('signup',{...credentials,email:'test'},400)
+ await account('signup',{...credentials,confirmPassword:'does not match'},400)
+ await account('signup',{...credentials,email:'Test@Example.Invalid'})
+ await account('signup',credentials,409)
  await account('logout')
  await account('login',{...credentials,password:'incorrect pass'},403)
  await account('login',credentials)
@@ -78,7 +81,7 @@ test('Verified owner recovers existing memberships and new accounts see only the
  await bootstrap(db,'CityScape','Original',email)
  const {sites}=await (await api({op:'list'})).json()
  assert.deepEqual((await (await api({op:'list'})).json()).sites,sites)
- const signup=await api({op:'signup',login:'newworker',name:'New Worker',password:'synthetic example'})
+ const signup=await api({op:'signup',email:'newworker@example.invalid',confirmPassword:'synthetic example',name:'New Worker',password:'synthetic example'})
  const freshCookie=signup.headers.get('set-cookie').split(';')[0]
  const fresh=await onRequest({env,request:new Request(origin+'/onwatch/account',{method:'POST',headers:{origin,cookie:freshCookie,'content-type':'application/json'},body:'{"op":"list"}'})})
  const freshAccount=await fresh.json()
@@ -115,7 +118,7 @@ test('Managers can assign linked staff only across sites they manage',async()=>{
  for(const site of ['Block 23','CityScape'])assert.equal((await api({op:'create',site})).status,200)
  const {sites}=await (await api({op:'list'})).json()
  const worker=(await workspace(db,source,{op:'invite',name:'Staff',role:'Guard'})).key
- const signup=await api({op:'signup',login:'teststaff',name:'Staff',password:'synthetic password'})
+ const signup=await api({op:'signup',email:'teststaff@example.invalid',confirmPassword:'synthetic password',name:'Staff',password:'synthetic password'})
  const workerCookie=signup.headers.get('set-cookie').split(';')[0]
  assert.equal((await api({op:'claim',key:worker},workerCookie)).status,200)
  const member=(await workspace(db,worker,{})).id
@@ -184,7 +187,7 @@ test('Company onboarding keeps company and site access independent',async()=>{
    assert.equal(response.status,status,op+JSON.stringify(result))
    return {...result,cookie:response.headers.get('set-cookie')?.split(';')[0]}
  }
- const signup=login=>call('signup',{name:login,login,password:'synthetic test password'})
+ const signup=login=>call('signup',{name:login,email:login+'@example.invalid',password:'synthetic test password',confirmPassword:'synthetic test password'})
  const {cookie:admin}=await signup('companyadmin')
  const {cookie:worker}=await signup('companyworker')
  const {id:company}=await call('createCompany',{name:'Acme Security',address:''},admin)
@@ -240,7 +243,7 @@ test('One personal profile follows a linked account across sites and devices',as
    assert.equal(res.status,200,op)
    return res
  }
- cookie=(await account('signup',{name:'Member',login:'profilemember',password:'synthetic password'})).headers.get('set-cookie').split(';')[0]
+ cookie=(await account('signup',{name:'Member',email:'profilemember@example.invalid',confirmPassword:'synthetic password',password:'synthetic password'})).headers.get('set-cookie').split(';')[0]
  for(const key of [first,second])await account('claim',{key})
  const {sites}=await (await account('list')).json()
  const browserCookie=(await account('open',{id:sites[0].id})).headers.get('set-cookie').split(';')[0]
@@ -377,7 +380,7 @@ test('Instant site links require names, grant Guard only and rotate. Clock edits
    cookie=response.headers.get('set-cookie')?.split(';')[0]||cookie
    return result
  }
- const credentials={name:'Test User',login:'test',password:'example test only'}
+ const credentials={name:'Test User',login:'test@example.invalid',email:'test@example.invalid',password:'example test only',confirmPassword:'example test only'}
  await account('signup',credentials)
  const {key}=await bootstrap(db,'Sample','Lead')
  const instant=async()=>(await workspace(db,key,{op:'joinCode',instant:true})).joinCode

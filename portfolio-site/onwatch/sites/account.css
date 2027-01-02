@@ -35,3 +35,13 @@ output:empty { display:none }
 .site-group h2 { margin:4px 0 0; font-size:15px; color:#bcbcc4 }
 details details { margin-top:10px }
 code { display:block; padding:10px 0; font-size:16px; user-select:all }
+
+.providers { display:grid; gap:8px; margin-top:16px }
+.provider-divider { display:flex; align-items:center; gap:14px; margin:0 0 8px; font-size:13px }
+.provider-divider::before,.provider-divider::after { content:''; height:1px; background:#303035; flex:1 }
+button.provider { display:grid; grid-template-columns:22px 1fr auto; gap:11px; align-items:center; text-align:left; font-size:14px }
+.provider img { width:20px; height:20px; object-fit:contain }
+.provider.google img { width:24px; height:24px; margin-left:-2px }
+.provider.apple img { filter:invert(1); width:18px; height:18px }
+.provider small { color:#b1b1bc; font-weight:450 }
+button.provider:disabled { opacity:1; cursor:default; color:#c7c7cd; background:#161618 }

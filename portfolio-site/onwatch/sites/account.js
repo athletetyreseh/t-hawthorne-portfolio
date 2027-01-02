@@ -83,8 +83,19 @@ function form(parent,label,op,fields,collapsed=false) {
     input.name = name;
     input.required = name !== 'address';
     input.maxLength = 256;
-    if (['password','key'].includes(name)) input.type = 'password';
-    input.autocomplete = name === 'password' ? (op === 'signup' ? 'new-password' : 'current-password') : name === 'login' ? 'username' : 'off';
+    if (['password','confirmPassword','key'].includes(name)) input.type = 'password';
+    if (name === 'name' && op === 'signup') input.maxLength = 60;
+    if (name === 'email') {
+      input.type = 'email';
+      input.maxLength = 254;
+    }
+    if (name === 'login') input.autocapitalize = 'none';
+    if (op === 'signup' && input.type === 'password') input.minLength = 12;
+    input.autocomplete = {
+      name:'name', email:'username', login:'username',
+      password:op === 'signup' ? 'new-password' : 'current-password',
+      confirmPassword:'new-password'
+    }[name] || 'off';
   }
   add(entry,'button',label).className = 'primary';
   entry.onsubmit = run(async () => {
@@ -93,10 +104,35 @@ function form(parent,label,op,fields,collapsed=false) {
       sessionStorage.setItem('siteInvite',values.code.trim().toUpperCase())
       return render()
     }
+    if(op === 'signup' && values.password !== values.confirmPassword){
+      entry.elements.confirmPassword.focus();
+      throw Error('The passwords do not match.');
+    }
     await api(op,values);
     if (screen === 'signup') screen = 'sites';
     await render();
   });
+}
+function renderProviders(activeProviders) {
+  const group = add(panel,'section');
+  group.className = 'providers';
+  const label = add(group,'p','Or continue with');
+  label.className = 'provider-divider';
+  const catalog = [
+    {key:'google',title:'Google',icon:'/onwatch/sites/google.svg'},
+    {key:'microsoft',title:'Microsoft',icon:'/onwatch/sites/microsoft.svg'},
+    {key:'apple',title:'Apple',icon:'/onwatch/sites/apple.svg'}
+  ];
+  for (const {key,title,icon} of catalog) {
+    const available = activeProviders.some(provider => provider.key === key);
+    const control = button(group,'',() => location.assign('/onwatch/account?'+key),'provider '+key);
+    control.disabled = !available;
+    const mark = add(control,'img');
+    mark.src = icon;
+    mark.alt = '';
+    add(control,'span',title);
+    if (!available) add(control,'small','Coming soon');
+  }
 }
 function go(next) {
   screen = next;
@@ -138,12 +174,10 @@ async function render() {
   if (!account.name) {
     const creating = screen === 'signup';
     title.textContent = creating ? 'Create an account' : 'Sign in';
-    for(const provider of account.providers||[]){
-      button(panel,'Continue with '+provider.title,()=>location.assign('/onwatch/account?'+provider.key),'primary');
-    }
     form(panel,creating?'Create account':'Sign in',creating?'signup':'login',creating
-      ? {name:'Full name',login:'Username',password:'Password (at least 12 characters)'}
-      : {login:'Username',password:'Password'});
+      ? {name:'Full name',email:'Email',password:'Password (at least 12 characters)',confirmPassword:'Confirm password'}
+      : {login:'Email or existing username',password:'Password'});
+    renderProviders(account.providers || []);
     button(actions,creating?'Back to sign-in':'Create an account',()=>go(creating?'sites':'signup'));
     if (!creating){
       if(location.hostname==='onwatchops.com')button(actions,'Owner sign-in',ownerSignIn);

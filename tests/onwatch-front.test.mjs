@@ -28,7 +28,7 @@ test('Company plan requests enforce access, prices and revisions through review 
    assert.equal(response.status,expected,op+' '+JSON.stringify(body))
    return {...body,cookie:cookieOf(response)}
  }
- const signup=async login=>(await api('','signup',{name:login,login,password:'a test passphrase'})).cookie
+ const signup=async login=>(await api('','signup',{name:login,email:login+'@example.invalid',password:'a test passphrase',confirmPassword:'a test passphrase'})).cookie
  const admin=await signup('admin'),member=await signup('member')
  const {id:company}=await api(admin,'createCompany',{name:'North',address:''})
  const {code}=await api(admin,'companyInvite',{company})
