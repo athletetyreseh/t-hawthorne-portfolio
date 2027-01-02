@@ -397,26 +397,122 @@ function patrolRun(route,pointName=""){
    })
    if(!rows.childElementCount)el(rows,'p','No matching checkpoints.')
  }
+ // Device-local visit archive, like the Android patrol report. Only scan metadata goes to activity.
+ async function archiveVisit(event,point,method,pictures){
+   const db=await visitDatabase()
+   try{
+     const tx=db.transaction('visits','readwrite')
+     tx.objectStore('visits').put({id:event.id,member:data.id,site:data.site,route:route.name,run:runId,
+       point:point.name,officer:data.profile?.name||data.name,time:event.time,method,pictures})
+     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=reject})
+   }finally{db.close()}
+ }
+ function visitDatabase(){
+   return new Promise((resolve,reject)=>{
+     const request=indexedDB.open('onwatch.visits',1)
+     request.onupgradeneeded=()=>request.result.createObjectStore('visits',{keyPath:'id'}).createIndex('member','member')
+     request.onsuccess=()=>resolve(request.result)
+     request.onerror=reject
+   })
+ }
+ function collectPhotos(total,point){
+   return new Promise(resolve=>{
+     const modal=el(document.body,'dialog');modal.className='report-editor'
+     const pictures=[]
+     el(modal,'h2',point.name)
+     const label=el(modal,'p')
+     const picker=el(modal,'input')
+     picker.type='file';picker.accept='image/*';picker.setAttribute('capture','environment');picker.hidden=true
+     const take=button(modal,'Take photo',()=>picker.click())
+     const update=()=>{label.textContent=total===2?(pictures.length?'Face east':'Face west'):'Photograph this checkpoint'}
+     update()
+     picker.onchange=async()=>{
+       const file=picker.files[0];if(!file)return
+       take.disabled=true
+       try{
+         const img=await createImageBitmap(file)
+         const scale=Math.min(1,1600/Math.max(img.width,img.height))
+         const canvas=document.createElement('canvas')
+         canvas.width=img.width*scale;canvas.height=img.height*scale
+         canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
+         const blob=await new Promise(done=>canvas.toBlob(done,'image/jpeg',.82))
+         if(!blob)throw Error()
+         pictures.push(blob)
+         if(pictures.length===total)modal.close('done')
+         else update()
+       }catch{label.textContent='Unable to read the photo. Try again.'}
+       finally{picker.value='';take.disabled=false}
+     }
+     button(modal,'Cancel',()=>modal.close())
+     modal.onclose=()=>{modal.remove();resolve(modal.returnValue==='done'?pictures:null)}
+     modal.showModal()
+   })
+ }
+ async function showVisits(){
+   const modal=el(document.body,'dialog');modal.className='report-editor'
+   const urls=[]
+   modal.onclose=()=>{urls.forEach(u=>URL.revokeObjectURL(u));modal.remove()}
+   el(modal,'h2',route.name)
+   button(modal,'Close',()=>modal.close())
+   modal.showModal()
+   try{
+     const db=await visitDatabase()
+     const rows=await new Promise((resolve,reject)=>{
+       const req=db.transaction('visits').objectStore('visits').index('member').getAll(data.id)
+       req.onsuccess=()=>resolve(req.result);req.onerror=reject
+     }).finally(()=>db.close())
+     if(!modal.open)return
+     const groups=new Map()
+     for(const entry of rows.filter(v=>v.site===data.site&&v.route===route.name).sort((a,b)=>b.time-a.time)){
+       if(!groups.has(entry.run)){
+         const group=el(modal,'details')
+         el(group,'summary',entry.run===runId?'Current patrol':new Date(entry.time).toLocaleString())
+         group.open=entry.run===runId
+         groups.set(entry.run,group)
+       }
+       const group=groups.get(entry.run)
+       el(group,'h3',entry.point)
+       el(group,'p',[entry.officer,entry.method,new Date(entry.time).toLocaleString()].join(' · '))
+       for(const [i,blob] of entry.pictures.entries()){
+         const img=el(group,'img');img.style.width='100%';img.loading='lazy'
+         img.alt=entry.pictures.length===2?(i?'East':'West'):entry.point
+         img.src=URL.createObjectURL(blob);urls.push(img.src)
+       }
+     }
+     if(!groups.size)el(modal,'p','No recorded visits on this device yet.')
+   }catch{el(modal,'p','Unable to open the visit archive.')}
+ }
+ let runId=localStorage.getItem(key+'.run')||crypto.randomUUID()
  async function accept(code,nfc=false){
    if(busy||!code)return
    const i=route.points.findIndex(point=>(nfc&&point.nfc||point.tag)===code)
    if(i<0||/^ONWATCH-(UNPAIRED-|\d+-\d+$)/.test(code)||(!nfc&&code.startsWith('UID:'))){
      status.textContent='No matching checkpoint on this patrol.';return
    }
-   if(progress[i]?.synced){status.textContent='Already scanned · '+route.points[i].name;status.classList.add('scan-duplicate');navigator.vibrate?.([135,105,135]);return}
+   if(progress[i]?.synced){status.textContent='Already scanned · '+route.points[i].name;status.classList.add('scan-duplicate');window.webkit?.messageHandlers?.onwatch?.postMessage('duplicate');navigator.vibrate?.([135,105,135]);return}
    status.classList.remove("scan-duplicate")
    const point=route.points[i]
    const name=point.name.trim().toLowerCase()
    const block23=String(data.site).trim().toLowerCase()==='block 23'
    const defaultPhotos=block23&&(point.tag==='1045'||name==='loading dock compactor')?1:
      block23&&(point.tag==='958'||name==='exterior washington st 958'||name==='exterior jefferson st 957')?2:0
-   if(!progress[i]&&(point.visitPhotos??defaultPhotos)>0){
+   if(!nativeScanner&&!progress[i]&&(point.visitPhotos??defaultPhotos)>0){
      status.textContent='This checkpoint requires photos. Complete it in OnWatch Android.'
      return
    }
    busy=true
    try{
-     progress[i]??={id:crypto.randomUUID(),kind:'scans',time:Date.now(),text:(route.name+' · '+route.points[i].name).slice(0,244)+' · '+(nfc?'NFC':'QR')}
+     const event=progress[i]||{id:crypto.randomUUID(),kind:'scans',time:Date.now(),text:(route.name+' · '+route.points[i].name).slice(0,244)+' · '+(nfc?'NFC':'QR')}
+     if(nativeScanner&&!progress[i]){
+       const total=point.visitPhotos??defaultPhotos
+       const photos=total>0?await collectPhotos(total,point):[]
+       if(!photos||!panel.open){status.textContent='Photo canceled. Scan again.';return}
+       try{
+         localStorage.setItem(key+'.run',runId)
+         await archiveVisit(event,point,nfc?'NFC':'QR',photos)
+       }catch{status.textContent='Visit could not be saved. Check device storage and rescan.';return}
+     }
+     progress[i]=event
      localStorage.setItem(key,JSON.stringify(progress))
      const response=await fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},body:JSON.stringify({expectedMember:data.id,op:'sync',activity:[progress[i]]})})
      if(!response.ok)throw Error()
@@ -424,7 +520,7 @@ function patrolRun(route,pointName=""){
      if(result.id!==data.id)throw Error()
      progress[i].synced=true
      localStorage.setItem(key,JSON.stringify(progress))
-     panel.scrollTop=0;status.textContent='Scanned · '+route.points[i].name
+     window.webkit?.messageHandlers?.onwatch?.postMessage('success');panel.scrollTop=0;status.textContent='Scanned · '+route.points[i].name
    }catch{status.textContent='Scan pending. Retry when connected.'}
    finally{busy=false;render()}
  }
@@ -444,7 +540,19 @@ function patrolRun(route,pointName=""){
    return generation
  }
  stop.signal.addEventListener('abort',()=>switchMode(false),{once:true})
- if('BarcodeDetector' in window&&navigator.mediaDevices){
+ const nativeScanner=window.webkit?.messageHandlers?.onwatch
+ if(nativeScanner){
+   for(const mode of ['QR','NFC']){
+     button(controls,mode==='QR'?'Scan QR':'NFC',()=>nativeScanner.postMessage(mode))
+   }
+   button(controls,'Patrol reports',showVisits)
+   window.addEventListener('onwatchScan',event=>{
+     if(!panel.open||busy)return
+     const {values,nfc}=event.detail
+     const code=values.find(v=>route.points.some(p=>(nfc&&p.nfc||p.tag)===v))
+     accept(code||values[0],nfc)
+   },{signal:stop.signal})
+ }else if('BarcodeDetector' in window&&navigator.mediaDevices){
    const qrButton=button(controls,'Scan QR',async()=>{
      const run=switchMode(false)
      try{
@@ -467,7 +575,7 @@ function patrolRun(route,pointName=""){
    })
    scanBadge(qrButton,'QR')
  }
- if('NDEFReader' in window){
+ if(!nativeScanner&&'NDEFReader' in window){
    const nfcButton=button(controls,'Scan NFC',async()=>{
      const run=switchMode(true)
      readerStop=new AbortController()
@@ -486,13 +594,13 @@ function patrolRun(route,pointName=""){
    })
    scanBadge(nfcButton,'NFC')
  }
- if(!('BarcodeDetector' in window)&&!('NDEFReader' in window))status.textContent='Use OnWatch Android for camera or NFC scanning on this device.'
+ if(!nativeScanner&&!('BarcodeDetector' in window)&&!('NDEFReader' in window))status.textContent='Use OnWatch Android for camera or NFC scanning on this device.'
  const retry=button(controls,'Retry pending',async()=>{
    for(const [index,event] of Object.entries(progress))if(!event.synced)await accept(route.points[index].nfc||route.points[index].tag,true)
  })
  const restart=button(panel,'Start again',()=>{
    if(busy||Object.values(progress).some(e=>!e.synced)){status.textContent='Sync pending scans first.';return}
-   if(confirm('Start a new patrol? Recorded scans stay in activity.')){progress={};target=-1;search.value='';status.textContent='';localStorage.removeItem(key);render();panel.scrollTop=0}
+   if(confirm('Start a new patrol? Recorded scans stay in activity.')){runId=crypto.randomUUID();localStorage.removeItem(key+'.run');progress={};target=-1;search.value='';status.textContent='';localStorage.removeItem(key);render();panel.scrollTop=0}
  })
  search.oninput=render
  render()

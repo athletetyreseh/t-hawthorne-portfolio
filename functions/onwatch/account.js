@@ -49,6 +49,11 @@ export async function accounts({env,request},verifiedOwner=''){
     if(get&&!verifiedOwner&&provider){
       const start=await authenticateProvider(request,env,callback,provider)
       const response=redirect(start.location)
+      const challenge=url.searchParams.get('ios')
+      if(challenge){
+        check(/^[a-f0-9]{64}$/.test(challenge))
+        start.cookie+='~'+challenge
+      }
       response.headers.append('Set-Cookie',stateCookie+'='+start.cookie+'; Path=/; Secure; HttpOnly; SameSite='+(provider==='apple'?'None':'Lax')+'; Max-Age=600')
       return response
     }
@@ -83,10 +88,17 @@ export async function accounts({env,request},verifiedOwner=''){
       }
       const method=state.split('.')[0]
       check(state&&providers.some(p=>p.key===method)&&applePost===(method==='apple'))
-      const user=await authenticateProvider(request,env,callback,method,state).catch(()=>null)
+      const [oauthState,ios]=state.split('~')
+      const user=await authenticateProvider(request,env,callback,method,oauthState).catch(()=>null)
       check(user)
       await db.batch([sql("INSERT INTO ow_accounts VALUES(?,?,?,'','',?) ON CONFLICT(login) DO UPDATE SET email=excluded.email",crypto.randomUUID(),user.login,user.name,user.email)])
       const {id}=await sql('SELECT id FROM ow_accounts WHERE login=?',user.login).first()
+      if(ios){
+        check(/^[a-f0-9]{64}$/.test(ios))
+        const code=random()
+        await db.batch([sql('INSERT INTO ow_domain_handoff VALUES(?,?,?,?)',await hash(code),id,now+90000,'ios:'+ios)])
+        return setCookie(redirect('onwatch-ios://signin?code='+code),stateCookie,'',0)
+      }
       return await session(id,setCookie(redirect('/onwatch/sites/'),stateCookie,'',0))
     }
     const raw=await request.text()
@@ -185,6 +197,13 @@ export async function accounts({env,request},verifiedOwner=''){
       }
       if(writes.length)await db.batch(writes)
       return reply({sites,linked:true})
+    }
+    if(op==='iosSession'){
+      check(typeof q.code==='string'&&q.code.length===72&&/^[a-f0-9]{64}$/.test(q.verifier))
+      const row=await sql('DELETE FROM ow_domain_handoff WHERE token=? AND expires>? AND challenge=? RETURNING account',
+        await hash(q.code),now,'ios:'+await hash(q.verifier)).first()
+      check(row)
+      return await session(row.account,reply({ok:true}))
     }
     if(op==='pair'){
       const token=await hash(q.code||'')

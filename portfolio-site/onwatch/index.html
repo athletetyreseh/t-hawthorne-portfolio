@@ -78,7 +78,7 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <script src="/onwatch/master.js?v=3"></script>
 <script src="/onwatch/torch.js"></script>
 <script src="/onwatch/announcements.js?v=2"></script>
-<script src="/onwatch/communications.js?v=3"></script><script src="/onwatch/home.js?v=25"></script>
+<script src="/onwatch/communications.js?v=3"></script><script src="/onwatch/home.js?v=26"></script>
 <script src="/onwatch/training.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav')
@@ -326,6 +326,23 @@ function patrolWorkspace(selected,back){
   const name=field('Checkpoint name','name'),tag=field('QR code or NFC value','tag')
   parent=el(area,'details');el(parent,'summary','Separate NFC tag');parent.open=!!old.nfc
   const nfc=field('NFC value','nfc')
+  if(window.webkit?.messageHandlers?.onwatch){
+    if(!window.onwatchScanSetup)window.addEventListener("onwatchScan",event=>window.onwatchScanSetup(event))
+    const extra=parent
+    for(const mode of ['QR','NFC'])button(area,'Scan '+mode,()=>{
+      window.onwatchSetupTarget={tag,nfc,extra}
+      window.webkit.messageHandlers.onwatch.postMessage(mode)
+    })
+    window.onwatchScanSetup=event=>{
+      const target=window.onwatchSetupTarget
+      if(!target?.tag.isConnected||document.querySelector('.patrolLive[open]'))return
+      const input=event.detail.nfc&&target.tag.value?target.nfc:target.tag
+      if(input===target.nfc)target.extra.open=true
+      input.value=event.detail.values[0]||''
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      window.onwatchSetupTarget=null
+    }
+  }
   parent=el(area,'details');el(parent,'summary','Floor & instructions');parent.open=!!(old.floor||old.note)
   const floor=field('Floor or level','floor',36),note=field('Inspection instructions','note',1000)
   const photoLabel=el(area,'label','Required photos per visit')

@@ -441,7 +441,9 @@ test('Provider callbacks issue OnWatch sessions with signed identities and bound
    const prefix='OW_'+method.toUpperCase()
    env[prefix+'_ID']=method+'-client'
    if(method!=='apple')env[prefix+'_SECRET']='test-secret'
-   const start=await onRequest({env,request:new Request(endpoint+'?'+method)})
+   const verifier='1'.repeat(64)
+   const ios=method==='google'?'&ios='+createHash('sha256').update(verifier).digest('hex'):''
+   const start=await onRequest({env,request:new Request(endpoint+'?'+method+ios)})
    const params=new URL(start.headers.get('location')).searchParams
    const cookie=start.headers.get('set-cookie').split(';')[0]
    const body=new URLSearchParams({code:'test-code',state:params.get('state')})
@@ -460,7 +462,17 @@ test('Provider callbacks issue OnWatch sessions with signed identities and bound
    }else{
      assert.equal(createHash('sha256').update(exchange.get('code_verifier')).digest('base64url'),params.get('code_challenge'))
    }
-   const session=result.headers.getSetCookie().find(x=>x.startsWith('__Host-ow-account=')).split(';')[0]
+   let authenticated=result
+   if(ios){
+     const url=new URL(result.headers.get('location'))
+     assert.equal(url.protocol,'onwatch-ios:')
+     const claim=v=>onRequest({env,request:new Request(endpoint,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({op:'iosSession',code:url.searchParams.get('code'),verifier:v})})})
+     assert.equal((await claim('2'.repeat(64))).status,403)
+     authenticated=await claim(verifier)
+     assert.equal(authenticated.status,200)
+     assert.equal((await claim(verifier)).status,403)
+   }
+   const session=authenticated.headers.getSetCookie().find(x=>x.startsWith('__Host-ow-account=')).split(';')[0]
    const list=await onRequest({env,request:new Request(endpoint,{method:'POST',headers:{cookie:session,origin,'content-type':'application/json'},body:JSON.stringify({op:'list'})})})
    assert.equal((await list.json()).name,'Test User')
  }
