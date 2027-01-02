@@ -172,6 +172,10 @@ async function render() {
   identity.textContent = account.name || '';
   const challenge = androidChallenge();
   if (!account.name) {
+    if(new URLSearchParams(location.search).get('signin')==='retry'){
+      status.textContent='Sign-in didn’t finish. Try again or use your email.'
+      history.replaceState(null,'',location.pathname)
+    }
     const creating = screen === 'signup';
     title.textContent = creating ? 'Create an account' : 'Sign in';
     form(panel,creating?'Create account':'Sign in',creating?'signup':'login',creating

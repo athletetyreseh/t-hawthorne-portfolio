@@ -426,6 +426,9 @@ export async function accounts({env,request},verifiedOwner=''){
     }else check(false,400)
     return reply({})
   }catch(e){
+    if((request.method==='GET'||applePost)&&!verifiedOwner&&request.headers.get('accept')?.includes('text/html')){
+      return setCookie(redirect('/onwatch/sites/?signin=retry'),stateCookie,'',0)
+    }
     if(/constraint/i.test(String(e)))return reply({error:'Already linked or in use. Check your sites.'},409)
     return reply({error:e.status?e.message:'Account service unavailable.'},e.status||503)
   }

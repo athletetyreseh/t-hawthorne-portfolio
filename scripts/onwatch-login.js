@@ -1,4 +1,4 @@
-import {createRemoteJWKSet,jwtVerify} from 'jose'
+import {createRemoteJWKSet,jwtVerify,SignJWT,importPKCS8,base64url} from 'jose'
 
 const providers={
   google:{
@@ -21,10 +21,19 @@ const providers={
   }
 }
 const signingKeys=new Map()
+function appleKeyConfigured(env){
+  return env.OW_APPLE_TEAM_ID && env.OW_APPLE_KEY_ID && env.OW_APPLE_PRIVATE_KEY
+}
+async function appleSecret(env){
+  const key=await importPKCS8(env.OW_APPLE_PRIVATE_KEY.replaceAll('\\n','\n'),'ES256')
+  return new SignJWT({}).setProtectedHeader({alg:'ES256',kid:env.OW_APPLE_KEY_ID})
+    .setIssuer(env.OW_APPLE_TEAM_ID).setAudience(providers.apple.issuer)
+    .setSubject(env.OW_APPLE_ID).setIssuedAt().setExpirationTime('5m').sign(key)
+}
 export function loginProviders(env){
   return Object.entries(providers).filter(([key])=>{
     const prefix='OW_'+key.toUpperCase()
-    return env[prefix+'_ID']&&env[prefix+'_SECRET']
+    return env[prefix+'_ID']&&(env[prefix+'_SECRET']||(key==='apple'&&appleKeyConfigured(env)))
   }).map(([key,provider])=>({key,title:provider.title}))
 }
 
@@ -38,15 +47,25 @@ export async function authenticateProvider(request,env,callback,provider,session
     const query=new URLSearchParams({...fields,response_type:'code',scope:'openid email profile',state,nonce})
     if(provider==='apple'){
       query.set('response_mode','form_post')
-      query.set('scope','openid email name')
+      query.set('scope','email name')
+    }else{
+      const verifier=crypto.randomUUID()+crypto.randomUUID()
+      query.set('code_challenge_method','S256')
+      query.set('code_challenge',base64url.encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))))
+      return {location:config.authorize+'?'+query,cookie:[provider,state,nonce,verifier].join('.')}
     }
     return {location:config.authorize+'?'+query,cookie:[provider,state,nonce].join('.')}
   }
-  const [savedProvider,state,nonce]=sessionState.split('.')
+  const [savedProvider,state,nonce,verifier]=sessionState.split('.')
   const params=request.method==='POST'?new URLSearchParams(await request.text()):new URL(request.url).searchParams
   if(provider!==savedProvider||!nonce||!state||params.get('state')!==state||!params.get('code'))return null
+  if(provider!=='apple'){
+    if(!verifier)return null
+    fields.code_verifier=verifier
+  }
+  const secret=provider==='apple'&&appleKeyConfigured(env)?await appleSecret(env):env[prefix+'_SECRET']
   const response=await fetch(config.token,{method:'POST',body:new URLSearchParams({
-    ...fields,grant_type:'authorization_code',client_secret:env[prefix+'_SECRET'],code:params.get('code')
+    ...fields,grant_type:'authorization_code',client_secret:secret,code:params.get('code')
   })})
   if(!response.ok)return null
   const {id_token}=await response.json()
@@ -60,10 +79,19 @@ export async function authenticateProvider(request,env,callback,provider,session
     if(!/^[0-9a-f-]{36}$/i.test(payload.tid||''))return null
     issuer+='/'+payload.tid+'/v2.0'
   }
-  if(payload.iss!==issuer)return null
+  if(payload.iss!==issuer&&!(provider==='google'&&payload.iss==='accounts.google.com'))return null
+  if(payload.azp&&payload.azp!==client_id)return null
+  let name=payload.name
+  if(provider==='apple'&&params.has('user')){
+    // Apple returns the display name only on first consent. Never use this form for identity.
+    try{
+      const profile=JSON.parse(params.get('user')).name
+      name=[profile.firstName,profile.lastName].filter(v=>typeof v==='string').join(' ').trim()
+    }catch{}
+  }
   const email=String(payload.email||'').toLowerCase()
   const verified=payload.email_verified===true||payload.email_verified==='true'
   const login=provider==='google'&&verified&&email&&email===env.OWNER_EMAIL?.toLowerCase()
     ?'owner:'+email:provider+':'+(provider==='microsoft'?payload.tid+':':'')+payload.sub
-  return {login,email:verified?email:'',name:String(payload.name||email||config.title+' member').slice(0,60)}
+  return {login,email:verified?email:'',name:String(name||email||config.title+' member').slice(0,60)}
 }

@@ -419,3 +419,49 @@ test('Archive preview returns a PDF only for the active membership',async()=>{
  assert.equal(response.status,200)
  assert.equal((await response.text()).slice(0,5),'%PDF-')
 })
+
+test('Provider callbacks issue OnWatch sessions with signed identities and bound codes',async t=>{
+ const {generateKeyPair,exportJWK,SignJWT,exportPKCS8,jwtVerify}=await import('jose')
+ const signing=await generateKeyPair('RS256')
+ const appleKeys=await generateKeyPair('ES256',{extractable:true})
+ const jwk={...await exportJWK(signing.publicKey),kid:'test',alg:'RS256'}
+ const origin='https://onwatchops.com',endpoint=origin+'/onwatch/account'
+ const tid='12345678-1234-1234-1234-123456789abc'
+ const env={SCHEDULER_DB:localDB(),OW_APPLE_KEY_ID:'test',OW_APPLE_TEAM_ID:'team',
+   OW_APPLE_PRIVATE_KEY:await exportPKCS8(appleKeys.privateKey)}
+ let token,exchange
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+   if(opts.method==='POST'){
+     exchange=opts.body
+     return Response.json({id_token:token})
+   }
+   return Response.json({keys:[jwk]})
+ })
+ for(const [method,issuer] of Object.entries({google:'https://accounts.google.com',microsoft:'https://login.microsoftonline.com/'+tid+'/v2.0',apple:'https://appleid.apple.com'})){
+   const prefix='OW_'+method.toUpperCase()
+   env[prefix+'_ID']=method+'-client'
+   if(method!=='apple')env[prefix+'_SECRET']='test-secret'
+   const start=await onRequest({env,request:new Request(endpoint+'?'+method)})
+   const params=new URL(start.headers.get('location')).searchParams
+   const cookie=start.headers.get('set-cookie').split(';')[0]
+   const body=new URLSearchParams({code:'test-code',state:params.get('state')})
+   const callback=()=>method==='apple'?new Request(endpoint,{method:'POST',headers:{cookie,origin:issuer},body}):new Request(endpoint+'?'+body,{headers:{cookie}})
+   if(method==='apple')body.set('user',JSON.stringify({name:{firstName:'Test',lastName:'User'}}))
+   const sign=nonce=>new SignJWT({tid,nonce,name:method==='apple'?undefined:'Test User'})
+     .setProtectedHeader({alg:'RS256',kid:'test'}).setSubject('employee').setAudience(method+'-client')
+     .setIssuer(issuer).setIssuedAt().setExpirationTime('5m').sign(signing.privateKey)
+   token=await sign('wrong')
+   assert.equal((await onRequest({env,request:callback()})).status,403)
+   token=await sign(params.get('nonce'))
+   const result=await onRequest({env,request:callback()})
+   assert.equal(result.status,303,method)
+   if(method==='apple'){
+     await jwtVerify(exchange.get('client_secret'),appleKeys.publicKey,{issuer:'team',subject:'apple-client',audience:issuer})
+   }else{
+     assert.equal(createHash('sha256').update(exchange.get('code_verifier')).digest('base64url'),params.get('code_challenge'))
+   }
+   const session=result.headers.getSetCookie().find(x=>x.startsWith('__Host-ow-account=')).split(';')[0]
+   const list=await onRequest({env,request:new Request(endpoint,{method:'POST',headers:{cookie:session,origin,'content-type':'application/json'},body:JSON.stringify({op:'list'})})})
+   assert.equal((await list.json()).name,'Test User')
+ }
+})
