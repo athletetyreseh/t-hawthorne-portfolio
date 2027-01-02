@@ -78,3 +78,32 @@ test('Only same-origin embedded roster views replace their navigation with OnWat
  }
  assert.equal((await onRequest(await ctx('?workspace=1',false))).status,302)
 })
+
+test('Officer week uses master weekdays and keeps explicitly open exceptions empty',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const code=await readFile('portfolio-site/onwatch/master.js','utf8')
+ const person=runInNewContext(code+';scheduledPerson')
+ const plan={anchor:'2026-12-24',cells:{'s/0':'p','s/2026-12-31':''},people:[{id:'p',name:'Sam'}]}
+ assert.equal(person(plan,{id:'s'},'2026-12-17').name,'Sam')
+ assert.equal(person(plan,{id:'s'},'2026-12-31'),undefined)
+ assert.equal(person(plan,{id:'s'},'2027-01-07').name,'Sam')
+})
+
+test('Pinching on a shift scales only the workspace and respects limits',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const code=await readFile('portfolio-site/onwatch/schedule-zoom.js','utf8')
+ const zoom=runInNewContext(code+';scheduleZoom')
+ const handlers={},surface={style:{},addEventListener(k,fn){handlers[k]=fn}}
+ let scale=1
+ zoom(surface,scale,n=>scale=n,()=>null)
+ const touch=x=>({target:{tagName:'TD'},touches:[0,x].map(clientX=>({clientX,clientY:20})),stopPropagation(){}})
+ handlers.touchstart(touch(100))
+ handlers.touchmove(touch(150))
+ assert.equal(scale,1.5)
+ handlers.touchmove(touch(500))
+ assert.equal(scale,2)
+ handlers.touchend({touches:[]})
+ handlers.touchstart(touch(150))
+ handlers.touchmove(touch(10))
+ assert.equal(scale,.4)
+})

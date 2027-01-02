@@ -67,14 +67,15 @@ nav:empty{display:none}nav button{font-size:14px}main{min-width:0}textarea{box-s
 <dialog id="prefs" aria-label="Settings"></dialog>
 <script defer src="/onwatch/settings.js?v=10"></script>
 <script src="/onwatch/report-editor.js?v=7"></script>
-<script src="/onwatch/navigation.js?v=8"></script>
+<script src="/onwatch/navigation.js?v=9"></script>
 <script src="/onwatch/history-import.js?v=2"></script>
-<link rel="stylesheet" href="/onwatch/master.css">
+<link rel="stylesheet" href="/onwatch/master.css?v=3">
 <link rel="stylesheet" href="/onwatch/schedule-overview.css">
-<script src="/onwatch/schedule-overview.js?v=2"></script>
+<script src="/onwatch/schedule-overview.js?v=3"></script>
 <link rel="stylesheet" href="/onwatch/inventory.css?v=5">
 <script src="/onwatch/inventory.js?v=4"></script>
-<script src="/onwatch/master.js?v=2"></script>
+<script src="/onwatch/schedule-zoom.js"></script>
+<script src="/onwatch/master.js?v=3"></script>
 <script src="/onwatch/torch.js"></script>
 <script src="/onwatch/announcements.js?v=2"></script>
 <script src="/onwatch/communications.js?v=2"></script><script src="/onwatch/home.js?v=24"></script>
@@ -852,7 +853,7 @@ function draw(){
      }).catch(e=>{$('#error').textContent=e.message})
      return
    }
-   if(t!==tab){tab=t;editing=false;draw()}
+   if(t!==tab){siteScheduleMode='';tab=t;editing=false;draw()}
  }
  if(document.body.classList.contains('news-app')){if(tab==='Chat')directChat();else if(tab==='Leaderboard')ratingLeaderboard(main);else announcements(main);return}
  drawDock(tabs,change)
@@ -1040,8 +1041,15 @@ function draw(){
     }
     main.append(composer)
  }
- if(tab==='Schedule'&&data.operationsView)scheduleOverview()
- else if(tab==='Schedule')masterPlanner()
+ if(tab==='Schedule'){
+   if(!data.operationsView&&siteScheduleMode&&rosterView.owner===data.id){
+     const manage=siteScheduleMode==='manager'&&data.rights.includes('schedule')
+     titleBar.querySelector('h2').textContent=manage?'Operations scheduler':'Officer schedule'
+     back.onclick=()=>{if(editing&&!confirm('Discard unsaved changes?'))return;editing=false;siteScheduleMode='';draw()}
+     masterPlanner(manage)
+     scheduleProfile()
+   }else scheduleOverview()
+ }
  if(tab==='Templates'){
    personalTemplates(main)
    if(can('operations'))button(main,'Manage site forms',()=>{main.replaceChildren();builder()})

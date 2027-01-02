@@ -1,15 +1,18 @@
 const siteTools=[
      ['New hire training','/onwatch/#training-app'],['Access cards','/onwatch/cards/'],
-     ['Officer schedule','/onwatch/scheduler/officers/'],['TH Operations Scheduler','/onwatch/scheduler/','schedule'],
+     ['Officer schedule','/onwatch/scheduler/officers/'],['Operations scheduler','/onwatch/scheduler/','schedule'],
      ['Guard rotation','/tools/guard-rotation/'],['Legacy shift scheduler','/tools/shift-scheduler/','schedule'],
      ['Fire drill training','/tools/fire-drill-training/'],['Staff operations','/private/staff/','operations'],
      ['CityScape 3D','/private/cityscape-3d/']
   ]
 function availableTools(){
- return siteTools.filter(([,path,grant])=>{if(path==='/onwatch/scheduler/')return data.operationsView==='manager';if(path==='/onwatch/scheduler/officers/')return !!data.operationsView;return !grant||data.rights.includes(grant)})
+ return siteTools.filter(([,path,grant])=>{if(path==='/onwatch/scheduler/')return data.operationsView?data.operationsView==='manager':data.rights.includes('schedule');if(path==='/onwatch/scheduler/officers/')return true;return !grant||data.rights.includes(grant)})
 }
 function openTool(name,path,change){
- if(path.startsWith('/onwatch/scheduler/')){change('Schedule');if(tab==='Schedule')openSchedulePane(path)}
+ if(path.startsWith('/onwatch/scheduler/')){change('Schedule');if(tab==='Schedule'){
+   if(data.operationsView)openSchedulePane(path)
+   else{siteScheduleMode=path.endsWith('officers/')?'officer':'manager';rosterView={owner:data.id};draw()}
+ }}
  else if(name==='New hire training')change('Training')
  else window.open(path,'_blank','noopener')
 }

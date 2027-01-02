@@ -15,3 +15,25 @@
 .owRoster td.exception{border-bottom:3px solid #dcaa54}
 .owRoster td select{background:transparent;color:inherit;padding:6px 0;width:100%;border:0}
 .owRoster option{background:var(--panel);color:var(--text)}
+.restoreProfile{display:none}
+body.compactSchedule>header,body.compactSchedule .appTitle{display:none!important}
+.compactSchedule .restoreProfile{display:grid;place-items:center;position:fixed;top:4px;left:6px;padding:5px;border-radius:50%;background:#101011;color:white;z-index:15;box-shadow:0 2px 10px #0004}
+.restoreProfile:after{content:'↗';position:absolute;right:0;bottom:0;background:#333;color:white;border-radius:50%;width:16px;font-size:12px}
+.restoreProfile .site-avatar{pointer-events:none;margin:0}
+.compactSchedule .schedule-pane{top:0!important}
+.compactSchedule .owRoster>h3{padding-left:50px}
+.owRoster .rosterScroll{max-height:60dvh}
+.owRoster tr:first-child th{position:sticky;top:0;z-index:2;background:#303032;color:white}
+.owRoster.master tr:first-child th{background:#902d36}
+.owRoster .rosterScroll td{border-radius:5px}
+.owRoster button[aria-pressed=true]{background:#fff;color:#171719}
+.owRoster .rosterScroll table{background:#d4d4d7;border-spacing:1px;font-size:13px;line-height:1.45;color-scheme:light}
+.owRoster .rosterScroll tr[data-band=first]{--band:#ffe9d7}
+.owRoster .rosterScroll tr[data-band=second]{--band:#dfedff}
+.owRoster .rosterScroll tr[data-band=third]{--band:#daf2e6}
+.owRoster .rosterScroll tr[data-band] :is(th,td){background:var(--band);color:#19191a;border:0;border-radius:0;padding:10px}
+.owRoster .rosterScroll tr[data-band] td.open{background:#ffdbdb}
+.owRoster .rosterScroll tr[data-band] td.exception{box-shadow:inset 0 -3px #b7862e}
+.owRoster .rosterScroll tr[data-band] select{color:#19191a;background:transparent;font-size:13px}
+.owRoster .rosterScroll tr[data-band] option{background:white;color:black}
+.owRoster .rosterScroll tr:first-child th:first-child{z-index:3}

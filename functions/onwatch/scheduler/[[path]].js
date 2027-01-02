@@ -137,7 +137,7 @@ export async function onRequest(ctx){
      .replace('alt="Tyrese Hawthorne"','alt="OnWatch"')
      .replace('vs.hours&&a.name)',"vs.hours&&(a.name||a.status==='open'))")
      .replace("if(a.status==='open')return `<span", "if(a.status==='open')return `${hr}<span")
-     .replace('</head>','<link rel="stylesheet" href="/onwatch/roster-shell.css"><script src="/onwatch/roster-shell.js"></script></head>')
+     .replace('</head>','<link rel="stylesheet" href="/onwatch/roster-shell.css"><script src="/onwatch/schedule-zoom.js"></script><script src="/onwatch/roster-shell.js?v=3"></script></head>')
      .replace('</head>','<style>#aiControl,#aiControlPanel,#downloadJson,#copyBlock23Png,#copyCityscapePng{display:none!important}</style></head>')
  }
  if(embedded)body=body.replace('</head>',`<style>

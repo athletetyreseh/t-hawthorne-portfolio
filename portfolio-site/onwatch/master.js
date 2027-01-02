@@ -1,10 +1,18 @@
 let rosterView={}
-function masterPlanner(){
- const edit=data.rights.includes('schedule'),stored=data.masterSchedule
+let siteScheduleMode=''
+function scheduledPerson(plan,shift,date){
+ const day=((Date.parse(date)-Date.parse(plan.anchor))/86400000%7+7)%7
+ const key=shift.id+'/'
+ const id=plan.cells[key+date]??plan.cells[key+day]
+ return plan.people.find(person=>person.id===id)
+}
+function masterPlanner(manage=true){
+ const edit=manage&&data.rights.includes('schedule'),stored=data.masterSchedule
  if(!stored&&!edit){el(main,'p','No master schedule published yet.');return}
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Phoenix'})
  if(rosterView.owner!==data.id)rosterView={owner:data.id,date:today}
  const v=rosterView
+ v.date ||= today
  const plan=structuredClone(stored||{job:'',label:data.site,anchor:today,cycle:14,people:[],shifts:[],cells:{}})
  const box=el(main,'section');box.className='owRoster'
  const date=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
@@ -33,6 +41,7 @@ function masterPlanner(){
      if(!Object.keys(plan.cells).some(k=>k.startsWith(s.id+'/')))button(r,'Remove',()=>r.remove())
    }
    plan.shifts.forEach(addShift)
+   if(!plan.shifts.length)addShift()
    button(f,'＋ Add shift',()=>addShift())
    el(f,'h3','Guards')
    const people=el(f,'div'),guards=[]
@@ -48,6 +57,7 @@ function masterPlanner(){
      if(!Object.values(plan.cells).includes(p.id))button(r,'Remove',()=>r.remove())
    }
    plan.people.forEach(addPerson)
+   if(!plan.people.length)addPerson()
    button(f,'＋ Add guard',()=>addPerson())
    const msg=el(f,'p');msg.role='alert'
    const submit=el(f,'button',stored?'Save changes':'Save and open master');submit.className='primary'
@@ -66,30 +76,45 @@ function masterPlanner(){
  if(!stored){setup();return}
  const master=edit&&v.master
  const period=date(v.date,-((Math.round((Date.parse(v.date)-Date.parse(plan.anchor))/86400000)%plan.cycle+plan.cycle)%plan.cycle))
- const first=master?plan.anchor:period
+ const span=edit?plan.cycle:v.daily?1:7
+ const first=master?plan.anchor:edit?period:v.daily?v.date:date(v.date,-((new Date(v.date).getUTCDay()+6)%7))
+ box.classList.toggle('master',!!master)
  el(box,'h3',plan.label+' · Job '+plan.job)
  const menu=el(box,'div');menu.className='row'
  if(edit){
-   button(menu,master?'View pay period':'Edit master week',()=>{v.master=!master;draw()})
+   for(const [name,mode] of [['Working schedule',false],['Master week',true]]){
+     const option=button(menu,name,()=>{v.master=mode;draw()})
+     option.setAttribute('aria-pressed',String(!!master===mode))
+   }
    button(menu,'Schedule settings',setup)
  }
- if(!master){
-   for(const [label,n] of [['‹ Previous',-1],['Today',0],['Next ›',1]])button(menu,label,()=>{v.date=n?date(period,n*plan.cycle):today;draw()})
+ if(!edit){
+   for(const label of ['Week','Day']){
+     const mode=button(menu,label,()=>{v.daily=label==='Day';draw()})
+     mode.setAttribute('aria-pressed',String(!!v.daily===(label==='Day')))
+   }
  }
- el(box,'p',master?'Master week · Repeats weekly':period+' – '+date(period,plan.cycle-1)+' · Phoenix time')
+ if(!master){
+   for(const [label,n] of [['‹ Previous',-1],['Today',0],['Next ›',1]])button(menu,label,()=>{v.date=n?date(first,n*span):today;draw()})
+ }
+ el(box,'p',master?'Master week · Repeats weekly':first+' – '+date(first,span-1)+' · Phoenix time')
  if(edit)el(box,'small',master?'Each assignment publishes immediately. Dated exceptions stay in place.':'Change a cell for this date only. ↺ restores the master assignment.')
  const frame=el(box,'div');frame.className='rosterScroll'
  const grid=el(frame,'table'),head=el(grid,'tr')
- el(head,'th','Shift')
- const days=Array.from({length:master?7:plan.cycle},(_,i)=>date(first,i))
+ grid.style.zoom=v.zoom||1
+ scheduleZoom(box,v.zoom||1,value=>{grid.style.zoom=v.zoom=value},()=>frame)
+ el(head,'th','Post description')
+ const days=Array.from({length:master?7:span},(_,i)=>date(first,i))
  for(const d of days)el(head,'th',new Date(d).toLocaleDateString('en-US',{weekday:'short',...master?{}:{month:'short',day:'numeric'},timeZone:'UTC'}))
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
  for(const s of plan.shifts){
    const tr=el(grid,'tr'),h=el(tr,'th',s.label)
+   const hour=Number(s.start.slice(0,2))
+   tr.dataset.band=hour>=6&&hour<14?'first':hour>=14&&hour<22?'second':'third'
    el(h,'small',s.start+' – '+s.end)
    for(const [i,d] of days.entries()){
      const base=s.id+'/'+(i%7),key=master?base:s.id+'/'+d
-     const person=plan.people.find(p=>p.id===(plan.cells[key]??plan.cells[base]))
+     const person=master?plan.people.find(p=>p.id===plan.cells[base]):scheduledPerson(plan,s,d)
      const td=el(tr,'td');td.className=person?person.mine?'mine':'assigned':'open'
      el(td,'small',+(((mins(s.end)-mins(s.start)+1440)%1440)/60).toFixed(2)+'h')
      if(!edit){el(td,'span',person?.name||'Open');continue}

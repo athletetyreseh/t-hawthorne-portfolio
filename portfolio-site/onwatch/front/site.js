@@ -180,8 +180,8 @@ updatePause()
 const officers=['Avery','Sam','Jordan','Riley','Open']
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const roster=$('.schedule')
-roster.innerHTML='<strong>Post</strong>'+days.map(d=>'<strong>'+d+'</strong>').join('')
-for(const [i,post] of ['Lobby','Dock','Patrol'].entries()){
+roster.innerHTML='<strong>Post description</strong>'+days.map(d=>'<strong>'+d+'</strong>').join('')
+for(const [i,post] of ['Front desk','Loading dock','Patrol'].entries()){
   const label=document.createElement('strong')
   label.textContent=post
   roster.append(label)
@@ -197,11 +197,38 @@ for(const [i,post] of ['Lobby','Dock','Patrol'].entries()){
     }
     const slot=document.createElement('label')
     const time=document.createElement('span')
-    time.textContent=['06:00–14:00','07:00–15:00','08:00–16:00'][i]
+    time.textContent=['06:00–14:00','14:00–22:00','22:00–06:00'][i]
     slot.append(cell,time)
+    slot.dataset.shift=i
     roster.append(slot)
   })
 }
+const weekPreview=$('.weekPreview')
+const demoTabs=all('.demoTabs button')
+demoTabs.forEach((button,i)=>button.onclick=()=>{
+  roster.hidden=!!i
+  weekPreview.hidden=!i
+  demoTabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)))
+  if(!i)return
+  const cells=[...roster.querySelectorAll('select')]
+  weekPreview.innerHTML='<strong>Officer</strong>'+days.map(day=>'<strong>'+day+'</strong>').join('')
+  for(const name of officers.slice(0,-1)){
+    const label=document.createElement('b')
+    label.textContent=name
+    weekPreview.append(label)
+    days.forEach((day,j)=>{
+      const entry=cells.find((cell,k)=>k%7===j&&cell.value===name)
+      const block=document.createElement('div')
+      block.textContent=entry?entry.nextElementSibling.textContent:'—'
+      if(entry){
+        const post=document.createElement('small')
+        post.textContent=entry.getAttribute('aria-label').slice(4)
+        block.append(post)
+      }
+      weekPreview.append(block)
+    })
+  }
+})
 function coverage(){
   const open=[...roster.querySelectorAll('select')].filter(c=>c.value==='Open').length
   $('#shift').textContent=(21-open)+' of 21 posts covered   ·   '+open+' open'

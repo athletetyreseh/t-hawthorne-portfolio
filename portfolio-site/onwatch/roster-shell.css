@@ -324,3 +324,9 @@
  .owStyled .officer-signature-row,.owStyled .officer-signature-row img{border-color:#d8d8da}
  .owStyled .officer-signature-row img{border-radius:6px}
 }
+@media screen{
+ .owAndroidScheduler #owTop:not(.owHeaderExpanded){position:fixed;top:0;left:0;width:48px;padding:0;border-radius:0 0 24px 0}
+ .owAndroidScheduler #owTop:not(.owHeaderExpanded):before{display:none}
+ .owAndroidScheduler body:has(#owTop:not(.owHeaderExpanded)) #app .toolstrip{padding-left:calc(50px / var(--ow-workspace-zoom))}
+ .owAndroidScheduler #app{touch-action:pan-x pan-y}
+}

@@ -9,8 +9,8 @@
 <link rel="canonical" href="https://onwatchops.com/">
 <link rel="icon" href="/onwatch/logo.png">
 <link rel="preload" href="/onwatch/front/geist.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/onwatch/front/site.css?v=9">
-<script type="module" src="/onwatch/front/site.js?v=9"></script>
+<link rel="stylesheet" href="/onwatch/front/site.css?v=10">
+<script type="module" src="/onwatch/front/site.js?v=10"></script>
 </head>
 <body>
 <a class="notice" href="#product" data-view="notes">See how Pass-down connects shifts <span class="arr">→</span></a>
@@ -54,8 +54,9 @@
 <div class="sample glass" hidden>
 <small>Union Square · Interactive sample</small>
 <h3>Live scheduling</h3>
-<p>Assign officers to posts and share the week’s coverage with the team. Try changing a shift below. Full scheduling is available to enabled accounts.</p>
-<div class="schedule"></div><output id="shift"></output>
+<p>Assign officers in the working week, then switch to Officer schedule to see what your team sees.</p>
+<div class="demoRoster"><div class="demoTabs"><button aria-pressed="true">Working week</button><button aria-pressed="false">Officer schedule</button></div>
+<div class="schedule"></div><div class="weekPreview" hidden></div></div><output id="shift"></output>
 </div>
 <div class="sample glass" hidden>
 <small>Union Square · Sample week</small>

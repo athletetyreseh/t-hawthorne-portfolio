@@ -1,5 +1,5 @@
 function scheduleOverview(){
- const site=data.site,manager=data.operationsView==='manager'
+ const site=data.site,manager=data.operationsView?data.operationsView==='manager':data.rights.includes('schedule')
  const photos={'block 23':'block-23.jpg','cityscape':'cityscape.jpg'}
  const photo=photos[String(site).trim().toLowerCase()]
  if(photo){
@@ -13,7 +13,15 @@ function scheduleOverview(){
  const layout=el(main,'div');layout.className='scheduleChoices'
  function choice(title,href,path,label){
    const a=el(layout,'a');a.href=href
-   a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();openSchedulePane(href)}
+   if(!data.operationsView){
+     a.href='#schedule'
+     a.onclick=e=>{
+       e.preventDefault()
+       siteScheduleMode=href.endsWith('officers/')?'officer':'manager'
+       rosterView={owner:data.id}
+       draw()
+     }
+   }else a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();openSchedulePane(href)}
    a.onpointerdown=a.onpointerenter=a.onfocus=()=>prepareSchedule(href)
    const head=el(a,'div')
    head.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
@@ -24,6 +32,26 @@ function scheduleOverview(){
  }
  const officer=choice('Officer schedule','/onwatch/scheduler/officers/','M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 14H10M14 14H17M7 17H10','View schedule')
  const grid=manager&&choice('Operations scheduler','/onwatch/scheduler/','M10 4H3V21H20V14M8 16L9 12L19 2L22 5L12 15ZM16 5L19 8','Open scheduler')
+ if(!data.operationsView){
+   const plan=data.masterSchedule
+   for(const card of [officer,grid].filter(Boolean)){
+     card.textContent=''
+     if(!plan?.shifts.length){
+       card.textContent=card===grid?'Set up posts, shift times and guards for '+site+'.':'No shifts published yet.'
+       continue
+     }
+     el(card,'small','Today · '+site)
+     const today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Phoenix'})
+     for(const shift of plan.shifts.slice(0,4)){
+       const row=el(card,'div')
+       const who=scheduledPerson(plan,shift,today)
+       el(row,'b',card===grid?shift.label:who?.name||'Open')
+       el(row,'span',card===grid?who?.name||'Open':shift.label)
+       el(row,'small',shift.start+' – '+shift.end)
+     }
+   }
+   return
+ }
  let revision,busy=false
  const fmt=t=>String(t||'').replace(/^(\d{2})(\d{2})$/,'$1:$2')
  const day=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
@@ -92,7 +120,9 @@ function scheduleOverview(){
 }
 
 function closeSchedulePane(){
- document.body.classList.remove('schedule-open')
+ document.querySelector('.restoreProfile')?.remove()
+ document.querySelector('.collapseProfile')?.remove()
+ document.body.classList.remove('compactSchedule','schedule-open')
  document.querySelectorAll('.schedule-pane').forEach(p=>p.remove())
 }
 function prepareSchedule(path){
@@ -129,7 +159,25 @@ function openSchedulePane(path){
    pane.style.top=(title.getBoundingClientRect().bottom+8)+'px'
    pane.style.bottom=Math.max(0,innerHeight-nav.getBoundingClientRect().top)+'px'
  }
+ scheduleProfile(fit)
  fit()
  const watch=new ResizeObserver(()=>{if(!pane.isConnected||pane.hidden)watch.disconnect();else fit()})
  watch.observe(title);watch.observe(nav);watch.observe(document.documentElement)
+}
+
+function scheduleProfile(fit=()=>{}){
+ const avatar=document.querySelector('body>header .site-avatar')
+ if(!avatar)return
+ const collapse=button(main.querySelector('.appTitle'),'⌃',()=>toggle(true))
+ collapse.className='collapseProfile'
+ collapse.setAttribute('aria-label','Collapse profile bar')
+ const restore=button(document.body,'',()=>toggle(false))
+ restore.setAttribute('aria-label','Expand profile bar')
+ restore.className='restoreProfile'
+ restore.append(avatar.cloneNode(true))
+ restore.firstChild.inert=true
+ function toggle(small){
+   document.body.classList.toggle('compactSchedule',small)
+   fit()
+ }
 }

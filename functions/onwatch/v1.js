@@ -37,7 +37,10 @@ export async function onRequestPost({env,request,waitUntil}){
       const linked=await db.prepare('SELECT 1 FROM ow_owner_links o JOIN ow_members m ON m.id=o.member WHERE o.email=? AND m.site=? AND m.enabled=1').bind(owner,result.site).first()
       if(linked){
         result.operationsView='officers'
-        if(device&&profileAccount&&result.rights?.includes('schedule')&&await db.prepare('SELECT 1 FROM ow_accounts a JOIN ow_links l ON l.account=a.id JOIN ow_owner_links o ON o.member=l.member WHERE a.id=? AND a.login=? AND o.email=? AND l.member=? AND l.site=?').bind(profileAccount,'owner:'+owner,owner,device.id,result.site).first())result.operationsView='manager'
+        if(profileAccount&&result.rights?.includes('schedule')&&await db.prepare(`SELECT 1 FROM ow_accounts a
+          JOIN ow_links l ON l.account=a.id JOIN ow_owner_links o ON o.member=l.member
+          WHERE a.login=? AND o.email=? AND l.member=? AND l.site=? AND a.id=COALESCE(?,l.account)`)
+          .bind('owner:'+owner,owner,result.id,result.site,device?profileAccount:null).first())result.operationsView='manager'
       }
     }
     if(env.LIFE&&['credential','access'].includes(payload.op)){
