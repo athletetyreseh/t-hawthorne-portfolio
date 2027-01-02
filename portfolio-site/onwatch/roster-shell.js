@@ -100,10 +100,10 @@
  const dock=document.createElement('nav')
  dock.id='owBottom';dock.setAttribute('aria-label','OnWatch')
  for(const [name,path] of [
- ['Home','M3 10 12 2 21 10V22H15V14H9V22H3Z'],
- ['Patrol','M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+ ['Home','M3 11Q3 9 5 8L10 4Q12 2 14 4L19 8Q21 9 21 11V18Q21 21 18 21H15V17Q15 14 12 14Q9 14 9 17V21H6Q3 21 3 18Z'],
+ ['Patrol','M5 15C1 5 10 5 10 14L5 15ZM6 18L10 17Q12 22 8 21Q6 21 6 18ZM19 10C23 0 14 0 14 9L19 10ZM18 13L14 12Q12 17 16 16Q18 16 18 13Z'],
  ['Report','M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3M8 3V21M12 8H17M12 12H15'],
- ['More','M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z']]){
+ ['More','M5 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2ZM16 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z']]){
    const link=document.createElement('a')
    link.href='/onwatch/'+(name==='Home'?'':'#'+name.toLowerCase())
    link.setAttribute('aria-label',name);link.title=name;link.innerHTML=svg(path);dock.append(link)

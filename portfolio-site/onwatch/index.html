@@ -181,7 +181,7 @@ else if(location.hash==='#ratings-app'){tab='Leaderboard';document.body.classLis
 else if(location.hash==='#announcements-app'){tab='Team';document.body.classList.add('news-app')}
 else resume().finally(()=>document.documentElement.classList.remove('restoring'))
 
-const steps='<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><g transform="rotate(-12 18 28)"><rect x="14" y="18" width="8" height="13" rx="4"/><rect x="15" y="32" width="6" height="6" rx="2"/></g><g transform="rotate(12 30 20)"><rect x="26" y="10" width="8" height="13" rx="4"/><rect x="27" y="24" width="6" height="6" rx="2"/></g></svg>'
+const steps='<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><g transform="rotate(-12 18 28)"><rect x="14" y="18" width="8" height="12" rx="4"/><rect x="15" y="33" width="6" height="5" rx="2"/></g><g transform="rotate(12 30 20)"><rect x="26" y="10" width="8" height="12" rx="4"/><rect x="27" y="25" width="6" height="5" rx="2"/></g></svg>'
 function patrolWorkspace(selected,back){
  const library=data.patrols||[]
  const area=el(main,'section')
@@ -882,9 +882,13 @@ function appButton(parent,destination,label,activate){
  const count=attention(destination==='Communications'?'Team':destination)
  if(count&&!parent.classList.contains("metrics")){el(icon,'b',count).className='attention';control.setAttribute('aria-label',label+' · '+count+' need attention')}
  icon.setAttribute('aria-hidden','true')
- if(destination==='Patrol'){icon.classList.add('walkIcon');icon.innerHTML=steps}
+
  const tile=appArt[destination]??18
  icon.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*25+'%'
+ if(['Patrol','Access','Shift'].includes(destination)){
+   icon.classList.add('opsArt')
+   icon.style.backgroundPosition=({Patrol:0,Access:50,Shift:100})[destination]+'% 50%'
+ }
  el(control,'span',label)
  return control
 }
@@ -955,9 +959,30 @@ function draw(){
  back.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12H8M11 5l-7 7 7 7"/></svg>'
  el(titleBar,'h2',appNames[tab]||tab)
  if(tab==='Communications'){
-   for(const [target,title,hint] of [['Pass-down','Pass-down','Shift notes and handoffs'],['Team','Team notifications','Announcements, BOLOs and alerts'],['Chat','Chat','Private messages across your company']]){
-     const row=button(main,title,()=>change(target));row.className='commLink';el(row,'small',hint)
+   const pass=data.tools.passdowns?.at(-1)
+   const notice=data.tools.notices?.filter(x=>x.current).sort((a,b)=>b.stamp-a.stamp)[0]
+   function preview(target,title,author,text,tint){
+     const row=button(main,'',()=>change(target));row.className='commLink'
+     row.style.setProperty('--tint',tint)
+     el(row,'strong',title);el(row,'span','↗')
+     el(row,'small',author);el(row,'p',text)
+     return row
    }
+   preview('Pass-down','Pass-down',pass?.owner||data.site,pass?.text||'No shift notes yet','#74dfbe')
+   preview('Team','Team notifications',notice?[notice.category,notice.name].filter(Boolean).join(' · '):data.site,notice?.details||'No current notifications','#ffc07c')
+   const chat=preview('Chat','Chat','Private messages','Loading messages…','#9ebfff')
+   function refreshPreview(){
+     if(!chat.isConnected)return
+     if(document.hidden){setTimeout(refreshPreview,20000);return}
+   fetch('/onwatch/v1',{method:'POST',headers:{Authorization:auth(token),'Content-Type':'application/json'},body:JSON.stringify({op:'chat',expectedMember:data.id,preview:'yes'})})
+     .then(r=>{if(!r.ok)throw Error();return r.json()}).then(x=>{
+       if(!chat.isConnected)return
+       if(x.name)chat.querySelector('small').textContent=x.name
+       chat.querySelector('p').textContent=x.message||'No messages yet'
+     }).catch(()=>chat.querySelector('p').textContent='Open your conversations')
+     .finally(()=>{if(chat.isConnected)setTimeout(refreshPreview,20000)})
+   }
+   refreshPreview()
    return
  }
  if(tab==='Chat'){directChat();return}

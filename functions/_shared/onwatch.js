@@ -117,6 +117,12 @@ export async function workspace(db,token,q,control={}){
       WHERE m.enabled=1 AND m.id<>? AND (m.site=? ${linked?`OR m.site IN
       (SELECT other.site FROM ow_company_sites home JOIN ow_company_sites other ON home.company=other.company WHERE home.site=?)`:''})
       ORDER BY m.name`,member.id,member.site,...(linked?[member.site]:[]))])
+    if(q.preview==='yes'){
+      if(!contacts.results.length||!await sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ow_chat'").first())return {}
+      const peers=new Map(contacts.results.map(person=>[JSON.stringify([member.id,person.id].sort()),person.name]))
+      const last=await sql('SELECT thread,sender,message FROM ow_chat WHERE thread IN (SELECT value FROM json_each(?)) ORDER BY rowid DESC LIMIT 1',JSON.stringify([...peers.keys()])).first()
+      return last?{name:last.sender===member.id?'You':peers.get(last.thread),message:last.message.slice(0,240)}:{}
+    }
     if(!q.peer)return {people:contacts.results}
     need(contacts.results.some(p=>p.id===q.peer))
     const thread=JSON.stringify([member.id,q.peer].sort())

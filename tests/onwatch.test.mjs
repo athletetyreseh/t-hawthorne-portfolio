@@ -243,6 +243,8 @@ test('Direct conversations check company scope, participant, retries and revocat
  assert.deepEqual((await a.chat()).people.map(p=>p.id),[b.id])
  const send={peer:b.id,id:crypto.randomUUID(),message:'Test'}
  await a.chat(send);await a.chat(send)
+ assert.deepEqual(await b.chat({preview:'yes'}),{name:'West Admin',message:'Test'})
+ assert.deepEqual(await c.chat({preview:'yes'}),{})
  assert.equal((await b.chat({peer:a.id})).messages.length,1)
  await assert.rejects(c.chat(send),{status:403})
  await assert.rejects(a.chat({...send,expectedMember:b.id}),{status:409})

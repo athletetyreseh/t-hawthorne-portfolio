@@ -194,6 +194,12 @@ function homeDashboard(tabs,change){
    const art={'Scans':'Checkpoint history','Time entries':'Shift','On duty':'Directory'}
    const card=appButton(metrics,art[title]||target,title,()=>change(target))
    el(card,'strong',value??'–')
+   if(title==='Time entries'){
+     card.classList.add('shiftMetric')
+     card.querySelector('span').textContent='Shift · '+(data.lastClock?.value||'Off shift')
+     card.title='Open shift and time entries'
+     card.classList.toggle('working',!!data.lastClock?.value?.startsWith('Clocked in'))
+   }
  }
  metrics.setAttribute('aria-label','Today in Phoenix')
  const boards=el(main,'section')
