@@ -296,3 +296,12 @@ tr:nth-child(4) .volume b{background:#b497ff}
 .demoRoster label option{background:white}
 .demoRoster .schedule label span,.weekPreview div small{color:#515155;font-size:11px}
 .demoRoster label:has(option:last-child:checked){background:#ffd4d6}
+#plans h3{display:flex;gap:12px;align-items:center}
+#plans h3 svg,#gearTour svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.phone [hidden]{display:none}
+#gearTour{aspect-ratio:577/1162;background:radial-gradient(ellipse at 10% 0,#19302d,transparent 36%),#09090a;padding:12% 7% 6%;container-type:inline-size}
+#gearTour small{font-size:4cqw;letter-spacing:.16em;color:#a8dacf}
+#gearTour h3{font-size:9cqw;line-height:1.2;letter-spacing:-.04em;margin:5cqw 0 12cqw}
+#gearTour>div{display:grid;grid-template-columns:1fr 1fr;gap:4cqw}
+#gearTour>div>div{display:grid;justify-items:center;align-content:center;gap:5cqw;aspect-ratio:1;border-radius:7cqw;background:linear-gradient(145deg,#28282a,#181819);border:1px solid #fff1;font-size:5cqw;color:white}
+#gearTour svg{width:17cqw;height:17cqw;stroke:#b8e8da;stroke-width:1.4}

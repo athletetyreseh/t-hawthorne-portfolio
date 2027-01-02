@@ -918,7 +918,7 @@ function draw(){
  const board=boardTabs.includes(tab)
  openSearchReport=id=>{
    const destination=can('reports')?'Reports':'My reports'
-   if(tab===destination){const filter=main.querySelector('[data-report-filter]');if(filter)main.querySelector('.history-options button').click()}else change(destination)
+   if(tab===destination){const filter=main.querySelector('[data-report-filter]');if(filter)main.querySelector('.history-options .resetReports').click()}else change(destination)
    if(tab!==destination)return
    const details=[...main.querySelectorAll('[data-report-id]')].find(item=>item.dataset.reportId===id)
    if(details){details.open=true;details.scrollIntoView({block:'nearest'});details.querySelector('summary').focus({preventScroll:true})}
@@ -1174,6 +1174,10 @@ function draw(){
  }
  }
  if(tab.endsWith('reports')||tab==='Reports'){
+ const sections=el(main,'div');sections.className='reportSections'
+ el(sections,'strong','Reports')
+ button(sections,'Checkpoint history',()=>change('Checkpoint history'))
+ if(can('analytics'))button(sections,'Analytics',()=>change('Analytics'))
  const actions=el(main,'div');actions.className='reportTools'
  button(actions,'＋ Create report',()=>reportEditor())
  if(data.staff)button(actions,'Reference catalogue',()=>{
@@ -1254,7 +1258,12 @@ function draw(){
  const start={value:''},end={value:''}
  const range=button(options,'Date range',()=>dateRange(start,end,()=>{range.textContent=start.value+' – '+end.value;show()}))
  const state=input(options,'Status',['All statuses',...choices('state')])
- const clear=button(options,'Clear filters',()=>{range.textContent='Date range';q.value=start.value=end.value='';template.selectedIndex=state.selectedIndex=0;show()})
+ const clear=button(options,'Clear filters',()=>{range.textContent='Date range';q.value=start.value=end.value='';template.selectedIndex=state.selectedIndex=officer.selectedIndex=incident.selectedIndex=0;show()})
+ const officer=input(options,'Officer',['All officers',...choices('owner')])
+ const incident=input(options,'Incident type',['All incidents',...choices('Incident type')])
+ clear.className='resetReports';options.append(clear)
+ const columns=el(archive,'div');columns.className='reportColumns'
+ for(const name of ['','ID','Report type','Priority','Date & time','Reported by','Status'])el(columns,'span',name)
  const list=el(archive,'div')
  function show(){
  list.replaceChildren()
@@ -1263,6 +1272,7 @@ function draw(){
  for(const r of reports){
  const day=String(r['Date & time']||r.Date||'').slice(0,10)
  const when=day.match(/^\d{4}-\d{2}-\d{2}$/)?day:(r.submitted||r.updated)?new Date(r.submitted||r.updated).toLocaleDateString('sv-SE'):''
+ if(officer.selectedIndex&&officer.value!==r.owner||incident.selectedIndex&&incident.value!==r['Incident type'])continue
  if(start.value&&when<start.value||end.value&&(!when||when>end.value)||template.selectedIndex&&template.value!==r.template||state.selectedIndex&&state.value!==r.state)continue
  const id=r.reportNumber||(r['TrackTik number']?'#'+r['TrackTik number']:'OW-'+r.id.slice(0,8).toUpperCase())
  const text=[id,data.site,when,Number(r.form)===0?'DAR':'',...Object.values(r).filter(v=>typeof v==='string'&&!v.startsWith('data:'))].join(' ').toLowerCase()
@@ -1272,7 +1282,17 @@ function draw(){
  const plus=el(summary,'span','+');plus.className='previewPlus'
  el(summary,'span',id).className='reportNumber'
  const templateName=String(r.template||'').replace(data.site+' · ','')
- for(const v of [templateName,when,r.owner,r.state])el(summary,'span',v||'—')
+ const clock=String(r['Date & time']||'').slice(11,16)||r.Time||''
+ const values=[templateName,r.priority||r.Priority,[when,clock].filter(Boolean).join(' '),r.owner,r.state]
+ values.forEach((value,i)=>{
+   const field=el(summary,'span',value||'—')
+   field.title=columns.children[i+2].textContent+' · '+field.textContent
+   if(i===2&&/^\d{4}-\d{2}-\d{2}$/.test(when)){
+     field.textContent=new Date(when+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+     if(clock)el(field,'time',clock)
+   }
+   if(i===0)el(field,'small',r.state||'')
+ })
  reportPreview(a,plus,r,id)
  const brief=[r['Incident type'],r.Location,r.Description||r.Narrative||r.Notes].filter(Boolean).join(' · ')
  if(brief)el(a,'p',brief.slice(0,550))
@@ -1321,7 +1341,7 @@ function draw(){
  }
  q.dataset.reportFilter=true;q.oninput=show
  form.onsubmit=e=>{e.preventDefault();show()}
- start.onchange=end.onchange=template.onchange=state.onchange=show
+ start.onchange=end.onchange=template.onchange=state.onchange=officer.onchange=incident.onchange=show
  show()
  }
  if(tab==='Analytics'&&can('reports'))pivot()

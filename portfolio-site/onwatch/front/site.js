@@ -21,6 +21,9 @@ const screens={
 }
 function show(view){
   select('.steps','view',view)
+  $('#gearTour').hidden=view!=='keys'
+  $('#screen').hidden=view==='keys'
+  if(view==='keys')return
   $('#screen').src='/onwatch/front/tour-'+view+'.jpg'
   $('#screen').alt='Demo · '+screens[view]
 }
@@ -33,7 +36,8 @@ function cycle(value){
   $('#plans').innerHTML=plans.map(plan=>{
     const planPrice=price(plan,value).toLocaleString('en-US')
     const destination='/onwatch/billing/?plan='+plan.id+'&cycle='+value
-    return '<article><h3>'+plan.name+'</h3>'+
+    const mark={site:'M4 21V4Q4 2 6 2H18Q20 2 20 4V21M2 21H22M9 21V16H15V21M8 7H10M14 7H16M8 11H10M14 11H16',operations:'M12 2L22 7L12 12L2 7ZM2 12L12 17L22 12M2 17L12 22L22 17',portfolio:'M3 7H21Q22 7 22 9V19Q22 21 20 21H4Q2 21 2 19V9Q2 7 3 7M8 7V5Q8 3 10 3H14Q16 3 16 5V7M2 12Q12 16 22 12M12 13V16'}
+    return '<article><h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+mark[plan.id]+'"/></svg>'+plan.name+'</h3>'+
       '<p class="planPrice"><span>Starting at</span><strong>$'+planPrice+'</strong> / '+period+'</p>'+
       '<ul>'+plan.features.map(feature=>'<li>'+feature+'</li>').join('')+'</ul>'+
       '<a class="pill" href="'+destination+'">Choose '+plan.name+' <span class="chev"></span></a></article>'
