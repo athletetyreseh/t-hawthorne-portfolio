@@ -253,3 +253,9 @@ footer .brand{margin-right:auto;color:white}
 @media(max-width:1050px){.actions{gap:10px}.actions .pill{display:none}}
 @media(max-width:650px){#trend{display:block}.actions .talk{padding:7px 10px}.actions{font-size:13px}.schedule strong:nth-child(8n+1){z-index:1}}
 @media(max-width:365px){header .brand{font-size:17px;gap:3px}header .brand i{width:30px;background-size:64px}.actions{gap:7px;font-size:12px}.actions .login{white-space:nowrap}}
+.pulse small i{font-style:normal;position:relative;opacity:0;animation:typeLetter 20s calc(var(--delay) + var(--at)) steps(1,end) infinite}
+.pulse small i:after{content:"";position:absolute;top:10%;height:80%;left:100%;width:1px;background:currentColor;opacity:0;animation:caret 20s calc(var(--delay) + var(--at)) steps(1,end) infinite}
+@keyframes typeLetter{0%{opacity:1}20%,100%{opacity:0}}
+@keyframes caret{0%{opacity:1}.325%,100%{opacity:0}}
+.paused .pulse small i{animation:none;opacity:1}
+.paused .pulse small i:after{display:none}

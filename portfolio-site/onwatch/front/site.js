@@ -217,3 +217,14 @@ rows[0].click()
 
 const totals=days.map((_,i)=>counts.reduce((sum,n)=>sum+Math.floor((n+6-i)/7),0))
 $('#trend').innerHTML='<strong>Daily reports</strong><svg viewBox="0 0 350 48" aria-hidden="true"><polyline fill="none" stroke="#5bd2ae" stroke-width="2" points="'+totals.map((n,i)=>(25+i*50)+','+(46-n*5)).join(' ')+'"/></svg><table aria-label="Daily report totals"><tr>'+days.map(d=>'<th>'+d+'</th>').join('')+'</tr><tr>'+totals.map(n=>'<td>'+n+'</td>').join('')+'</tr></table>'
+
+// Keep every letter on the icon's timeline, including after a pause or tab switch.
+for(const caption of all('.pulse small')){
+  const letters=Array.from(caption.textContent,(character,index)=>{
+    const letter=document.createElement('i')
+    letter.textContent=character
+    letter.style.setProperty('--at',(1000+index*65)+'ms')
+    return letter
+  })
+  caption.replaceChildren(...letters)
+}
