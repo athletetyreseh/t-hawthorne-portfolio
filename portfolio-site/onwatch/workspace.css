@@ -521,3 +521,60 @@ main input:is([type=search],[placeholder^="Search" i],[placeholder^="Find" i]),d
 .report-history details[data-report-id]>summary small{display:block;color:#bbb}
 }
 .report-history details[data-report-id]>summary time{display:block;color:#ccc;font-variant-numeric:tabular-nums}
+
+/* Shared surfaces for site records, people and patrols. */
+:root{--ow-panel:#19191b;--ow-line:#ffffff14;--ow-secondary:#b6b6bc;--ow-accent:#82dfbf;--ow-radius:18px}
+html.light{--ow-panel:#f2f3f4;--ow-line:#0002;--ow-secondary:#54555b;--ow-accent:#125943}
+.toolGrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));align-items:start}
+.toolGrid>input,.toolGrid>p{grid-column:1/-1}
+main input.listFilter{width:100%;max-width:540px;margin:0}
+.toolGrid section,.peopleList,main details[data-register],.routeStops{background:var(--ow-panel);border-radius:var(--ow-radius);overflow:hidden;border:1px solid var(--ow-line)}
+.toolGrid h3{font-size:14px;padding:16px 18px 10px;margin:0;color:var(--ow-secondary)}
+main button.toolItem,.peopleList details summary,.patrolLive .routeStops button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-radius:0;margin:0;padding:13px 16px;min-height:56px;font-size:15px}
+.toolItem+button.toolItem,.peopleList details+details,.patrolLive .routeStops button+button{border-top:1px solid var(--ow-line)}
+.toolItem svg,.peopleList summary small,.routeStops button>small{margin-left:auto;color:var(--ow-secondary)}
+.toolItem .launch-icon{width:32px;height:32px}
+main button.toolItem:hover,.peopleList summary:hover,.patrolLive .routeStops button:hover{background:#8882}
+.toolGrid [hidden],.peopleList [hidden],.patrolLive [hidden]{display:none!important}
+.peopleList{margin-top:16px;max-width:760px}
+.peopleList details{margin:0;background:none;padding:0;border:0;border-radius:0}
+.peopleList summary :is(img,b){display:grid;place-items:center;object-fit:cover;width:38px;height:38px;border-radius:50%;background:#8883;font-size:13px;flex:none}
+.peopleList p{margin:0 16px 14px 68px;color:var(--ow-secondary)}
+main details[data-register]{padding:15px 18px;scroll-margin:100px}
+main details[data-register]>summary{font-weight:600}
+.newRecord{background:transparent;padding:12px 0;color:inherit}
+.newRecord summary{color:var(--ow-accent)}
+.newRecord textarea{width:100%;box-sizing:border-box;resize:vertical}
+.recordEntry{border-top:1px solid var(--ow-line);padding:16px 0;margin:0;background:none}
+.recordEntry small,.recordEntry p{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+dialog.patrolLive{padding:16px;width:min(94vw,570px);max-height:92dvh;overscroll-behavior:contain}
+.patrolLive>.liveHeading{position:static;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0;margin:0 0 12px}
+.patrolLive h2{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+.patrolLive .routeProgress{background:var(--ow-panel);color:inherit;width:100%;margin:0;display:flex;gap:14px;text-align:left;align-items:center;border-radius:var(--ow-radius);padding:12px}
+.routeProgress b{background:radial-gradient(circle,var(--ow-panel) 57%,transparent 59%),conic-gradient(var(--ow-accent) var(--angle),#8885 0);display:grid;place-items:center;height:48px;width:48px;font-size:13px;border-radius:50%}
+.routeProgress small,.routeStops small{display:block;color:var(--ow-secondary);margin-top:4px}
+.currentStop{background:linear-gradient(135deg,#163d35,#112420);border-radius:22px;color:#c1ddd6;padding:20px;margin:14px 0}
+.currentStop small{color:#82dfbf;font-weight:650;letter-spacing:.07em}
+.currentStop h2{color:white;margin:8px 0;font-size:25px}
+.currentStop img{display:block;max-height:200px;max-width:100%;margin:14px auto 0;border-radius:12px}
+.patrolLive output{display:block;font-size:14px;color:var(--ow-secondary);margin:12px 0}
+.patrolLive output.scan-duplicate{color:#ff7474}
+.patrolLive .scanActions{position:sticky;top:0;display:flex;z-index:1;background:#101011;border-radius:22px}
+.patrolLive .scanActions button{flex:1;background:white;color:#141416;border-radius:28px;min-height:48px}
+.patrolLive video{max-height:36vh}
+.patrolLive .routeStops button[aria-current=true]{color:var(--ow-accent);background:#57c19f14}
+.routeStops button>b{font-variant-numeric:tabular-nums;color:var(--ow-secondary)}
+.routeStops button span{min-width:0;overflow-wrap:anywhere}
+.routeStops button:disabled{opacity:.58}
+.patrolLive input[type=search]{margin:14px 0;scroll-margin-top:65px}
+.shiftFace,.eventList article{display:flex;gap:14px;align-items:center;margin:0;padding:16px}
+.shiftFace{max-width:760px;border-radius:20px;background:linear-gradient(125deg,#174b41,#182321);color:white;margin:0 0 14px}
+.shiftFace small,.eventList small{display:block;color:#adaeb2;margin-top:5px}
+.shiftFace button{margin-left:auto;border-radius:28px}
+.shiftFace i{width:48px;height:48px}
+.eventList{max-width:760px;border-radius:var(--ow-radius);overflow:hidden;background:var(--ow-panel);margin-top:14px}
+.eventList article{background:none;border:0;border-radius:0;overflow-wrap:anywhere}
+.eventList article+article{border-top:1px solid var(--ow-line)}
+.eventList p{margin:5px 0}
+.eventList>p{padding:18px;color:var(--ow-secondary)}
+main:has(.toolGrid,.peopleList,.eventList){padding-bottom:180px}

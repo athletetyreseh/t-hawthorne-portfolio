@@ -332,7 +332,7 @@ async function switchWorkspace(){
 
 function patrolRun(route,pointName=""){
  const panel=el(document.body,'dialog')
- panel.className='report-editor'
+ panel.className='report-editor patrolLive'
  panel.showModal()
  const key=['ow.patrol',data.id,route.slot,route.id,route.version].join('/')
  let progress=JSON.parse(localStorage.getItem(key)||'{}')
@@ -346,24 +346,56 @@ function patrolRun(route,pointName=""){
  }
  panel.onclose=close
  window.addEventListener('pagehide',close,{signal:stop.signal,once:true})
- button(panel,'Close',()=>panel.close())
- el(panel,'h2',route.name)
- const status=el(panel,'output')
- const count=el(panel,'p')
+ const head=el(panel,'div');head.className='liveHeading'
+ el(head,'h2',route.name)
+ button(head,'Close',()=>panel.close())
+ const count=button(panel,'',()=>{search.focus();search.scrollIntoView({block:'center'})})
+ count.className='routeProgress'
+ const focus=el(panel,'section');focus.className='currentStop'
+ const status=el(panel,'output');status.setAttribute('aria-live','polite')
+ let target=route.points.findIndex(p=>p.name===pointName)
+ const controls=el(panel,'div');controls.className='scanActions'
  const video=el(panel,'video')
  video.style.width='100%';video.muted=true;video.playsInline=true
  video.hidden=true
  const search=el(panel,'input')
- search.value=pointName;search.type="search";search.placeholder='Find checkpoint or floor'
- const rows=el(panel,'div')
+ search.value='';search.type="search";search.placeholder='Find checkpoint or floor'
+ const rows=el(panel,'div');rows.className='routeStops'
  function render(){
    rows.replaceChildren()
-   count.textContent=Object.values(progress).filter(e=>e.synced).length+' / '+route.points.length+' scanned'
+   const total=route.points.length,done=route.points.filter((_,i)=>progress[i]?.synced).length
+   count.replaceChildren()
+   const pct=Math.round(done*100/Math.max(1,total))
+   const ring=el(count,'b',pct+'%');ring.style.setProperty('--angle',pct*3.6+'deg')
+   const copy=el(count,'span');el(copy,'strong',done+' of '+total+' scanned');el(copy,'small',(total-done)+' left · View checkpoints')
+   focus.replaceChildren()
+   if(target<0||progress[target]?.synced)target=route.points.findIndex((_,i)=>!progress[i]?.synced)
+   const point=route.points[target]
+   if(point){
+     el(focus,'small','CURRENT CHECKPOINT   /   '+(target+1))
+     el(focus,'h2',point.name)
+     if(point.floor)el(focus,'span',/^floor/i.test(point.floor)?point.floor:'Floor '+point.floor)
+     if(point.note)el(focus,'p',point.note)
+     if(point.photo){
+       const img=el(focus,'img');img.alt=point.name
+       img.src=point.photo.startsWith('data:image/')?point.photo:'data:image/jpeg;base64,'+point.photo
+       img.onerror=()=>img.remove()
+     }
+   }else el(focus,'h2','Patrol complete')
+   restart.hidden=!Object.keys(progress).length
+   retry.hidden=!Object.values(progress).some(e=>!e.synced)
    route.points.forEach((point,i)=>{
      const label=[point.name,point.floor,point.note].filter(Boolean).join(' · ')
-     if(!label.toLowerCase().includes(search.value.toLowerCase()))return
-     el(rows,'article',(progress[i]?.synced?'✓ ':progress[i]?'Pending · ':'○ ')+label)
+     if(!normalizeQuery(label).includes(normalizeQuery(search.value)))return
+     const row=button(rows,'',()=>{target=i;render();panel.scrollTop=0})
+     row.disabled=!!progress[i]?.synced
+     row.setAttribute('aria-current',String(target===i))
+     el(row,'b',row.disabled?'✓':String(i+1).padStart(2,'0'))
+     const body=el(row,'span');el(body,'strong',point.name)
+     if(point.floor)el(body,'small',point.floor)
+     el(row,'small',row.disabled?'Scanned':progress[i]?'Pending':target===i?'Current':'›')
    })
+   if(!rows.childElementCount)el(rows,'p','No matching checkpoints.')
  }
  async function accept(code,nfc=false){
    if(busy||!code)return
@@ -392,7 +424,7 @@ function patrolRun(route,pointName=""){
      if(result.id!==data.id)throw Error()
      progress[i].synced=true
      localStorage.setItem(key,JSON.stringify(progress))
-     status.textContent='Scanned · '+route.points[i].name
+     panel.scrollTop=0;status.textContent='Scanned · '+route.points[i].name
    }catch{status.textContent='Scan pending. Retry when connected.'}
    finally{busy=false;render()}
  }
@@ -413,7 +445,7 @@ function patrolRun(route,pointName=""){
  }
  stop.signal.addEventListener('abort',()=>switchMode(false),{once:true})
  if('BarcodeDetector' in window&&navigator.mediaDevices){
-   const qrButton=button(panel,'Scan QR',async()=>{
+   const qrButton=button(controls,'Scan QR',async()=>{
      const run=switchMode(false)
      try{
        const detector=new BarcodeDetector({formats:['qr_code']})
@@ -436,7 +468,7 @@ function patrolRun(route,pointName=""){
    scanBadge(qrButton,'QR')
  }
  if('NDEFReader' in window){
-   const nfcButton=button(panel,'Scan NFC',async()=>{
+   const nfcButton=button(controls,'Scan NFC',async()=>{
      const run=switchMode(true)
      readerStop=new AbortController()
      try{
@@ -455,12 +487,12 @@ function patrolRun(route,pointName=""){
    scanBadge(nfcButton,'NFC')
  }
  if(!('BarcodeDetector' in window)&&!('NDEFReader' in window))status.textContent='Use OnWatch Android for camera or NFC scanning on this device.'
- button(panel,'Retry pending',async()=>{
+ const retry=button(controls,'Retry pending',async()=>{
    for(const [index,event] of Object.entries(progress))if(!event.synced)await accept(route.points[index].nfc||route.points[index].tag,true)
  })
- button(panel,'Start again',()=>{
+ const restart=button(panel,'Start again',()=>{
    if(busy||Object.values(progress).some(e=>!e.synced)){status.textContent='Sync pending scans first.';return}
-   if(confirm('Start a new patrol? Recorded scans stay in activity.')){progress={};localStorage.removeItem(key);render()}
+   if(confirm('Start a new patrol? Recorded scans stay in activity.')){progress={};target=-1;search.value='';status.textContent='';localStorage.removeItem(key);render();panel.scrollTop=0}
  })
  search.oninput=render
  render()

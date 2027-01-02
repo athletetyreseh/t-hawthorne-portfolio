@@ -1,19 +1,74 @@
 const siteTools=[
-     ['New hire training','/onwatch/#training-app'],['Access cards','/onwatch/cards/'],
-     ['Officer schedule','/onwatch/scheduler/officers/'],['Operations scheduler','/onwatch/scheduler/','schedule'],
-     ['Guard rotation','/tools/guard-rotation/'],['Legacy shift scheduler','/tools/shift-scheduler/','schedule'],
-     ['Fire drill training','/tools/fire-drill-training/'],['Staff operations','/private/staff/','operations'],
-     ['CityScape 3D','/private/cityscape-3d/']
-  ]
+ ['Directory','Directory','','People & access'],
+ ['Emergency contacts','records:contacts','','People & access'],
+ ['Access cards','/onwatch/cards/','','People & access'],
+ ['Team info','Access','','People & access'],
+ ['Post orders','Post orders','','Site operations'],
+ ['Equipment','Equipment','','Site operations'],
+ ['Site locations','records:locations','','Site operations'],
+ ['Vehicles','records:vehicles','','Site operations'],
+ ['Officer schedule','/onwatch/scheduler/officers/','','Scheduling & training'],
+ ['Operations scheduler','/onwatch/scheduler/','schedule','Scheduling & training'],
+ ['New hire training','Training','','Scheduling & training'],
+ ['Qualifications','records:skills','schedule','Scheduling & training']
+]
 function availableTools(){
- return siteTools.filter(([,path,grant])=>{if(path==='/onwatch/scheduler/')return data.operationsView?data.operationsView==='manager':data.rights.includes('schedule');if(path==='/onwatch/scheduler/officers/')return true;return !grant||data.rights.includes(grant)})
+ return siteTools.filter(([,path,grant])=>{
+   if(path==='/onwatch/scheduler/')return data.operationsView?data.operationsView==='manager':data.rights.includes('schedule')
+   if(path.startsWith('records:'))return data.rights.includes(grant||'operations')||!!data.tools[path.slice(8)]
+   return !grant||data.rights.includes(grant)
+ })
+}
+function filterList(parent,hint,groups){
+ const search=el(parent,'input');search.type='search';search.placeholder=hint;search.setAttribute('aria-label',hint)
+ search.className='listFilter'
+ parent.prepend(search)
+ const empty=el(parent,'p','No matches found.');empty.hidden=true
+ function filter(){
+   const term=normalizeQuery(search.value)
+   for(const group of groups){
+     for(const row of group.rows)row.hidden=!normalizeQuery(row.textContent+' '+(group.name||'')).includes(term)
+     group.panel.hidden=group.rows.every(row=>row.hidden)
+   }
+   empty.hidden=groups.some(group=>!group.panel.hidden)
+ }
+ search.oninput=filter
+ filter()
+}
+function toolsPage(change){
+ const grid=el(main,'div');grid.className='toolGrid'
+ const groups=new Map()
+ for(const [name,path,,section] of availableTools()){
+   if(!groups.has(section)){
+     const panel=el(grid,'section')
+     el(panel,'h3',section)
+     groups.set(section,{panel,rows:[],name:section})
+   }
+   const group=groups.get(section)
+   const row=button(group.panel,'',()=>openTool(name,path,change))
+   row.className='toolItem'
+   const art={'Emergency contacts':'Directory','Access cards':'Visitors','Team info':'Access','Site locations':'Patrols','Vehicles':'Equipment','Officer schedule':'Schedule','Operations scheduler':'Schedule','New hire training':'Training',Qualifications:'Certifications'}
+   const icon=el(row,'i');icon.className='launch-icon'
+   const app=art[name]||name
+   setAppArtwork(icon,app)
+   el(row,'span',name)
+   row.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="m9 5 7 7-7 7"/></svg>')
+   group.rows.push(row)
+ }
+ filterList(grid,'Search site tools',[...groups.values()])
 }
 function openTool(name,path,change){
  if(path.startsWith('/onwatch/scheduler/')){change('Schedule');if(tab==='Schedule'){
    if(data.operationsView)openSchedulePane(path)
    else{siteScheduleMode=path.endsWith('officers/')?'officer':'manager';rosterView={owner:data.id};draw()}
  }}
- else if(name==='New hire training')change('Training')
+ else if(path.startsWith('records:')){
+   change('Operations')
+   if(tab!=='Operations')return
+   const record=main.querySelector('[data-register="'+path.slice(8)+'"]')
+   if(record){record.open=true;record.scrollIntoView({block:'start'})}
+ }
+ else if(!path.startsWith('/'))change(path)
  else window.open(path,'_blank','noopener')
 }
 function drawDock(tabs,change){
@@ -35,9 +90,15 @@ function drawDock(tabs,change){
 }
 function personRow(parent,name){
  const item=el(parent,'details')
- el(item,'summary',name)
+ const summary=el(item,'summary')
+ const photo=data.activityPhotos?.[name]
+ if(photo)Object.assign(el(summary,'img'),{src:photo,alt:''})
+ else el(summary,'b',initials(name))
+ el(summary,'strong',name)
  const duty=data.duty.find(x=>x.name===name)
- el(item,'p',duty?'Clocked in at '+duty.time:'Off duty')
+ el(summary,'small',duty?'On duty':'Off duty')
+ if(duty)el(item,'p','Clocked in at '+duty.time)
+ if(!(data.tools.shifts||[]).some(x=>x.assigned===name))el(item,'p','No assigned shifts listed.')
  for(const shift of data.tools.shifts||[])if(shift.assigned===name)el(item,'p',shift.id+' · '+shift.details)
 }
 function normalizeQuery(text){
